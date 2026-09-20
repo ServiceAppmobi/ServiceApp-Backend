@@ -60,8 +60,12 @@ namespace RoyalApps.Areas.api.Controllers
         [SwaggerResponse(HttpStatusCode.BadRequest, null, typeof(API.Models.ErrorMessage))]
         [SwaggerResponse(HttpStatusCode.Unauthorized, null, typeof(API.Models.ErrorMessage))]
         [Route("create-payment-intent")]
-        public IHttpActionResult CreatePaymentIntent()
+        public IHttpActionResult CreatePaymentIntent(BeginPaymentRequest request)
         {
+            var validationError = BeginPaymentRequest.IsValid(request);
+            if (!string.IsNullOrEmpty(validationError))
+                return BadRequest(validationError);
+
             var userDetails = homeApiRepository.LoggedUserDetails(UserId);
             if (userDetails == null)
                 return BadRequestApiResponse(CommonConsts.E515);
@@ -69,7 +73,16 @@ namespace RoyalApps.Areas.api.Controllers
 
             var ephemeralKey = paymentRepository.GetEphemeralKey(userDetails.StripeCustomerId).data;
 
-            var paymentIntent = paymentRepository.CreatePaymentIntent(userDetails.StripeCustomerId, new Guid(userDetails.useridcrm)).data as PaymentIntent ;
+            var paymentResult = paymentRepository.CreatePaymentIntent(
+                userDetails.StripeCustomerId,
+                new Guid(userDetails.useridcrm),
+                request.OrderId);
+            if (paymentResult.status == CommonConsts.ERROR || paymentResult.data == null)
+                return BadRequest(paymentResult.message ?? "Unable to create payment intent.");
+
+            var paymentIntent = paymentResult.data as PaymentIntent;
+            if (paymentIntent == null)
+                return BadRequest("Unable to create payment intent.");
 
             var response = new PaymentIntentResponse()
             {

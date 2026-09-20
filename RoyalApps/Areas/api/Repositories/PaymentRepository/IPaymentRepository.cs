@@ -26,7 +26,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         ResponseModel AttachUserPaymentMethod(string userStripeId, string paymentMethod);
         ResponseModel GetEphemeralKey(string stripeCustomerId);
         ResponseModel CreatePaymentMethod(string stripeCustomerid, PaymentMethodRequest req);
-        ResponseModel CreatePaymentIntent(string stripeCustomerid, Guid userId);
+        ResponseModel CreatePaymentIntent(string stripeCustomerid, Guid providerUserId, Guid orderId);
         ResponseModel LisofOfPaymentmethods(string userStripeId);
         ResponseModel UsePaymentIntent(string stripeCustomerid, Guid userId, string paymnetIntentId);
     }

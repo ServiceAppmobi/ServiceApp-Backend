@@ -134,21 +134,32 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         /// <param name="stripeCustomerid"></param>
         /// <param name="data"></param>
         /// <returns></returns>
-        public ResponseModel CreatePaymentIntent(string stripeCustomerid, Guid userId)
+        public ResponseModel CreatePaymentIntent(string stripeCustomerid, Guid providerUserId, Guid orderId)
         {
             var connection = Connection;
             using (var proxy = new OrganizationService(connection))
             {
                 using (var svcContext = new XrmServiceContext(proxy))
                 {
-                    var user = svcContext.ContactSet.SingleOrDefault(x => x.Id == userId);
+                    var accountId = svcContext.AccountSet
+                        .Where(x => x.PrimaryContactId.Id == providerUserId)
+                        .Select(x => x.Id)
+                        .FirstOrDefault();
+                    var order = svcContext.CreateQuery<new_zlecenieuslugi>()
+                        .FirstOrDefault(x => x.Id == orderId && x.new_Firmaprzyjmujacazlecenie != null && x.new_Firmaprzyjmujacazlecenie.Id == accountId);
+                    if (order == null || order.new_Panstwo == null)
+                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560, message: "The order or its country could not be found.");
+
+                    var countryName = order.new_Panstwo.Name;
                     var opt = new ProductListOptions
                     {
                         Limit = 50,
                     };
                     var serv = new ProductService();
 
-                    var product = serv.List(opt).FirstOrDefault(x => x.Description == "Acceptance of an Service Request" && x.UnitLabel == user.new_Kraj?.Name);
+                    var product = serv.List(opt).FirstOrDefault(x => x.Description == "Acceptance of an Service Request" && x.UnitLabel == countryName);
+                    if (product == null)
+                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560, message: "No Stripe acceptance product is configured for the order country.");
 
                     var price = GetStripePrice(product.Name);
                     if (price == null)
@@ -164,6 +175,12 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                         PaymentMethodTypes = new List<string>
                         {
                             "card",
+                        },
+                        Metadata = new Dictionary<string, string>
+                        {
+                            ["order_id"] = orderId.ToString(),
+                            ["country"] = countryName,
+                            ["purpose"] = "service_request_acceptance"
                         },
                        
                     };                   
