@@ -82,7 +82,7 @@ jobs:
         run: msbuild iZarzadca.sln /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=false
 
       - name: Publish mobile API
-        run: msbuild RoyalApps/iZarzadca.csproj /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps"
+        run: msbuild RoyalApps/iZarzadca.csproj /m /p:Configuration=Release /p:Platform=AnyCPU /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps"
 
       - name: Upload publish artifact
         uses: actions/upload-artifact@v4
