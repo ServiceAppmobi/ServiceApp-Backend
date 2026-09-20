@@ -290,7 +290,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
 
             var service = new EphemeralKeyService();
             var response = service.Create(ephemeralKeyOptions);
-            return ResponseHelper.CreateResponseModel(CommonConsts.OK, null, null, response.Id);
+            return ResponseHelper.CreateResponseModel(CommonConsts.OK, null, null, response.Secret);
         }
 
 
