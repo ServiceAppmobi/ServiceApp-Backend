@@ -30,6 +30,7 @@ using RoyalApps.Areas.API.Repostories;
 using System.Security.Principal;
 using RoyalApps.Areas.api.Models.CalendarModel;
 using System.Data.Entity;
+using System.Configuration;
 
 namespace RoyalApps.Areas.api.Repositories.INotificationsRepository
 {
