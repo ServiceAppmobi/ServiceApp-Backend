@@ -12,6 +12,9 @@
 
 # Logs
 logs/
+RoyalApps/logs/
+RoyalApp.Web.Common/Log/*.log
+!RoyalApp.Web.Common/Log/*.cs
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
@@ -29,6 +32,8 @@ bld/
 [Bb]in/
 [Oo]bj/
 [Ll]og/
+!RoyalApp.Web.Common/Log/
+!RoyalApp.Web.Common/Log/*.cs
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
