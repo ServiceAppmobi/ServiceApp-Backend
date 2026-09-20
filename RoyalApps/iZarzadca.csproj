@@ -66,7 +66,7 @@
       <HintPath>..\packages\DayPilot.4.0.261\lib\DayPilot.dll</HintPath>
     </Reference>
     <Reference Include="DayPilot.Web.Mvc">
-      <HintPath>..\packages\DayPilotLiteMvc-1.5.434\DayPilot.Web.Mvc.dll</HintPath>
+      <HintPath>..\lib\DayPilotLiteMvc\DayPilot.Web.Mvc.dll</HintPath>
     </Reference>
     <Reference Include="DotNet.Highcharts, Version=2.0.0.0, Culture=neutral, PublicKeyToken=88854f873df851bf, processorArchitecture=MSIL">
       <HintPath>..\packages\DotNet.Highcharts.2.0\lib\DotNet.Highcharts.dll</HintPath>

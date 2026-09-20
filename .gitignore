@@ -48,6 +48,7 @@ parameters.xml
 **/parameters.xml
 **/service-firebase.json
 **/push-cert-*.p12
+!lib/DayPilotLiteMvc/DayPilot.Web.Mvc.dll
 RoyalApps/Models/Tools/CrmSvcUtil.exe.config
 
 # MSTest test Results
