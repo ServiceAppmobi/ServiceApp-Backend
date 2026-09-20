@@ -1,0 +1,70 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.CorrespondenceViewModel.CorrespondenceViewModel
+@{
+    //RoyalApps.Model.Aspnetuserdetails userDetails = Session["UserDetails"] as RoyalApps.Model.Aspnetuserdetails;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+@if (@Model.CorrespondenceEmailDetails != null)
+{
+    <div class="btn-demo">
+        <a class="btn btn-default" href="@Url.Action("Rent", "Bills")">@Resources.Resource.BackToListEmails</a>
+    </div>
+    
+    <div class="panel panel-default">
+        <div class="panel-heading">
+            <h3 class="panel-title">@Resources.Resource.EmailDetail</h3>
+        </div>
+    </div>
+    
+    <div class="panel panel-default">
+        <div class="panel-body panel-body-nopadding">
+            <form method="post" class="form-horizontal form-bordered">
+                
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.PostDate:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@(@Model.CorrespondenceEmailDetails.CreatedOn)" disabled="disabled" />
+                    </div>
+                </div>        
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.From:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@(@Model.CorrespondenceEmailDetails.From.Count() > 0 ? @Model.CorrespondenceEmailDetails.From.ElementAt(0).AddressUsed : null)" disabled="disabled" />
+                    </div>
+                </div>   
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.To:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@(@Model.CorrespondenceEmailDetails.To.Count() > 0 ? @Model.CorrespondenceEmailDetails.To.ElementAt(0).AddressUsed : null)" disabled="disabled" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.Subject:</label>
+                    <div class="col-sm-6">
+                        <textarea rows="2" class="form-control" disabled="disabled">@Html.Raw(Model.CorrespondenceEmailDetails.Subject)</textarea>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.Content:</label>
+                    <div class="col-sm-6">
+                        <textarea rows="5" class="form-control" disabled="disabled">@Html.Raw(Model.CorrespondenceEmailDetails.Description)</textarea>
+                    </div>
+                </div>
+
+            </form>
+        </div>
+    </div>  
+    <div class="btn-demo">
+        <button onclick="registratonPrintMD('@Url.Action("Print", "Correspondence", new { id = Model.CorrespondenceEmailDetails.Id })');  window.print();" data-toggle="dropdown" class="btn btn-darkblue dropdown-toggle tp-icon">
+            <i class="fa fa-print"> @Resources.Resource.Print</i>
+        </button>
+    </div>                         
+}

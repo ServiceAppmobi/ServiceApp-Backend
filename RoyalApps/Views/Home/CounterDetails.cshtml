@@ -1,0 +1,52 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.HomeViewModels.HomeViewModel
+@{
+    //RoyalApps.Model.Aspnetuserdetails userDetails = Session["UserDetails"] as RoyalApps.Model.Aspnetuserdetails;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+@if (@Model.CounterDetails != null)
+{
+    @Scripts.Render("~/bundles/table-scripts")
+    @Scripts.Render("~/bundles/highchart-scripts")
+        
+    DateTime? emptyDate = null;
+
+    <div id="description-content-box">
+        <div class="information-panel" id="tabs-1">
+                
+            <div class="btn-demo">
+                <a class="btn btn-default" href="@Url.Action("Counters", "Home")">@Resources.Resource.BackList</a>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-striped dataTable no-footer">
+                    <thead>
+                        <tr>
+                            <th>@Resources.Resource.IDNumber</th>
+                            <th>@Resources.Resource.Type</th>
+                            <th>@Resources.Resource.ValidityLegalization</th>
+                            <th>@Resources.Resource.ManufacturerMeter</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>@Model.CounterDetails.new_name</td>
+                            <td>@(@Model.CounterDetails.new_Typ != null ? Model.CounterDetails.FormattedValues["new_typ"] : "")</td>
+                            <td>@(@Model.CounterDetails.new_Waznosclegalizacji != null ? Model.CounterDetails.new_Waznosclegalizacji.Value.ToLocalTime() : emptyDate)</td>
+                            <td>@(@Model.CounterDetails.new_Producentmiernika != null ? Model.CounterDetails.new_Producentmiernika : "")</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="btn-demo">
+                <button class="btn btn-darkblue dropdown-toggle tp-icon" data-toggle="dropdown" onclick="window.print();">
+                    <i class="fa fa-print"> @Resources.Resource.Print</i>
+                </button>
+            </div>
+        </div>
+    </div>
+}

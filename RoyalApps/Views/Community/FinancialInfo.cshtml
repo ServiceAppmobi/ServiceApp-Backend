@@ -1,0 +1,176 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.CommunityViewModels.CommunityViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (Model.AccountList.Count > 0)
+{
+    @Scripts.Render("~/bundles/form-scripts")
+    <div class="panel panel-default">
+        <div class="panel-body panel-body-nopadding">
+            <form action="#" method="post" class="form-horizontal form-bordered">
+                @foreach (var element in Model.AccountList)
+                {
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceLocal:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Cenam2lokalu != null) { @(((decimal)@element.new_Cenam2lokalu).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>                        
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceLocalCommercial:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Cenam2lokalukomercyjnego != null) { @(((decimal)element.new_Cenam2lokalukomercyjnego).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div> 
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.CentralHeating:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Centralneogrzewanie != null) { @(((decimal)@element.new_Centralneogrzewanie).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>            
+                        <label class="col-sm-3 control-label">@Resources.Resource.MaintenanceCleanliness:</label>            
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Utrzymanieczystoci != null) { @(((decimal)element.new_Utrzymanieczystoci).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div> 
+                                                            
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.ModernizationWorks:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Pracemodernizacyjne != null) { @(((decimal)@element.new_Pracemodernizacyjne).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>                
+                        <label class="col-sm-3 control-label">@Resources.Resource.Administration:</label>        
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Administrowanie != null) { @(((decimal)element.new_Administrowanie).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div> 
+                    
+                     <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Protection:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control"  id=" form-field-7" value="@if (@element.new_Ochrona != null) { @(((decimal)@element.new_Ochrona).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>             
+                        <label class="col-sm-3 control-label">@Resources.Resource.BuildingInsurance:</label>           
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Ubezpieczeniebudynku != null) { @(((decimal)element.new_Ubezpieczeniebudynku).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div> 
+                                       
+                     <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.RepairMaintenance:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" id="form-field-7" class="form-control" value="@if (@element.new_Naprawyikonserwacja != null) { @(((decimal)@element.new_Naprawyikonserwacja).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>    
+                        <label class="col-sm-3 control-label">@Resources.Resource.TaxesPublicFees:</label>                    
+                        <div class="col-sm-3">
+                            <input type="text" name="" id="form-field-8" class="form-control" value="@if (@element.new_Podatkiiopatypubliczne != null) { @(((decimal)element.new_Podatkiiopatypubliczne).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div> 
+                    
+                     <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.RepairFundParking:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Funduszremontowyparking != null) { @(((decimal)@element.new_Funduszremontowyparking).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode;}" disabled="disabled" />
+                        </div>                        
+                        <label class="col-sm-3 control-label">@Resources.Resource.RepairFundGarage:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_FunduszRemontowyGara != null) { @(((decimal)element.new_FunduszRemontowyGara).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div> 
+                    
+                      <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceWastewaterDischarged:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Cenam3odprowadzonychsciekow != null) { @(((decimal)@element.new_Cenam3odprowadzonychsciekow).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>       
+                        <label class="col-sm-3 control-label">@Resources.Resource.AverageConsumptionHotWater:</label>                   
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_sredniezuyciem3cieplejwodynamieszkaca != null) { @(((decimal)element.new_sredniezuyciem3cieplejwodynamieszkaca).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div>                    
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.WaterHeating:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Podgrzaniewody != null) { @(((decimal)@element.new_Podgrzaniewody).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>           
+                        <label class="col-sm-3 control-label">@Resources.Resource.Electricity:</label>             
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Energiaelektryczna != null) { @(((decimal)element.new_Energiaelektryczna).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div>   
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceGarbageDisposalPerson:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Wywoznieczystosci != null) { @(((decimal)element.new_Wywoznieczystosci).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceGarbageDisposalCommercialPremises:</label>                        
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Cenawywozunieczystosciwlokalukomercyjnym != null) { @(((decimal)element.new_Cenawywozunieczystosciwlokalukomercyjnym).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div>  
+                                        
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceRentGaragBuilding:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Cenawynajeciagarazuwbudynku != null) { @(((decimal)element.new_Cenawynajeciagarazuwbudynku).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>     
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceRentGarageExt:</label>                   
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Cenawynajeciagarazuwolnostojacego != null) { @(((decimal)element.new_Cenawynajeciagarazuwolnostojacego).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div>  
+                    
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceParkingSpaceBuilding:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if(element.new_Cenawynajeciamiejscaparkingowegowbudynku != null) { @(((decimal)element.new_Cenawynajeciamiejscaparkingowegowbudynku).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>              
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceParkingExt:</label>          
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Cenawynajeciamiejscaparkingowegozewnetrzn != null) { @(((decimal)element.new_Cenawynajeciamiejscaparkingowegozewnetrzn).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div>  
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceBasement:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Cenam2piwnicy != null) { @(((decimal)element.new_Cenam2piwnicy).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>                 
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceRentingBasement:</label>       
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Cenawynajmupiwnicy != null) { @(((decimal)element.new_Cenawynajmupiwnicy).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div>                      
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.RepairFund:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Funduszremontowy != null) { @(((decimal)element.new_Funduszremontowy).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>     
+                        <label class="col-sm-3 control-label">@Resources.Resource.PriceWasteWater:</label>                   
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Cenam3zuzytejwody != null) { @(((decimal)element.new_Cenam3zuzytejwody).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div>  
+                                        
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.AverageConsumptionWaterPerCapita:</label>
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-7" value="@if (@element.new_Sredniezuzyciem3wodynamieszkanca != null) { @(((decimal)element.new_Sredniezuzyciem3wodynamieszkanca).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div> 
+                        <label class="col-sm-3 control-label">@Resources.Resource.MonthlySalaryBoard:</label>                       
+                        <div class="col-sm-3">
+                            <input type="text" name="" class="form-control" id="form-field-8" value="@if (@element.new_Wynagrodzeniemiesiecznedlazarzadu != null) { @(((decimal)element.new_Wynagrodzeniemiesiecznedlazarzadu).ToString("F")); @Html.Raw(" "); @sessionContainer.Currency.ISOCurrencyCode; }" disabled="disabled" />
+                        </div>
+                    </div>  
+                }
+            </form>
+        </div>
+    </div>
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}
+

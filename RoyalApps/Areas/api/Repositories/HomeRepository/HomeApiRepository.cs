@@ -1,0 +1,239 @@
+﻿using NHibernate;
+using NHibernate.Linq;
+using System;
+using System.Linq;
+using Xrm;
+using Microsoft.Xrm.Client;
+using Microsoft.Xrm.Client.Services;
+using RoyalApps.Model;
+using Microsoft.Xrm.Sdk.Metadata;
+using Microsoft.Xrm.Sdk.Messages;
+using RoyalApps.Areas.api.Repositories;
+using System.Collections.Generic;
+using RoyalApps.Areas.api.Models.ServiceModel;
+using RoyalApps.Areas.API.Models;
+using System.Globalization;
+using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Tooling.Connector;
+
+namespace RoyalApps.Areas.API.Repostories
+{
+    /// <summary>
+    /// HomeApiRepository
+    /// </summary>
+    public class HomeApiRepository : BaseRepository, IHomeApiRepository
+    {
+        private readonly ISession session;
+
+        /// <summary>
+        /// Parameterized constructor
+        /// </summary>
+        /// <param name="session"></param>
+        public HomeApiRepository(ISession session)
+        {
+            this.session = session;
+        }
+
+        public Contact GetContactByAppId(string username)
+        {
+            CrmServiceClient connection = Connection;
+            using (OrganizationService proxy = new OrganizationService(connection))
+            {
+                XrmServiceContext svcContext = new XrmServiceContext(proxy);
+                return svcContext.ContactSet.Where(x => x.MiddleName == username).FirstOrDefault();
+            }
+        }
+
+        /// <summary>
+        /// Get CRM contact details
+        /// </summary>
+        /// <param name="userCrmId"></param>
+        /// <returns></returns>
+        public Contact GetContact(Guid userCrmId)
+        {
+            CrmServiceClient connection = Connection;
+            using (OrganizationService proxy = new OrganizationService(connection))
+            {
+                XrmServiceContext svcContext = new XrmServiceContext(proxy);
+                return svcContext.ContactSet.Where(x => x.Id == userCrmId).FirstOrDefault();
+            }
+        }
+
+        /// <summary>
+        /// Get account details using CRM user identifier
+        /// </summary>
+        /// <param name="userCrmId"></param>
+        /// <returns></returns>
+        public Account GetAccountByCrmUser(Guid userCrmId)
+        {
+            CrmServiceClient connection = Connection;
+            using (OrganizationService proxy = new OrganizationService(connection))
+            {
+                XrmServiceContext svcContext = new XrmServiceContext(proxy);
+                return svcContext.AccountSet.Where(x => x.PrimaryContactId.Id == userCrmId).FirstOrDefault();
+            }
+        }
+
+        /// <summary>
+        /// Pobranie szczegółowych infromacji na temat zalogowanego użytkownika
+        /// </summary>
+        /// <param name="loggedUserId">ID użytkownika w CRM</param>
+        /// <returns>AspNetUserDetails</returns>
+        public Aspnetuserdetails LoggedUserDetails(string loggedUserId)
+        {
+            //CrmServiceClient connection = GetConnection();
+            //using (OrganizationService proxy = new OrganizationService(connection))
+            //{
+            //    XrmServiceContext svcContext = new XrmServiceContext(proxy);
+            //    return session.Query<Aspnetuserdetails>().Where(x => x.userid == loggedUserId).FirstOrDefault();
+            //}
+            return session.Query<Aspnetuserdetails>()
+                .SingleOrDefault(x => x.userid == loggedUserId);
+        }
+
+        /// <summary>
+        /// Get available failure subjects
+        /// </summary>
+        /// <param name="culture"></param>
+        /// <returns></returns>
+        public IEnumerable<FailureSubject> GetFailureSubjects(CultureInfo culture)
+        {
+            
+            List<FailureSubject> subjectList = new List<FailureSubject>();
+
+            CrmServiceClient connection = Connection;
+            using (OrganizationService proxy = new OrganizationService(connection))
+            {
+                using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
+                {
+                    subjectList = FailureSabjects(culture, svcContext);
+                }
+            }
+
+            return subjectList;
+        }
+
+        public List<FailureSubject> FailureSabjects(CultureInfo culture, XrmServiceContext svcContext)
+        {
+            Guid subjectId = new Guid("785d1889-63ef-e111-8c45-984be17c9a93");
+            var result = new List<FailureSubject>();
+            OptionSetValue language = GetLanguageOption(culture);
+            var translations = svcContext.new_tematy_tlumaczeniaSet.Where(t => t.new_Jezyk.Value == language.Value && t.new_Temat != null).Select(x => new { x.new_Temat.Id, x.new_Tlumaczenie }).ToList();
+
+            var subjects = (from item in svcContext.SubjectSet
+                            where item.ParentSubject.Id == subjectId
+                            select new
+                            {
+                                item.Id,
+                                item.Title
+                            }).ToList();
+
+            foreach (var item in subjects)
+            {
+                string translation = null;
+                translation = translations.Where(x => x.Id == item.Id).Select(x => x.new_Tlumaczenie).FirstOrDefault();
+                result.Add(new FailureSubject { Id = item.Id, Title = translation == null ? item.Title : translation });
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Get option set
+        /// </summary>
+        /// <param name="entityName"></param>
+        /// <param name="attributeName"></param>
+        /// <returns></returns>
+        public OptionSetMetadata RetrieveOptionSet(string entityName, string attributeName)
+        {
+            CrmServiceClient connection = Connection;
+
+            using (OrganizationService proxy = new OrganizationService(connection))
+            {
+                var entityResponse = (RetrieveEntityResponse)proxy.Execute(
+                    new RetrieveEntityRequest { LogicalName = entityName, EntityFilters = EntityFilters.Attributes });
+
+                var entityMetadata = entityResponse.EntityMetadata;
+
+                for (int i = 0; i < entityMetadata.Attributes.Length; i++)
+                {
+                    if (attributeName.Equals(entityMetadata.Attributes[i].LogicalName))
+                    {
+                        if (entityMetadata.Attributes[i].AttributeType.Value == AttributeTypeCode.Picklist)
+                        {
+                            var attributeMD = (PicklistAttributeMetadata)
+                                entityMetadata.Attributes[i];
+                            return attributeMD.OptionSet;
+                        }
+
+                        if (entityMetadata.Attributes[i].AttributeType.Value == AttributeTypeCode.State)
+                        {
+                            var attributeMD = (StateAttributeMetadata)entityMetadata.Attributes[i];
+                            return attributeMD.OptionSet;
+                        }
+                    }
+                }
+
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// Get provided services
+        /// </summary>
+        /// <param name="crmUserId"></param>
+        /// <param name="culture"></param>
+        public IEnumerable<ServiceIdModel> GetProvidedServices(Guid crmUserId, CultureInfo culture) {
+
+            List<ServiceIdModel> providedServices = null;
+
+            OptionSetValue language = GetLanguageOption(culture);
+
+            using (OrganizationService proxy = new OrganizationService(Connection))
+            {
+                XrmServiceContext svcContext = new XrmServiceContext(proxy);
+
+                var providedServicesList = (from providedService in svcContext.new_swiadczona_usugaSet
+                                        join company in svcContext.AccountSet
+                                            on providedService.new_Klient.Id equals company.Id  
+                                        join subject in svcContext.SubjectSet
+                                            on providedService.new_swiadczona_usluga.Id equals subject.Id
+                                            where company.PrimaryContactId.Id == crmUserId
+                                        select new
+                                        {
+                                            subjectId = subject.SubjectId,
+                                            name = subject.Title
+                                        }).ToList();
+
+                providedServices = providedServicesList.Select(x => new ServiceIdModel { name = x.name, serviceId = x.subjectId.Value }).ToList();
+
+                var translations = svcContext.new_tematy_tlumaczeniaSet.Where(t => t.new_Jezyk.Value == language.Value && t.new_Temat != null).Select(x => new { x.new_Temat.Id, x.new_Tlumaczenie }).ToList();
+                foreach (var item in providedServices)
+                {
+                    string translation = null;
+                    translation = translations.Where(x => x.Id == item.serviceId).Select(x => x.new_Tlumaczenie).FirstOrDefault();
+                    item.name = translation == null ? item.name : translation;
+                }
+            }
+
+            return providedServices;
+        }
+
+        /// <summary>
+        /// Get country identifier bycode
+        /// </summary>
+        /// <param name="code"></param>
+        /// <returns></returns>
+        public Guid? GetCountryIdByCode(string code)
+        {
+            Guid? countryId = null;
+
+            using (OrganizationService proxy = new OrganizationService(Connection))
+            {
+                XrmServiceContext svcContext = new XrmServiceContext(proxy);
+                countryId = svcContext.new_panstwoSet.Where(x => x.new_KodPanstwa == code).Select(x => x.Id).FirstOrDefault();
+            }
+
+            return countryId;
+        }
+    }
+}

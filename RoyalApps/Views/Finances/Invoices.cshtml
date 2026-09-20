@@ -1,0 +1,171 @@
+﻿@using Microsoft.Xrm.Sdk.Metadata;
+@model RoyalApps.ViewModels.FinancesViewModels.FinancesViewModel
+@using PagedList.Mvc;
+@using RoyalApps.Models;
+@using RoyalApps.Helpers;
+@{
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+    var statusCodeOptions = ViewBag.StatusCodeOptions as OptionSetMetadata;
+    var activeCount = Model.Invoices.Where(x => x.StateCode.Value.ToString() == "Active").ToList().Count;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;       
+}
+
+@if (Model.Invoices.Count != 0)
+{
+    @Scripts.Render("~/bundles/table-scripts")
+    @Scripts.Render("~/bundles/highchart-scripts") 
+    
+    <div id="InvoicesList">
+        @if (activeCount > 0)
+        {
+            var activeList = Model.Invoices.Where(x => x.StateCode.Value.ToString() == "Active").ToList();
+
+            // porównanie czy każda faktura ma te same dane, jeśli nie to nie można wyświetlić tego przycisku
+            var invoice = activeList.FirstOrDefault();
+            bool filledTransferData = !(string.IsNullOrEmpty(invoice.new_p24_merchant_id) ||
+                string.IsNullOrEmpty(invoice.new_p24_pos_id) ||
+                string.IsNullOrEmpty(invoice.new_p24_session_id) ||
+                string.IsNullOrEmpty(invoice.new_p24_sign));
+            bool sameTransferData = false;
+            if (invoice != null && filledTransferData)
+            {
+                sameTransferData = activeList
+                    .All(x => x.new_p24_merchant_id == invoice.new_p24_merchant_id
+                    && x.new_p24_pos_id == invoice.new_p24_pos_id
+                    && x.new_p24_session_id == invoice.new_p24_session_id
+                    && x.new_p24_sign == invoice.new_p24_sign);
+            }
+        }
+
+        <div style="width: 100%; display: inline-block;">@(Model.InvoicesChart)</div>
+
+        <div class="table-responsive">
+            <table class="table table-striped dataTable no-footer" id="table">
+                <thead>
+                    <tr>
+                        <th>@Resources.Resource.No.</th>
+                        <th>@Resources.Resource.Flag</th>
+                        <th>@Resources.Resource.CreationDate</th>
+                        <th>@Resources.Resource.TypeAccount</th>
+                        <th>@Resources.Resource.InvoiceID</th>
+                        <th>@Resources.Resource.Condition</th>
+                        <th>@Resources.Resource.Client</th>
+                        <th style="width: 80px;">@Resources.Resource.TotalAmountOf</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var invoice in Model.Invoices)
+                    {
+                        string rodzajRachunku = "";
+                        switch (@invoice.new_Rodzajrachunku.Value)
+                        {
+                            case 100000001:
+                                rodzajRachunku = "Invoice / Faktura";
+                                break;
+                        }
+
+                        string status = "";
+
+                        var option = statusCodeOptions.Options.ToList().FirstOrDefault(x => x.Label.LocalizedLabels[1].Label == invoice.StateCode.Value.ToString());
+
+                        status = (option != null) ? option.Label.LocalizedLabels[0].Label : "";
+
+                        @*
+                        foreach(var option in statusCodeOptions.Options)
+                        {
+                            if (invoice.StateCode.Value.ToString() == option.Label.LocalizedLabels[1].Label)
+                            {
+                                status = option.Label.LocalizedLabels[0].Label;
+                                break;
+                            }
+                        }
+                        *@
+
+                        <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                            } else { @: class="even gradeA"
+                            }>
+                            <td>@i</td>
+                            <td>@invoice.new_Flaga</td>
+                            <td>@invoice.CreatedOn</td>
+                            <td>@rodzajRachunku</td>
+                            <td>@invoice.InvoiceNumber</td>
+                            <td style="text-align: center;">@status
+                            @*
+                                @if(status == "Aktywne"/* &&
+                                    string.IsNullOrEmpty(sessionContainer.ChosenCommunity.new_p24_merchant_id) == false &&
+                                    string.IsNullOrEmpty(sessionContainer.ChosenCommunity.new_p24_pos_id) == false &&
+                                    string.IsNullOrEmpty(sessionContainer.ChosenCommunity.new_p24_session_id)*/)
+                                {
+                                    var MD5Hash = MD5Helper.CalculateMD5Hash(@invoice.new_p24_session_id + "|"
+                                        + @invoice.new_p24_merchant_id + "|" + decimal.Round((invoice.TotalAmount.Value * 100), 0) + "|PLN|" + @invoice.new_p24_sign);
+                                    <!--<a class="btn-blue btn-blue-orange">Zapłać</a>-->
+                                    <form method="post" action="https://secure.przelewy24.pl/trnDirect">
+                                        <input type="hidden" name="p24_session_id" value="@invoice.new_p24_session_id" />
+                                        <input type="hidden" name="p24_merchant_id" value="@invoice.new_p24_merchant_id" />
+                                        <input type="hidden" name="p24_pos_id" value="@invoice.new_p24_merchant_id" />
+                                        <input type="hidden" name="p24_amount" value="@decimal.Round((invoice.TotalAmount.Value * 100), 0)" />
+                                        <input type="hidden" name="p24_currency" value="PLN" />
+                                        <input type="hidden" name="p24_sign" value="@MD5Hash" />
+                                        <input type="hidden" name="p24_api_version" value="3.2" />
+                                        <input type="hidden" name="p24_language" value="pl" />
+                                        <input type="hidden" name="p24_email" value="@sessionContainer.ChosenCommunity.EMailAddress1" />
+                                        <input type="hidden" name="p24_url_return" value="@Url.Action("PaymentSummary", "Home", null, Request.Url.Scheme)" />
+
+
+                                        //<input type="hidden" name="p24_session_id" value="@invoice.new_p24_session_id" />
+                                        //<input type="hidden" name="p24_merchant_id" value="@invoice.new_p24_merchant_id" />
+                                        //<input type="hidden" name="p24_pos_id" value="@invoice.new_p24_pos_id" />
+                                        //<input type="hidden" name="p24_sign" value="@invoice.new_p24_sign" />
+                                        //<input type="hidden" name="p24_amount" value="@decimal.Round((invoice.TotalAmount.Value * 100), 0)" />
+                                        //<input type="hidden" name="p24_email" value="@sessionContainer.ChosenCommunity.EMailAddress1" />
+                                        //<input type="hidden" name="p24_return_url_ok" value="http://e-zarzadca.azurewebsites.net/pl/Bills/PaymentOk" />
+                                        //<input type="hidden" name="p24_return_url_error" value="http://e-zarzadca.azurewebsites.net/pl/Bills/PaymentError" />
+
+                                        <input type="submit" class="btn-blue btn-blue-orange" value="Zapłać" />
+                                    </form>
+                                }
+                            *@
+                            </td>
+                            <td>@invoice.CustomerId.Name</td>
+                            <td>@String.Format("{0:f}", @invoice.TotalAmount.Value) @sessionContainer.Currency.ISOCurrencyCode</td>
+                        </tr>
+                        i++;
+                    }
+                </tbody>
+            </table>
+        </div>
+        @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model.Invoices, new ViewDataDictionary { { "targetActionName", "Invoices" }, { "targetId", "InvoicesList" } })
+    </div>
+    <script type="text/javascript">
+        $(".btn-blue-orange").each(function anim() {
+            $(this).animate({
+                backgroundColor: "#FE6E00",
+                borderColor: "#fd4e00"
+            }, 2000).animate({
+                backgroundColor: "#61AAE3",
+                borderColor: "#1f8ee2"
+            }, 2000, anim);
+        });
+    </script>
+}
+else
+{
+    @Html.Partial("_NoData"); 
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

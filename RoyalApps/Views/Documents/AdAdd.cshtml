@@ -1,0 +1,98 @@
+﻿@model RoyalApps.ViewModels.DocumentsViewModel.AddsViewModel
+@using RoyalApps.Models
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+
+@Styles.Render("~/bundles/colorpiker-style")
+@Scripts.Render("~/bundles/form-scripts")
+
+@if (@Model.AdDetails != null)
+{
+    <div class="btn-demo">
+        <a class="btn btn-default" href="@Url.Action("Ads", "Documents")">@Resources.Resource.BackList</a>
+    </div>
+
+    @Html.Partial("_SummaryForm")
+
+    if (ViewBag.succes == null)
+    {
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title">@Resources.Resource.OfferDetails</h3>
+            </div>
+        </div>
+        <div class="panel panel-default">
+            <div class="panel-body panel-body-nopadding">
+                @using (Html.BeginForm("AdAdd", "Documents", FormMethod.Post, new { @class = "form-horizontal form-bordered" }))
+                {
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Name:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("model.AdDetails.new_name", @Model.AdDetails.new_name, new { @class = "form-control", @id = "form-field-1", @required = "required" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.CreationDate:</label>
+                        <div class="col-sm-6">
+                            <div class="input-group">
+                                @Html.TextBox("model.AdDetails.CreatedOn", DateTime.Now, new { @class = "form-control hasDatepicker", @placeholder = "yyyy-mm-dd", @disabled = "disabled" })
+                                <span class="input-group-addon"><i class="glyphicon glyphicon-calendar"></i></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.AppliesTo:</label>
+                        <div class="col-sm-6">
+                            <div class="input-group">
+                                @Html.TextBox("model.AdDetails.new_Obowiazujedo", DateTime.Now.AddDays(+30), new { @class = "form-control hasDatepicker", @id = "datepicker", @placeholder = "yyyy-mm-dd", @required = "required" })
+                                <span class="input-group-addon"><i class="glyphicon glyphicon-calendar"></i></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Community:</label>
+                        <div class="col-sm-6">
+                            @Html.DropDownList("model.AdDetails.new_Klient.Id", new SelectList(Model.Community, "Id", "Name", @Model.AdDetails.new_Klient != null ? Model.AdDetails.new_Klient.Id : Guid.Empty), "- " + @Resources.Resource.SelectExhibitor + " -", new { @class = "form-control", @required = "required" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.TitleMessage:</label>
+                        <div class="col-sm-6">
+                            @Html.TextArea("model.AdDetails.new_Treogloszenia2", @Model.AdDetails.new_Treogloszenia2, new { @class = "form-control", @rows = "7", @required = "required" })
+                        </div>
+                    </div>
+
+                    <div class="panel-footer">
+                        <div class="row">
+                            <div class="col-sm-6 col-sm-offset-3">
+                                <button type="submit" class="btn btn-primary" id="saveButton">@Resources.Resource.AdEidt</button>
+                            </div>
+                        </div>
+                    </div>
+                    @Html.Hidden("model.AdDetails.Id", Model.AdDetails.Id)
+                    @Html.Hidden("changes", 0)
+                }
+            </div>
+        </div>
+        <div class="btn-demo">
+            <button onclick="window.print();" data-toggle="dropdown" class="btn btn-darkblue dropdown-toggle tp-icon">
+                <i class="fa fa-print"> @Resources.Resource.Print</i>
+            </button>
+        </div>
+    }
+    <script>
+        jQuery(document).ready(function(){
+            // Date Picker
+            jQuery('#datepicker').datepicker();
+        });
+    </script>
+}

@@ -1,0 +1,13 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.CorrespondenceViewModel.CorrespondenceViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    int i = 1;
+}
+<div id="tabs">
+    <div id="description-content-box">
+        <div id="tabs-1">
+            @Html.Partial("~/Views/Correspondence/Emails.cshtml", Model.EmailList, new ViewDataDictionary { { "targetActionName", "Emails" }, { "targetId", "EmailsdivList" }, { "userPanel", sessionContainer.UserPanel } })
+        </div>
+    </div>
+</div>

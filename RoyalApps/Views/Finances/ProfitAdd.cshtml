@@ -1,0 +1,88 @@
+﻿@model RoyalApps.ViewModels.FinancesViewModels.ProfitViewModel
+@{
+    var succes = false;
+    var error = false;
+    if (ViewBag.succes != null && ViewBag.succes != "") 
+    {
+        succes = true; 
+    }
+    if (ViewBag.error != null && ViewBag.error != "")
+    {
+        error = true;
+    }
+}
+<div id="add-bill">
+    <div class="btn-demo">
+        <a class="btn btn-default" href="@Url.Action("Profits", "Finances")">@Resources.Resource.BackList</a>
+    </div>
+
+    @Html.Partial("_SummaryForm")
+
+    @if (ViewBag.succes == null)
+    { 
+        <div class="panel panel-default">
+            <div class="panel-body panel-body-nopadding">
+                @using (Html.BeginForm("ProfitAdd", "Finances", FormMethod.Post, new { @class = "form-horizontal form-bordered" }))
+                {
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.TypeAccount:</label>
+                        <div class="col-sm-6">
+                            @Html.DropDownList("model.Profit.new_Rodzajrachunku.Value", new SelectList(Model.OptionsAccountsType, "Value", "Label.LocalizedLabels[0].Label", @Model.Profit.new_Rodzajrachunku != null ? Model.Profit.new_Rodzajrachunku.Value : 0), "- " + @Resources.Resource.SelectExhibitor + " -", new { @class = "form-control", @required = "required" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Status:</label>
+                        <div class="col-sm-6">
+                            @Html.DropDownList("model.Profit.new_Status.Value", new SelectList(Model.OptionsStatus, "Value", "Label.LocalizedLabels[0].Label", @Model.Profit.new_Status != null ? Model.Profit.new_Status.Value : 0), "- " + @Resources.Resource.SelectExhibitor + " -", new { @class = "form-control", @required = "required" })
+                        </div>
+                    </div>
+                                
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Name:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("model.Profit.new_name", @Model.Profit.new_name, new { @class = "form-control", @id = "form-field-1", @required = "required" })
+                        </div>
+                    </div>
+                                                
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.InvoiceID:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("model.Profit.new_Identyfitator", @Model.Profit.new_Identyfitator, new { @class = "form-control", @id = "form-field-1", @required = "required" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.InvoiceIssuer:</label>
+                        <div class="col-sm-6">
+                            @Html.DropDownList("model.Profit.new_Wystawcarachunku.Id", new SelectList(Model.Communities, "Id", "Name", @Model.Profit.new_Wystawcarachunku != null ? Model.Profit.new_Wystawcarachunku.Id : Guid.Empty), "- " + @Resources.Resource.SelectExhibitor + " -", new { @class = "form-control", @required = "required" })
+                        </div>
+                    </div>                    
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Cause:</label>
+                        <div class="col-sm-6">
+                            @Html.DropDownList("model.Profit.new_Przyczyna.Value", new SelectList(Model.OptionsCause, "Value", "Label.LocalizedLabels[0].Label", @Model.Profit.new_Przyczyna != null ? Model.Profit.new_Przyczyna.Value : 0), "- " + @Resources.Resource.SelectExhibitor + " -", new { @class = "form-control", @required = "required" })
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.TotalAmountOf:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("model.Profit.new_lacznakwota", @Model.Profit.new_lacznakwota, new { @class = "form-control", @id = "form-field-1-Price", @required = "required", @onkeyup = "convertAmountColumnSearch($(this).attr('id'), false);" })
+                        </div>
+                    </div>
+                                        
+                    <div class="panel-footer">
+                        <div class="row">
+                            <div class="col-sm-6 col-sm-offset-3">
+                                <button type="submit" class="btn btn-primary" id="saveButton">@Resources.Resource.SaveProfit</button>
+                            </div>
+                        </div>
+                    </div>
+                    @Html.Hidden("changes", 0)
+                }
+            </div>
+        </div>
+    }
+</div>

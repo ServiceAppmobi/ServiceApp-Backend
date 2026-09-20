@@ -1,0 +1,91 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.FinancesViewModels.FinancesViewModel
+@using PagedList.Mvc;
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+}
+
+@if (Model.Incomes.Count != 0)
+{
+    @Scripts.Render("~/bundles/table-scripts")
+    @Scripts.Render("~/bundles/highchart-scripts") 
+    
+    <div id="IncomesList">
+        <div style="width: 100%; display: inline-block;">@(Model.IncomesChart)</div>
+
+        <div class="table-responsive">
+            <table class="table table-striped dataTable no-footer" id="table">
+                <thead>
+                    <tr>
+                        <th>@Resources.Resource.No.</th>
+                        <th>@Resources.Resource.CreationDate</th>
+                        <th>@Resources.Resource.Name</th>
+                        <th>@Resources.Resource.Premises</th>
+                        <th>@Resources.Resource.AmountDeposit</th>
+                        <th>@Resources.Resource.PaymentType</th>
+                        <th>@Resources.Resource.Recipient</th>
+                        <th>@Resources.Resource.Proprietor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @* crm -> ustawienia -> rozwiązania -> ezarzadca *@
+                    @foreach (var income in Model.Incomes)
+                    {
+                        string TypPlatnosci = "";
+                        switch(@income.new_Typlplatnosci.Value)
+                        {
+                            case 100000000:
+                                TypPlatnosci = "Portal";
+                                break;
+                            case 100000001:
+                                TypPlatnosci = "Przelew bankowy";
+                                break;
+                            case 100000002:
+                                TypPlatnosci = "Gotówka";
+                                break;
+                            default:
+                                TypPlatnosci = "";
+                                break;
+                        }
+                        <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                            } else { @: class="even gradeA"
+                            }>
+                            <td>@i</td>
+                            <td>@income.CreatedOn.Value</td>
+                            <td>@(income.new_Nazwisko != null ? @income.new_Nazwisko.Name : null)</td>
+                            <td>@income.new_Lokal.Name</td>
+                            <td>@String.Format("{0:f}", @income.new_Kwotawplaty) @sessionContainer.Currency.ISOCurrencyCode</td>
+                            <td>@TypPlatnosci</td>
+                            <td>@(income.new_Odbiorca != null ? @income.new_Odbiorca.Name : null)</td>
+                            <td>@income.OwnerId.Name</td>
+                        </tr>
+                        i++;
+                    }
+                </tbody>
+            </table>
+        </div>
+        @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model.Incomes, new ViewDataDictionary { { "targetActionName", "Incomes" }, { "targetId", "IncomesList" } })
+    </div>
+}
+else
+{
+    @Html.Partial("_NoData"); 
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

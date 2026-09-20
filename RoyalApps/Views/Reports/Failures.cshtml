@@ -1,0 +1,90 @@
+﻿@model PagedList.IPagedList<Xrm.Incident>
+@using PagedList.Mvc;
+@using RoyalApps.Models;
+
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+}
+@if (sessionContainer.UserPanel != "Minimalny")
+{
+    if (Model.Count > 0)
+    {
+        @Scripts.Render("~/bundles/table-scripts")
+        
+        <div class="btn-demo">             
+            @if (sessionContainer.IsUserAdmin)
+            {
+                @Html.ActionLink(@Resources.Resource.AddFailure, "FailureAdd", null, new { @class = "btn btn-orange dropdown-toggle tp-icon" })
+            }
+            else
+            {
+                <a class="btn btn-warning" href="@Url.Action("Report", "Reports")"> @Resources.Resource.ReportCrashAdministrator</a>
+            }
+        </div> 
+         
+        <div id="FailuresdivList">        
+            <div class="table-responsive">
+                <table class="table table-striped dataTable no-footer" id="table">
+                    <thead>
+                        <tr>
+                            <th>@Resources.Resource.No.</th>
+                            <th>@Resources.Resource.CreationDate</th>
+                            <th>@Resources.Resource.StatusCase</th>
+                            <th>@Resources.Resource.TitleCase</th>
+                            <th @if (sessionContainer.IsUserAdmin) { @: style="width:150px"
+                                }>@Resources.Resource.Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var incident in Model)
+                        {
+                            <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                                } else { @: class="even gradeA"
+                                }>
+                                <td>@i</td>
+                                <td>@incident.CreatedOn</td>
+                                <td>@incident.FormattedValues["statuscode"].ToString()</td>
+                                <td>@incident.Title</td>
+                                <td>
+                                    <a href="@Url.Action("FailureDetails", "Reports", new { id = incident.Id })" class="btn btn-primary btn-xs">@Resources.Resource.Show</a>
+                                    @if (sessionContainer.IsUserAdmin)
+                                    {
+                                        <a href="@Url.Action("FailureEdit", "Reports", new { @id = incident.Id })" class="btn btn-primary btn-xs">@Resources.Resource.Edit</a>
+                                    }                                
+                                </td>
+                            </tr>
+                            i++;
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model, new ViewDataDictionary { { "targetActionName", "Failures" }, { "targetId", "FailuresdivList" } })
+        </div>
+    }
+    else
+    {
+        @Html.Partial("_NoData");
+    }
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

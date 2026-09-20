@@ -1,0 +1,134 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.HomeViewModels.HomeViewModel
+@{
+    Session["userEmail"] = Model.AccountInformations.ElementAt(0).EMailAddress1;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;   
+}
+
+@if (Model.AccountInformations.Count != 0)
+{   
+    
+    <div class="panel panel-default">
+        <div class="panel-body panel-body-nopadding">
+            <form method="post" class="form-horizontal form-bordered">
+                @foreach (var element in Model.AccountInformations)
+                {
+                    var budynek = element.new_Budynek != null ? element.new_Budynek : (element.new_Budynek1.Name != null ? element.new_Budynek1.Name : "");
+                    var lokal = element.new_Lokal != null ? element.new_Lokal.Name : (element.new_Lokal1 != null ? element.new_Lokal1.Name : (element.new_Lokal2 != null ? element.new_Lokal2.Name : (element.new_Lokal3 != null ? element.new_Lokal3.Name : "")));
+                    
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.FirstNameLastName:</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="" id="form-field-1" value="@element.FirstName @element.LastName" disabled="disabled" />
+                        </div>
+                    </div>                    
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Address:</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="" id="form-field-2" value="@if(element.new_Ulica != null) { @element.new_Ulica.Name }" disabled="disabled" />
+                        </div>
+                    </div> 
+   
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Nr:</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="" id="form-field-3" value="@budynek @if (lokal != "") { @Html.Raw("/") } @lokal" disabled="disabled" />
+                        </div>
+                    </div>                 
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.City:</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="" id="form-field-4" value="@if(@element.new_Miejscowosc != null) { @element.new_Miejscowosc.Name }" disabled="disabled" />
+                        </div>
+                    </div>    
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.PostalCode:</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="" id="form-field-5" value="@if(@element.new_Kodpocztowy != null) { @element.new_Kodpocztowy.Name }" disabled="disabled" />
+                        </div>
+                    </div>                                                                                                                            
+                    
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Province:</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="" id="form-field-6" value="@if (@element.Address1_StateOrProvince != null) { @element.Address1_StateOrProvince }" disabled="disabled" />
+                        </div>
+                    </div> 
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Country:</label>
+                        <div class="col-sm-6">
+                            <input type="text" class="form-control" name="" id="form-field-7" value="@if (@element.Address1_Country != null) { @element.Address1_Country }" disabled="disabled" />
+                        </div>
+                    </div>
+
+                    <div id="notclickable">
+                        <div class="form-group">
+                            <label class="col-sm-3 control-label">@Resources.Resource.Phone:</label>
+                            <div class="col-sm-6">
+                                <input type="text" class="form-control" name="phoneee" id="form-field-10" value="@element.MobilePhone" disabled="disabled" />
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-sm-3 control-label">@Resources.Resource.EMail:</label>
+                            <div class="col-sm-6">
+                                <input type="text" class="form-control" name="emailll" id="form-field-11" value="@element.EMailAddress1" disabled="disabled" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="clickable" style="display:none;">
+                        <div class="form-group">
+                            <label class="col-sm-3 control-label">@Resources.Resource.Phone:</label>
+                            <div class="col-sm-6">
+                                <input type="text" class="form-control" name="phone" id="form-field-8" value="@element.MobilePhone" />
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-sm-3 control-label">@Resources.Resource.EMail:</label>
+                            <div class="col-sm-6">
+                                <input type="text" class="form-control" name="email" id="form-field-9" value="@element.EMailAddress1" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="panel-footer">
+	                    <div class="row">
+	                        <div class="col-sm-6 col-sm-offset-3">
+                                <button type="button" class="btn btn-primary" onclick="showInputs();" id="insertButton">@Resources.Resource.EnterData</button>&nbsp;
+                                <button type="submit" class="btn btn-primary" onclick="hideInputs();" style="display:none;" id="saveButton">@Resources.Resource.Save</button>
+	                        </div>
+	                    </div>
+                    </div>
+                }
+            </form>
+        </div>
+    </div>
+    
+    @Scripts.Render("~/bundles/form-scripts")
+       
+    <script type="text/javascript">
+        function showInputs()
+        {
+            $("#notclickable").css("display", "none");
+            $("#clickable").css("display", "inline");
+            $("#insertButton").css("display", "none");
+            $("#saveButton").css("display", "inline");
+        }
+        function hideInputs() {
+            $("#notclickable").css("display", "inline");
+            $("#clickable").css("display", "none");
+            $("#insertButton").css("display", "inline");
+            $("#saveButton").css("display", "none");
+        }
+    </script>
+}
+else
+{
+    @Html.Partial("_NoData"); 
+}

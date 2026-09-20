@@ -1,0 +1,37 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.HomeViewModels.HomeViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if(sessionContainer.UserPanel != "Minimalny")
+{
+    if (Model.ServiceCompanies != null)
+    {
+        <ul class="panel-list-form">
+            <li>
+                <div class="box-left">
+                    <label for="form-field-1">@Resources.Resource.FirstNameLastName</label>
+                    <input type="text" name="" id="form-field-1" class="w417" value="@Model.Administrator.new_Imie @Model.Administrator.new_name" disabled="disabled" />
+                </div>
+            </li>
+            <li>
+                <div class="box-left">
+                    <label for="form-field-7" class="w117">@Resources.Resource.Phone:</label>
+                    <input type="text" name="" id="form-field-2" value="@Model.Administrator.new_Telefonkomorkowy" disabled="disabled" />
+                </div>
+                <div class="box-right">
+                    <label for="form-field-8">@Resources.Resource.EMail:</label>
+                    <input type="text" name="" id="form-field-3" class="w202" value="@Model.Administrator.EmailAddress" disabled="disabled" />
+                </div>
+            </li>
+        </ul>
+    }
+    else
+    {
+        @Html.Partial("_NoData");
+    }
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}

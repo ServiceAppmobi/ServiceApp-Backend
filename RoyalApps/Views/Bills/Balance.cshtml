@@ -1,0 +1,141 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.BillsViewModels.BillsViewModel
+@{
+    decimal? balance = 0;
+    decimal? amountInGrosze = 0;
+    var lastFV = @Model.UserInstallments.OrderBy(x => x.CreatedOn).LastOrDefault();
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    var sessionId = "---" + sessionContainer.UserDetails.userid + "---" + DateTime.Now.ToString("d");
+ 
+}
+@Scripts.Render("~/bundles/table-scripts")
+<div id="tabs-1">
+
+    @if (Model.UserBalance != -1000000000000000)
+    {
+        balance = Model.UserBalance;
+        if (balance == null)
+        {
+            balance = 0;
+        }
+        amountInGrosze = Math.Round(Convert.ToDecimal(balance) * 100, 0);
+    }
+    <div class="row">
+        <div class="col-sm-6 col-md-12">
+            <div class="panel @(balance >= 0 ? @Html.Raw("panel-primary") : @Html.Raw("panel-danger")) panel-stat">
+                <div class="panel-heading">
+
+                    <div class="stat" style="max-width: none!important;">
+                        <div class="row">
+                            <div class="col-xs-3">
+                                <img alt="" src="@Url.Content("~/Content/themes/izarzadca/images/is-money.png")">
+                            </div>
+                            <div class="col-xs-9">
+                                <small class="stat-label">@Resources.Resource.Balance</small>
+                                <h1>
+
+                                    @if (@sessionContainer.Currency != null)
+                                    {
+                                    <strong>@(((decimal)balance).ToString("F"))@Html.Raw(" ") @sessionContainer.Currency.ISOCurrencyCode</strong>
+                                    }
+                                    @if (amountInGrosze < 0)
+                                    {
+                                        <form method="post" action="https://secure.przelewy24.pl/trnDirect">
+                                            <input type="hidden" name="p24_session_id" value="@sessionId" />
+                                            <input type="hidden" name="p24_id_sprzedawcy" value="@Model.MerchantId" />
+                                            <input type="hidden" name="p24_kwota" value="@Math.Abs(Convert.ToDecimal(amountInGrosze))" />
+                                            <input type="hidden" name="p24_email" value="pkarolak@interia.pl" />
+                                            <input type="hidden" name="p24_return_url_ok" value="http://e-zarzadca.azurewebsites.net/pl/Bills/PaymentOk" />
+                                            <input type="hidden" name="p24_return_url_error" value="http://e-zarzadca.azurewebsites.net/pl/Bills/PaymentError" />
+                                            <input type="submit" class="button-orange-small" value="@Resources.Resource.PayAll" />
+                                        </form>
+                                    }
+                                </h1>
+                            </div>
+                        </div><!-- row -->
+                        @if (@lastFV != null)
+                        {
+                            <div class="mb15"></div>
+
+                            <div class="row">
+                                <div class="col-xs-3">
+                                    <small class="stat-label">@Resources.Resource.LastRent</small>
+                                    <h4>
+                                        @if (@lastFV.new_Kwotarachunku != null && @sessionContainer.Currency != null)
+                                        { @(((decimal)lastFV.new_Kwotarachunku).ToString("F")) @Html.Raw(" ") @sessionContainer.Currency.ISOCurrencyCode }
+                                    </h4>
+                                </div>
+
+                                <div class="col-xs-3">
+                                    <small class="stat-label">@Resources.Resource.Issued</small>
+                                    <h4>
+                                        @if (@lastFV.CreatedOn != null)
+                                        {
+                                            System.DateTime createTime = (System.DateTime)lastFV.CreatedOn;
+                                            //createTime = createTime.ToLocalTime();
+                                            createTime = createTime.AddHours(1);
+                                            @createTime.ToString("yyyy/dd/MM")
+                                        }
+                                    </h4>
+                                </div>
+
+                                <div class="col-xs-3">
+                                    <small class="stat-label">@Resources.Resource.PaymentDeadline</small>
+                                    <h4>
+                                        @if (@lastFV.new_Datauregulowanianaleznosci != null)
+                                        { @lastFV.new_Datauregulowanianaleznosci }
+                                    </h4>
+                                </div>
+
+                            </div><!-- row -->
+                        }
+                    </div><!-- stat -->
+                </div><!-- panel-heading -->
+            </div><!-- panel -->
+        </div>
+        @Scripts.Render("~/bundles/highchart-scripts")
+        <div style="width: 100%; display: inline-block;">@(Model.FirstDiagram)</div>
+
+       @* @if (@lastFV != null)
+        {
+            <div class="col-md-8">
+                <div class="table-responsive">
+                    <table class="table table-primary mb30">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th style="text-align:center;">@Resources.Resource.LastRent</th>
+                                <th style="text-align:center;">@Resources.Resource.Issued</th>
+                                <th style="text-align:center;">@Resources.Resource.PaymentDeadline</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr style="text-align:center;">
+                                <td>1</td>
+                                <td>
+                                    <strong>
+                                        @if (@lastFV.new_Kwotarachunku != null)
+                                        { @(((decimal)lastFV.new_Kwotarachunku).ToString("F")) @Html.Raw(" ") @sessionContainer.Currency.ISOCurrencyCode }
+                                    </strong>
+                                </td>
+                                <td>
+                                    @if (@lastFV.CreatedOn != null)
+                                    {
+                                        System.DateTime createTime = (System.DateTime)lastFV.CreatedOn;
+                                        //createTime = createTime.ToLocalTime();
+                                        createTime = createTime.AddHours(1);
+                                        @createTime.ToString("yyyy/dd/MM")
+                                    }
+                                </td>
+                                <td>
+                                    @if (@lastFV.new_Datauregulowanianaleznosci != null)
+                                    { @lastFV.new_Datauregulowanianaleznosci }
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div><!-- table-responsive -->
+            </div>
+        }*@
+    </div>
+</div>

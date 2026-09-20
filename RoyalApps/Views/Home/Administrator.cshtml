@@ -1,0 +1,39 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.HomeViewModels.HomeViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+
+@if (Model.Administrator != null)
+{
+    <div class="panel panel-default">
+        <div class="panel-body panel-body-nopadding">
+            <form class="form-horizontal form-bordered">
+
+                <div class="form-group">
+                    <label class="col-sm-2 control-label">@Resources.Resource.FirstNameLastName:</label>
+                    <div class="col-sm-4">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@Model.Administrator.new_Imie @Model.Administrator.new_name" disabled="disabled" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="col-sm-2 control-label">@Resources.Resource.Phone:</label>
+                    <div class="col-sm-4">
+                        <input type="text" class="form-control" name="" id="form-field-2" value="@Model.Administrator.new_Telefonkomorkowy" disabled="disabled" />
+                    </div>                    
+                    <label class="col-sm-1 control-label">@Resources.Resource.EMail:</label>
+                    <div class="col-sm-4">
+                        <input type="text" class="form-control" name="" id="form-field-3" value="@Model.Administrator.EmailAddress" disabled="disabled" />
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    @Scripts.Render("~/bundles/form-scripts") 
+}
+else
+{
+    @Html.Partial("_NoData"); 
+}

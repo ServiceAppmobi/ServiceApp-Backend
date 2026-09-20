@@ -1,0 +1,72 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.FinancesViewModels.FinancesViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    var wz = sessionContainer.ChosenCommunity.new_Wystawionezaliczki_mm;
+    var ow = sessionContainer.ChosenCommunity.new_Otrzymanewplaty_mm;    
+    var dp = sessionContainer.ChosenCommunity.new_Dodatkoweprzychody_mm;
+    var wp = ow + dp;
+    var ks = sessionContainer.ChosenCommunity.new_Kosztysystemu_mmo;
+    var wk = (ks != null ? ks.Value : 0) + sessionContainer.ChosenCommunity.new_Kosztywspolnoty;
+    var bil = sessionContainer.ChosenCommunity.new_Bilans;
+}
+
+@Scripts.Render("~/bundles/table-scripts")
+<div id="tabs-1">
+    <div class="row">
+        <div class="col-sm-6 col-md-12">
+            <div class="panel @(bil >= 0 ? @Html.Raw("panel-primary") : @Html.Raw("panel-danger")) panel-stat">
+                <div class="panel-heading">
+
+                    <div class="stat" style="max-width: none!important;">
+                        <div class="row">
+                            <div class="col-xs-2">
+                                <img alt="" src="@Url.Content("~/Content/themes/izarzadca/images/is-money.png")">
+                            </div>
+                            <div class="col-xs-8">
+                                <small class="stat-label">@Resources.Resource.Balance</small>
+                                <h1 style="width:300px;">
+                                    <strong>@String.Format("{0:f}", @bil) @sessionContainer.Currency.ISOCurrencyCode</strong>
+                                </h1>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-xs-2">
+                                <small class="stat-label">@Resources.Resource.ListedAdvances</small>
+                                <h4>@String.Format("{0:f}", @wz) @sessionContainer.Currency.ISOCurrencyCode</h4>
+                            </div>
+
+                            <div class="col-xs-2">
+                                <small class="stat-label">@Resources.Resource.ReceivedPayment</small>
+                                <h4>@String.Format("{0:f}", @ow) @sessionContainer.Currency.ISOCurrencyCode</h4>
+                            </div>
+
+                            <div class="col-xs-2">
+                                <small class="stat-label">@Resources.Resource.AdditionalIncome</small>
+                                <h4>@String.Format("{0:f}", @dp) @sessionContainer.Currency.ISOCurrencyCode</h4>
+                            </div>
+
+                            <div class="col-xs-2">
+                                <small class="stat-label">@Resources.Resource.AllRevenues</small>
+                                <h4>@String.Format("{0:f}", @wp) @sessionContainer.Currency.ISOCurrencyCode</h4>
+                            </div>
+
+                            <div class="col-xs-2">
+                                <small class="stat-label">@Resources.Resource.AllCosts</small>
+                                <h4>@String.Format("{0:f}", @wk) @sessionContainer.Currency.ISOCurrencyCode</h4>
+                            </div>
+
+                            <div class="col-xs-2">
+                                <small class="stat-label">@Resources.Resource.ProvideTenants</small>
+                                <h4>@(sessionContainer.ChosenCommunity.new_Udostepniclokatorom == true ? @Resources.Resource.Yes : @Resources.Resource.Not)</h4>
+                            </div>
+
+                        </div><!-- row -->
+                    </div><!-- stat -->
+                </div><!-- panel-heading -->
+            </div><!-- panel -->
+        </div>
+    </div>   
+</div>
+@Scripts.Render("~/bundles/highchart-scripts")
+<div style="width: 100%; display: inline-block;">@(Model.BalanceChart)</div>

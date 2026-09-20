@@ -1,0 +1,21 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.BillsViewModels.BillsViewModel
+@{ 
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    string actionName = ViewBag.ActionName as string;
+}
+@if (sessionContainer.UserStatus != "true")//Session["UserStatus"] != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+<div id="tabs">
+    <div id="description-content-box">
+        <div id="tabs-1">
+            @Html.Partial("~/Views/Bills/Balance.cshtml")
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript">
+    redirectToTab('@actionName');
+</script>

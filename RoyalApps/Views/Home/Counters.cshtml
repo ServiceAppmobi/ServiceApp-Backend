@@ -1,0 +1,170 @@
+﻿@using RoyalApps.Models
+@using Xrm
+@using RoyalApps.Helpers
+@model RoyalApps.ViewModels.HomeViewModels.HomeViewModel
+@{
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    IList<LocalHelper> LocalsList = new List<LocalHelper>();
+    
+    if(sessionContainer.IsUserAdmin == true)
+    {
+        LocalsList = ViewBag.LocalsList as List<LocalHelper>;
+    }
+    
+    Guid? selectedLocalId = ViewBag.SelectedLocalId as Guid?;
+}
+
+@Scripts.Render("~/bundles/table-scripts")
+@Scripts.Render("~/bundles/highchart-scripts")
+
+@if (sessionContainer.IsUserAdmin == true && LocalsList.Count > 0)
+{
+    <div class="panel panel-default">
+        <div class="panel-body panel-body-nopadding">
+            <form class="form-horizontal form-bordered">
+                <div class="form-group">
+                    <label for="form-field-1" class="col-sm-3 control-label">Wybierz lokal:</label>
+                    <div class="col-sm-5">
+                        @Html.DropDownList("local", new SelectList(LocalsList, "LocalId", "LocalFullName", selectedLocalId == null ? null : selectedLocalId), new { @class = "form-control input-lg", @onchange = "reloadCounters('" + @Url.Action("Counters", "Home") + "', " + "'local', " + "'#ui-tabs-2'" + ");" })                        
+                    </div>
+                    <span id="loading" style="display: none;"><img src="@Url.Content("~/Content/themes/izarzadca/images/loaders/loader1.gif")" style="padding: 2px 0 0 5px;" /></span>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="clearer" style="margin-bottom: 20px;"></div>
+}
+
+@if (Model.CountersResults.Count != 0)
+{   
+    <div id="CounterdivList">
+
+        <div class="col-sm-6 col-md-4">
+            <div class="panel panel-default panel-alt">
+                <div class="panel-heading">
+                    <h5 class="panel-title">@Resources.Resource.WaterMeter</h5>
+                    <p>@Resources.Resource.Nr @Model.Counters.ElementAt(0).new_name</p>
+                </div>
+                <div class="panel-body">
+                    <div style="float:left;">
+                        <a data-toggle="modal" class="btn btn-primary mr5" href="@Url.Action("CounterDetails", "Home", new { id = Model.Counters.ElementAt(0).Id })">@Resources.Resource.Show</a>
+                    </div>
+                    @if(sessionContainer.IsUserAdmin == true)
+                    {
+                        <div style="float:left;">
+                            <a data-toggle="modal" class="btn btn-warning" href="@Url.Action("CounterAdd", "Home", new { id = Model.Counters.ElementAt(0).Id })">@Resources.Resource.AddReading</a>
+                        </div>                                        
+                    }
+                </div>
+            </div><!-- panel -->
+        </div>
+
+        <div class="col-sm-6 col-md-4">
+            <div class="panel panel-default panel-alt">
+                <div class="panel-heading">
+                    <h5 class="panel-title">@Resources.Resource.ElectricityMeter</h5>
+                    <p>@Resources.Resource.Nr @Model.Counters.ElementAt(1).new_name</p>
+                </div>
+                <div class="panel-body">
+                    <div style="float:left;">
+                        <a data-toggle="modal" class="btn btn-primary mr5" href="@Url.Action("CounterDetails", "Home", new { id = Model.Counters.ElementAt(1).Id })">@Resources.Resource.Show</a>
+                    </div>
+                    @if(sessionContainer.IsUserAdmin == true)
+                    {
+                        <div style="float:left;">
+                            <a data-toggle="modal" class="btn btn-warning" href="@Url.Action("CounterAdd", "Home", new { id = Model.Counters.ElementAt(1).Id })">@Resources.Resource.AddReading</a>
+                        </div> 
+                    }  
+                </div>
+            </div><!-- panel -->
+        </div>
+
+        <div class="col-sm-6 col-md-4">
+            <div class="panel panel-default panel-alt">
+                <div class="panel-heading">
+                    <h5 class="panel-title">@Resources.Resource.GasMeter</h5>
+                    <p>@Resources.Resource.Nr @Model.Counters.ElementAt(2).new_name</p>
+                </div>
+                <div class="panel-body">
+                    <div style="float:left;">
+                        <a data-toggle="modal" class="btn btn-primary mr5" href="@Url.Action("CounterDetails", "Home", new { id = Model.Counters.ElementAt(2).Id })">@Resources.Resource.Show</a>
+                    </div>
+                    @if(sessionContainer.IsUserAdmin == true)
+                    {
+                        <div style="float:left;">
+                            <a data-toggle="modal" class="btn btn-warning" href="@Url.Action("CounterAdd", "Home", new { id = Model.Counters.ElementAt(2).Id })">@Resources.Resource.AddReading</a>
+                        </div>   
+                    }
+                </div>
+            </div><!-- panel -->
+        </div>
+
+        <div style="width: 100%; display: inline-block; ">@(Model.CounterResultDiagram)</div>
+
+        <div class="table-responsive">
+            <table class="table table-striped table-bordered dataTable no-footer" id="table">
+                <thead>
+                    <tr>
+                        <th>@Resources.Resource.No.</th>
+                        <th>@Resources.Resource.DateReading</th>
+                        <th>@Resources.Resource.ResultReading</th>
+                        <th>@Resources.Resource.Use</th>
+                        <th>@Resources.Resource.CounterType</th>
+                        <th>@Resources.Resource.IDNumber</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var counterResult in Model.CounterResultsList)
+                    {
+                        var counter = counterResult.new_Licznik != null ? Model.Counters.Where(x => x.Id == counterResult.new_Licznik.Id).SingleOrDefault() : null;
+                        <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                                        } else { @: class="even gradeA"
+                                        }
+                            @if(counter.FormattedValues["new_typ"] == "Licznik Energi Elektrycznej") { @: style="color: #8bbc21;"
+                            } else if(counter.FormattedValues["new_typ"] == "Licznik Gazu") { @: style="color: #0d233a;"
+                            } else if (counter.FormattedValues["new_typ"] == "Licznik Wody") { @: style ="color: #2f7ed8;"
+                            }>
+                            <td>@i</td>
+                            <td>@counterResult.CreatedOn</td>
+                            <td>
+                                @String.Format("{0:f3}", @counterResult.new_Wynikodczytu_mm) @sessionContainer.Currency.ISOCurrencyCode
+                            </td>
+                            <td>
+                                @String.Format("{0:f3}", @counterResult.new_Zuzycie_mm)
+                            </td>
+                            <td>@(counter != null ? counter.FormattedValues["new_typ"] : null)</td>
+                            <td>@(counter != null ? counter.new_name : null)</td>
+                        </tr>
+                        i++;
+                    }
+                </tbody>
+            </table>
+
+        </div>
+        @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model.CounterResultsList, new ViewDataDictionary { { "targetActionName", "Counters" }, { "targetId", "ui-tabs-2" } })
+    </div>
+       
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

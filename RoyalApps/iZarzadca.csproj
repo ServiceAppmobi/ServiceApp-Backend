@@ -1,0 +1,1788 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProductVersion>
+    </ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{67F5AFE9-FC6F-441A-A0BC-1FB95BFF75A4}</ProjectGuid>
+    <ProjectTypeGuids>{349c5851-65df-11da-9384-00065b846f21};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}</ProjectTypeGuids>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>RoyalApps</RootNamespace>
+    <AssemblyName>RoyalApps</AssemblyName>
+    <TargetFrameworkVersion>v4.6.1</TargetFrameworkVersion>
+    <MvcBuildViews>false</MvcBuildViews>
+    <UseIISExpress>true</UseIISExpress>
+    <IISExpressSSLPort>44394</IISExpressSSLPort>
+    <IISExpressAnonymousAuthentication>enabled</IISExpressAnonymousAuthentication>
+    <IISExpressWindowsAuthentication>disabled</IISExpressWindowsAuthentication>
+    <IISExpressUseClassicPipelineMode />
+    <UseGlobalApplicationHostFile />
+    <SccProjectName>SAK</SccProjectName>
+    <SccLocalPath>SAK</SccLocalPath>
+    <SccAuxPath>SAK</SccAuxPath>
+    <SccProvider>SAK</SccProvider>
+    <TargetFrameworkProfile />
+    <Use64BitIISExpress />
+    <WebGreaseLibPath>..\packages\WebGrease.1.5.2\lib</WebGreaseLibPath>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <DocumentationFile>bin\SwaggerDoc.XML</DocumentationFile>
+    <NoWarn>1591,1572,1571,1573,1587,1570</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="AntiXSSLibrary, Version=4.2.0.0, Culture=neutral, PublicKeyToken=d127efab8a9c114f, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.Extensions.7.1.0.1\lib\net45\AntiXSSLibrary.dll</HintPath>
+    </Reference>
+    <Reference Include="Antlr3.Runtime, Version=3.5.0.2, Culture=neutral, PublicKeyToken=eb42632606e9261f, processorArchitecture=MSIL">
+      <HintPath>..\packages\Antlr3.Runtime.3.5.1\lib\net40-client\Antlr3.Runtime.dll</HintPath>
+    </Reference>
+    <Reference Include="AutoMapper, Version=5.1.1.0, Culture=neutral, PublicKeyToken=be96cd2c38ef1005, processorArchitecture=MSIL">
+      <HintPath>..\packages\AutoMapper.5.1.1\lib\net45\AutoMapper.dll</HintPath>
+    </Reference>
+    <Reference Include="Braintree, Version=4.4.0.0, Culture=neutral, PublicKeyToken=31b586f34d3e96c7, processorArchitecture=MSIL">
+      <HintPath>..\packages\Braintree.4.4.0\lib\net452\Braintree.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="DayPilot, Version=4.0.261.0, Culture=neutral, PublicKeyToken=ce5d34538e20ef65, processorArchitecture=MSIL">
+      <HintPath>..\packages\DayPilot.4.0.261\lib\DayPilot.dll</HintPath>
+    </Reference>
+    <Reference Include="DayPilot.Web.Mvc">
+      <HintPath>..\packages\DayPilotLiteMvc-1.5.434\DayPilot.Web.Mvc.dll</HintPath>
+    </Reference>
+    <Reference Include="DotNet.Highcharts, Version=2.0.0.0, Culture=neutral, PublicKeyToken=88854f873df851bf, processorArchitecture=MSIL">
+      <HintPath>..\packages\DotNet.Highcharts.2.0\lib\DotNet.Highcharts.dll</HintPath>
+    </Reference>
+    <Reference Include="EntityFramework, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089, processorArchitecture=MSIL">
+      <HintPath>..\packages\EntityFramework.6.1.3\lib\net45\EntityFramework.dll</HintPath>
+    </Reference>
+    <Reference Include="EntityFramework.SqlServer, Version=6.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089, processorArchitecture=MSIL">
+      <HintPath>..\packages\EntityFramework.6.1.3\lib\net45\EntityFramework.SqlServer.dll</HintPath>
+    </Reference>
+    <Reference Include="Facebook, Version=6.0.10.0, Culture=neutral, PublicKeyToken=58cb4f2111d1e6de, processorArchitecture=MSIL">
+      <HintPath>..\packages\Facebook.7.0.6\lib\net45\Facebook.dll</HintPath>
+    </Reference>
+    <Reference Include="FirebaseAdmin, Version=2.3.0.0, Culture=neutral, PublicKeyToken=97c8d00c348326ed, processorArchitecture=MSIL">
+      <HintPath>..\packages\FirebaseAdmin.2.3.0\lib\net461\FirebaseAdmin.dll</HintPath>
+    </Reference>
+    <Reference Include="FluentNHibernate, Version=1.1.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\FluentNHibernate.2.1.0\lib\net461\FluentNHibernate.dll</HintPath>
+    </Reference>
+    <Reference Include="FluentSecurity, Version=2.1.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\FluentSecurity.2.1.0\lib\net40\FluentSecurity.dll</HintPath>
+    </Reference>
+    <Reference Include="Google.Api.Gax, Version=3.2.0.0, Culture=neutral, PublicKeyToken=3ec5ea7f18953e47, processorArchitecture=MSIL">
+      <HintPath>..\packages\Google.Api.Gax.3.2.0\lib\net461\Google.Api.Gax.dll</HintPath>
+    </Reference>
+    <Reference Include="Google.Api.Gax.Rest, Version=3.2.0.0, Culture=neutral, PublicKeyToken=3ec5ea7f18953e47, processorArchitecture=MSIL">
+      <HintPath>..\packages\Google.Api.Gax.Rest.3.2.0\lib\net461\Google.Api.Gax.Rest.dll</HintPath>
+    </Reference>
+    <Reference Include="Google.Apis, Version=1.49.0.0, Culture=neutral, PublicKeyToken=4b01fa6e34db77ab, processorArchitecture=MSIL">
+      <HintPath>..\packages\Google.Apis.1.49.0\lib\net45\Google.Apis.dll</HintPath>
+    </Reference>
+    <Reference Include="Google.Apis.Auth, Version=1.49.0.0, Culture=neutral, PublicKeyToken=4b01fa6e34db77ab, processorArchitecture=MSIL">
+      <HintPath>..\packages\Google.Apis.Auth.1.49.0\lib\net45\Google.Apis.Auth.dll</HintPath>
+    </Reference>
+    <Reference Include="Google.Apis.Auth.PlatformServices, Version=1.49.0.0, Culture=neutral, PublicKeyToken=4b01fa6e34db77ab, processorArchitecture=MSIL">
+      <HintPath>..\packages\Google.Apis.Auth.1.49.0\lib\net45\Google.Apis.Auth.PlatformServices.dll</HintPath>
+    </Reference>
+    <Reference Include="Google.Apis.Core, Version=1.49.0.0, Culture=neutral, PublicKeyToken=4b01fa6e34db77ab, processorArchitecture=MSIL">
+      <HintPath>..\packages\Google.Apis.Core.1.49.0\lib\net45\Google.Apis.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Google.Apis.PlatformServices, Version=1.49.0.0, Culture=neutral, PublicKeyToken=4b01fa6e34db77ab, processorArchitecture=MSIL">
+      <HintPath>..\packages\Google.Apis.1.49.0\lib\net45\Google.Apis.PlatformServices.dll</HintPath>
+    </Reference>
+    <Reference Include="hpack, Version=1.0.2.29220, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.Apple.Http2.4.0.11.4\lib\net45\hpack.dll</HintPath>
+    </Reference>
+    <Reference Include="HttpTwo, Version=1.0.7741.19676, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.Apple.Http2.4.0.11.4\lib\net45\HttpTwo.dll</HintPath>
+    </Reference>
+    <Reference Include="Iesi.Collections, Version=4.0.0.4000, Culture=neutral, PublicKeyToken=aa95f207798dfdb4, processorArchitecture=MSIL">
+      <HintPath>..\packages\Iesi.Collections.4.0.4\lib\net461\Iesi.Collections.dll</HintPath>
+    </Reference>
+    <Reference Include="LinqKit, Version=1.1.8.0, Culture=neutral, PublicKeyToken=bc217f8844052a91, processorArchitecture=MSIL">
+      <HintPath>..\packages\LinqKit.1.1.8.0\lib\net461\LinqKit.dll</HintPath>
+    </Reference>
+    <Reference Include="log4net, Version=1.2.13.0, Culture=neutral, PublicKeyToken=669e0ddf0bb1aa2a, processorArchitecture=MSIL">
+      <HintPath>..\packages\log4net.2.0.3\lib\net40-full\log4net.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.ApplicationInsights, Version=2.4.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.ApplicationInsights.2.4.0\lib\net46\Microsoft.ApplicationInsights.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.AspNet.Identity.Core, Version=2.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.Identity.Core.2.2.1\lib\net45\Microsoft.AspNet.Identity.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.AspNet.Identity.EntityFramework, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.Identity.EntityFramework.1.0.0\lib\net45\Microsoft.AspNet.Identity.EntityFramework.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.AspNet.Identity.Owin, Version=2.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.Identity.Owin.2.2.1\lib\net45\Microsoft.AspNet.Identity.Owin.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Bcl.AsyncInterfaces, Version=1.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Bcl.AsyncInterfaces.1.1.0\lib\net461\Microsoft.Bcl.AsyncInterfaces.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Crm.Sdk.Proxy, Version=9.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.CoreAssemblies.9.0.2.4\lib\net452\Microsoft.Crm.Sdk.Proxy.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="Microsoft.IdentityModel, Version=3.5.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.IdentityModel.6.1.7600.16394\lib\net35\Microsoft.IdentityModel.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.IdentityModel.Clients.ActiveDirectory, Version=2.22.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.IdentityModel.Clients.ActiveDirectory.2.22.302111727\lib\net45\Microsoft.IdentityModel.Clients.ActiveDirectory.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.IdentityModel.Clients.ActiveDirectory.WindowsForms, Version=2.22.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.IdentityModel.Clients.ActiveDirectory.2.22.302111727\lib\net45\Microsoft.IdentityModel.Clients.ActiveDirectory.WindowsForms.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.IdentityModel.Logging, Version=1.1.2.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.IdentityModel.Logging.1.1.2\lib\net451\Microsoft.IdentityModel.Logging.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.IdentityModel.Tokens, Version=5.1.2.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.IdentityModel.Tokens.5.1.2\lib\net451\Microsoft.IdentityModel.Tokens.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Owin, Version=3.0.1.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.3.0.1\lib\net45\Microsoft.Owin.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Host.SystemWeb, Version=2.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Host.SystemWeb.2.0.0\lib\net45\Microsoft.Owin.Host.SystemWeb.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Security, Version=3.0.1.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Security.3.0.1\lib\net45\Microsoft.Owin.Security.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Security.Cookies, Version=2.1.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Security.Cookies.2.1.0\lib\net45\Microsoft.Owin.Security.Cookies.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Security.Facebook, Version=3.0.1.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Security.Facebook.3.0.1\lib\net45\Microsoft.Owin.Security.Facebook.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Security.Google, Version=2.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Security.Google.2.0.0\lib\net45\Microsoft.Owin.Security.Google.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Security.MicrosoftAccount, Version=2.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Security.MicrosoftAccount.2.0.0\lib\net45\Microsoft.Owin.Security.MicrosoftAccount.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Security.OAuth, Version=2.1.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Security.OAuth.2.1.0\lib\net45\Microsoft.Owin.Security.OAuth.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Owin.Security.Twitter, Version=2.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Owin.Security.Twitter.2.0.0\lib\net45\Microsoft.Owin.Security.Twitter.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Rest.ClientRuntime, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.XrmTooling.CoreAssembly.9.0.2.4\lib\net452\Microsoft.Rest.ClientRuntime.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Web.Infrastructure, Version=1.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.Web.Infrastructure.1.0.0.0\lib\net40\Microsoft.Web.Infrastructure.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Xrm.Client, Version=7.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.Extensions.7.1.0.1\lib\net45\Microsoft.Xrm.Client.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Xrm.Client.CodeGeneration, Version=7.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.Extensions.7.1.0.1\lib\net45\Microsoft.Xrm.Client.CodeGeneration.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Xrm.Portal, Version=7.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.Extensions.7.1.0.1\lib\net45\Microsoft.Xrm.Portal.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Xrm.Portal.Files, Version=7.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.Extensions.7.1.0.1\lib\net45\Microsoft.Xrm.Portal.Files.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Xrm.Sdk, Version=9.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.CoreAssemblies.9.0.2.4\lib\net452\Microsoft.Xrm.Sdk.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Xrm.Sdk.Deployment, Version=9.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.Deployment.9.0.2.4\lib\net452\Microsoft.Xrm.Sdk.Deployment.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Xrm.Sdk.Workflow, Version=9.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.Workflow.9.0.2.4\lib\net452\Microsoft.Xrm.Sdk.Workflow.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.Xrm.Tooling.Connector, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.CrmSdk.XrmTooling.CoreAssembly.9.0.2.4\lib\net452\Microsoft.Xrm.Tooling.Connector.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json, Version=12.0.0.0, Culture=neutral, PublicKeyToken=30ad4fe6b2a6aeed, processorArchitecture=MSIL">
+      <HintPath>..\packages\Newtonsoft.Json.12.0.3\lib\net45\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="NHibernate, Version=5.1.0.0, Culture=neutral, PublicKeyToken=aa95f207798dfdb4, processorArchitecture=MSIL">
+      <HintPath>..\packages\NHibernate.5.1.0\lib\net461\NHibernate.dll</HintPath>
+    </Reference>
+    <Reference Include="NHibernate.Caches.SysCache, Version=3.3.2.4000, Culture=neutral, PublicKeyToken=6876f2ea66c9f443, processorArchitecture=MSIL">
+      <HintPath>..\packages\NHibernate.Caches.SysCache.3.3.2.4000\lib\net35\NHibernate.Caches.SysCache.dll</HintPath>
+    </Reference>
+    <Reference Include="NHibernate.Linq, Version=1.1.0.1001, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\NHibernate.Linq.1.0\lib\NHibernate.Linq.dll</HintPath>
+    </Reference>
+    <Reference Include="Ninject, Version=3.2.0.0, Culture=neutral, PublicKeyToken=c7192dc5380945e7, processorArchitecture=MSIL">
+      <HintPath>..\packages\Ninject.3.2.0.0\lib\net45-full\Ninject.dll</HintPath>
+    </Reference>
+    <Reference Include="Ninject.Web, Version=3.2.0.0, Culture=neutral, PublicKeyToken=c7192dc5380945e7, processorArchitecture=MSIL">
+      <HintPath>..\packages\Ninject.Web.3.2.0.0\lib\net45-full\Ninject.Web.dll</HintPath>
+    </Reference>
+    <Reference Include="Ninject.Web.Common, Version=3.2.0.0, Culture=neutral, PublicKeyToken=c7192dc5380945e7, processorArchitecture=MSIL">
+      <HintPath>..\packages\Ninject.Web.Common.3.2.1.0\lib\net45-full\Ninject.Web.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Ninject.Web.Mvc, Version=3.2.0.0, Culture=neutral, PublicKeyToken=c7192dc5380945e7, processorArchitecture=MSIL">
+      <HintPath>..\packages\Ninject.MVC3.3.2.0.0\lib\net45-full\Ninject.Web.Mvc.dll</HintPath>
+    </Reference>
+    <Reference Include="NLog, Version=4.0.0.0, Culture=neutral, PublicKeyToken=5120e14c03d0593c, processorArchitecture=MSIL">
+      <HintPath>..\packages\NLog.4.4.1\lib\net45\NLog.dll</HintPath>
+    </Reference>
+    <Reference Include="Owin, Version=1.0.0.0, Culture=neutral, PublicKeyToken=f0ebd12fd5e55cc5, processorArchitecture=MSIL">
+      <HintPath>..\packages\Owin.1.0\lib\net40\Owin.dll</HintPath>
+    </Reference>
+    <Reference Include="PagedList, Version=1.17.0.0, Culture=neutral, PublicKeyToken=abbb863e9397c5e1, processorArchitecture=MSIL">
+      <HintPath>..\packages\PagedList.1.17.0.0\lib\net40\PagedList.dll</HintPath>
+    </Reference>
+    <Reference Include="PagedList.Mvc, Version=4.5.0.0, Culture=neutral, PublicKeyToken=abbb863e9397c5e1, processorArchitecture=MSIL">
+      <HintPath>..\packages\PagedList.Mvc.4.5.0.0\lib\net40\PagedList.Mvc.dll</HintPath>
+    </Reference>
+    <Reference Include="PresentationCore" />
+    <Reference Include="PresentationFramework" />
+    <Reference Include="PushSharp.Amazon, Version=4.0.10.0, Culture=neutral, PublicKeyToken=cf74b75eab2c0170, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.4.0.10\lib\net45\PushSharp.Amazon.dll</HintPath>
+    </Reference>
+    <Reference Include="PushSharp.Apple, Version=4.0.10.0, Culture=neutral, PublicKeyToken=cf74b75eab2c0170, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.4.0.10\lib\net45\PushSharp.Apple.dll</HintPath>
+    </Reference>
+    <Reference Include="PushSharp.Apple.Http2, Version=4.0.11.4, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.Apple.Http2.4.0.11.4\lib\net45\PushSharp.Apple.Http2.dll</HintPath>
+    </Reference>
+    <Reference Include="PushSharp.Blackberry, Version=4.0.10.0, Culture=neutral, PublicKeyToken=cf74b75eab2c0170, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.4.0.10\lib\net45\PushSharp.Blackberry.dll</HintPath>
+    </Reference>
+    <Reference Include="PushSharp.Core, Version=4.0.10.0, Culture=neutral, PublicKeyToken=cf74b75eab2c0170, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.4.0.10\lib\net45\PushSharp.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="PushSharp.Firefox, Version=4.0.10.0, Culture=neutral, PublicKeyToken=cf74b75eab2c0170, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.4.0.10\lib\net45\PushSharp.Firefox.dll</HintPath>
+    </Reference>
+    <Reference Include="PushSharp.Google, Version=4.0.10.0, Culture=neutral, PublicKeyToken=cf74b75eab2c0170, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.4.0.10\lib\net45\PushSharp.Google.dll</HintPath>
+    </Reference>
+    <Reference Include="PushSharp.Windows, Version=4.0.10.0, Culture=neutral, PublicKeyToken=cf74b75eab2c0170, processorArchitecture=MSIL">
+      <HintPath>..\packages\PushSharp.4.0.10\lib\net45\PushSharp.Windows.dll</HintPath>
+    </Reference>
+    <Reference Include="Remotion.Linq, Version=2.1.0.0, Culture=neutral, PublicKeyToken=fee00910d6e5f53b, processorArchitecture=MSIL">
+      <HintPath>..\packages\Remotion.Linq.2.1.2\lib\net45\Remotion.Linq.dll</HintPath>
+    </Reference>
+    <Reference Include="Remotion.Linq.EagerFetching, Version=2.1.0.0, Culture=neutral, PublicKeyToken=fee00910d6e5f53b, processorArchitecture=MSIL">
+      <HintPath>..\packages\Remotion.Linq.EagerFetching.2.1.0\lib\net45\Remotion.Linq.EagerFetching.dll</HintPath>
+    </Reference>
+    <Reference Include="RoyalApp.Web.Common, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <SpecificVersion>False</SpecificVersion>
+      <HintPath>..\..\..\iZarzadca project\Source\iZarzadca\RoyalApps\bin\RoyalApp.Web.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Stripe.net, Version=39.47.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\Stripe.net.39.47.0\lib\net461\Stripe.net.dll</HintPath>
+    </Reference>
+    <Reference Include="Swashbuckle.Core, Version=1.0.0.0, Culture=neutral, PublicKeyToken=cd1bb07a5ac7c7bc, processorArchitecture=MSIL">
+      <HintPath>..\packages\Swashbuckle.Core.5.3.2\lib\net40\Swashbuckle.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Activities" />
+    <Reference Include="System.Activities.Presentation" />
+    <Reference Include="System.Buffers, Version=4.0.3.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Buffers.4.5.1\lib\net461\System.Buffers.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Collections.Immutable, Version=1.2.5.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Collections.Immutable.1.7.1\lib\net461\System.Collections.Immutable.dll</HintPath>
+    </Reference>
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Data.DataSetExtensions" />
+    <Reference Include="System.Data.Services" />
+    <Reference Include="System.Data.Services.Client" />
+    <Reference Include="System.Design" />
+    <Reference Include="System.Device" />
+    <Reference Include="System.Diagnostics.DiagnosticSource, Version=4.0.2.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Diagnostics.DiagnosticSource.4.4.0\lib\net46\System.Diagnostics.DiagnosticSource.dll</HintPath>
+    </Reference>
+    <Reference Include="System.DirectoryServices" />
+    <Reference Include="System.DirectoryServices.AccountManagement" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.EnterpriseServices" />
+    <Reference Include="System.IdentityModel" />
+    <Reference Include="System.IdentityModel.Tokens.Jwt, Version=5.1.2.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.IdentityModel.Tokens.Jwt.5.1.2\lib\net451\System.IdentityModel.Tokens.Jwt.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Memory, Version=4.0.1.1, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Memory.4.5.4\lib\net461\System.Memory.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Net" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Net.Http.Formatting, Version=5.2.3.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.WebApi.Client.5.2.3\lib\net45\System.Net.Http.Formatting.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Net.Http.WebRequest" />
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Numerics.Vectors, Version=4.1.4.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Numerics.Vectors.4.5.0\lib\net46\System.Numerics.Vectors.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Runtime.Caching" />
+    <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=4.0.4.1, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Runtime.CompilerServices.Unsafe.4.5.3\lib\net461\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Runtime.InteropServices.RuntimeInformation, Version=4.0.1.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Runtime.InteropServices.RuntimeInformation.4.3.0\lib\net45\System.Runtime.InteropServices.RuntimeInformation.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Runtime.Serialization" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.ServiceModel" />
+    <Reference Include="System.ServiceModel.Web" />
+    <Reference Include="System.Threading.Tasks.Extensions, Version=4.2.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
+      <HintPath>..\packages\System.Threading.Tasks.Extensions.4.5.2\lib\netstandard2.0\System.Threading.Tasks.Extensions.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Transactions" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Web.Helpers, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.WebPages.3.0.0\lib\net45\System.Web.Helpers.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.Http, Version=5.2.3.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.WebApi.Core.5.2.3\lib\net45\System.Web.Http.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.Http.Owin, Version=5.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.WebApi.Owin.5.0.0\lib\net45\System.Web.Http.Owin.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.Http.WebHost, Version=5.2.3.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.WebApi.WebHost.5.2.3\lib\net45\System.Web.Http.WebHost.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.Mvc, Version=5.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.Mvc.5.0.0\lib\net45\System.Web.Mvc.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.Optimization, Version=1.1.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.Web.Optimization.1.1.1\lib\net40\System.Web.Optimization.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.Razor, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.Razor.3.0.0\lib\net45\System.Web.Razor.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.WebPages, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.WebPages.3.0.0\lib\net45\System.Web.WebPages.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.WebPages.Deployment, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.WebPages.3.0.0\lib\net45\System.Web.WebPages.Deployment.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Web.WebPages.Razor, Version=3.0.0.0, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\Microsoft.AspNet.WebPages.3.0.0\lib\net45\System.Web.WebPages.Razor.dll</HintPath>
+    </Reference>
+    <Reference Include="System.Workflow.Activities" />
+    <Reference Include="System.Workflow.ComponentModel" />
+    <Reference Include="System.Workflow.Runtime" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Web.Abstractions" />
+    <Reference Include="System.Web.ApplicationServices" />
+    <Reference Include="System.Web.DynamicData" />
+    <Reference Include="System.Web.Entity" />
+    <Reference Include="System.Web.Routing" />
+    <Reference Include="System.Web.Services" />
+    <Reference Include="System.Xml.Linq" />
+    <Reference Include="Twilio, Version=5.37.1.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\Twilio.5.37.1\lib\net451\Twilio.dll</HintPath>
+    </Reference>
+    <Reference Include="Twilio.AspNet.Common, Version=1.0.0.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\Twilio.AspNet.Common.5.33.1\lib\net45\Twilio.AspNet.Common.dll</HintPath>
+    </Reference>
+    <Reference Include="Twilio.AspNet.Mvc, Version=5.33.1.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\Twilio.AspNet.Mvc.5.33.1\lib\net451\Twilio.AspNet.Mvc.dll</HintPath>
+    </Reference>
+    <Reference Include="WebActivator, Version=1.5.3.0, Culture=neutral, processorArchitecture=MSIL">
+      <HintPath>..\packages\WebActivator.1.5.3\lib\net40\WebActivator.dll</HintPath>
+    </Reference>
+    <Reference Include="WebActivatorEx, Version=2.0.0.0, Culture=neutral, PublicKeyToken=7b26dc2a43f6a0d4, processorArchitecture=MSIL">
+      <HintPath>..\packages\WebActivatorEx.2.0\lib\net40\WebActivatorEx.dll</HintPath>
+    </Reference>
+    <Reference Include="WebGrease, Version=1.5.2.14234, Culture=neutral, PublicKeyToken=31bf3856ad364e35, processorArchitecture=MSIL">
+      <HintPath>..\packages\WebGrease.1.5.2\lib\WebGrease.dll</HintPath>
+    </Reference>
+    <Reference Include="WindowsBase" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="App_GlobalResources\Dictionaries.designer.cs">
+      <DependentUpon>Dictionaries.resx</DependentUpon>
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_chinese.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Dictionaries_chinese.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_chinese.designer.designer.cs">
+      <DependentUpon>Dictionaries_chinese.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_english.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Dictionaries_english.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_english.designer.designer.cs">
+      <DependentUpon>Dictionaries_english.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_english.designer.designer.designer.cs">
+      <DependentUpon>Dictionaries_english.designer.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_french.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Dictionaries_french.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_french.designer.designer.cs">
+      <DependentUpon>Dictionaries_french.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_japanese.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Dictionaries_japanese.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_japanese.designer.designer.cs">
+      <DependentUpon>Dictionaries_japanese.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_polish.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Dictionaries_polish.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_polish.designer.designer.cs">
+      <DependentUpon>Dictionaries_polish.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_portuguese.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Dictionaries_portuguese.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_portuguese.designer.designer.cs">
+      <DependentUpon>Dictionaries_portuguese.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_russian.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Dictionaries_russian.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_russian.designer.designer.cs">
+      <DependentUpon>Dictionaries_russian.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_spanish.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Dictionaries_spanish.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_spanish.designer.designer.cs">
+      <DependentUpon>Dictionaries_spanish.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_spanish.designer.designer.designer.cs">
+      <DependentUpon>Dictionaries_spanish.designer.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_turkish.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Dictionaries_turkish.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Dictionaries_turkish.designer.designer.cs">
+      <DependentUpon>Dictionaries_turkish.designer.cs</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource_chinese.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource_chinese.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource_english.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource_english.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource_french.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource_french.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource_japanese.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource_japanese.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource_polish.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource_polish.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource_portuguese.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource_portuguese.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource_russian.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource_russian.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource_spanish.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource_spanish.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\ErrorCodesResource_turkish.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>ErrorCodesResource_turkish.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource.Designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource_chinese.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource_chinese.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource_english.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource_english.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource_french.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource_french.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource_japanese.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource_japanese.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource_polish.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource_polish.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource_portuguese.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource_portuguese.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource_russian.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource_russian.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource_spanish.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource_spanish.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_GlobalResources\Resource_turkish.designer.cs">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resource_turkish.resx</DependentUpon>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Compile>
+    <Compile Include="App_Start\BundleConfig.cs" />
+    <Compile Include="App_Start\FilterConfig.cs" />
+    <Compile Include="App_Start\NinjectConfiguration.cs" />
+    <Compile Include="App_Start\NinjectWeb.cs" />
+    <Compile Include="App_Start\NinjectWebCommon.cs" />
+    <Compile Include="App_Start\RouteConfig.cs" />
+    <Compile Include="App_Start\Startup.Auth.cs" />
+    <Compile Include="App_Start\SwaggerConfig.cs" />
+    <Compile Include="App_Start\WebApiConfig.cs" />
+    <Compile Include="Areas\api\Adapters\IPushNotificationAdapter.cs" />
+    <Compile Include="Areas\api\Adapters\PushNotificationAdapter.cs" />
+    <Compile Include="Areas\api\Consts\CommonConsts.cs" />
+    <Compile Include="Areas\api\Controllers\CheckoutController.cs" />
+    <Compile Include="Areas\api\Controllers\ClientController.cs" />
+    <Compile Include="Areas\api\Controllers\ApiControllerBase.cs" />
+    <Compile Include="Areas\api\Controllers\AuthenticationController.cs" />
+    <Compile Include="Areas\api\Controllers\NotificationsController.cs" />
+    <Compile Include="Areas\api\Controllers\DictionariesController.cs" />
+    <Compile Include="Areas\api\Controllers\PaymentController.cs" />
+    <Compile Include="Areas\api\Controllers\ProviderController.cs" />
+    <Compile Include="Areas\api\Controllers\RegisterController.cs" />
+    <Compile Include="Areas\api\Controllers\CommunityController.cs" />
+    <Compile Include="Areas\api\Controllers\RealEstateController.cs" />
+    <Compile Include="Areas\api\Controllers\FinanceController.cs" />
+    <Compile Include="Areas\api\Controllers\AccountController.cs" />
+    <Compile Include="Areas\api\Controllers\ServiceController.cs" />
+    <Compile Include="Areas\api\Filters\ApiAuthorizeAttribute.cs" />
+    <Compile Include="Areas\api\Filters\ApiKeyAuthorizeAttribute.cs" />
+    <Compile Include="Areas\api\Filters\ControllerCultureHelper.cs" />
+    <Compile Include="Areas\api\Filters\MultilanguageFilter.cs" />
+    <Compile Include="Areas\api\Helpers\AesHelper.cs" />
+    <Compile Include="Areas\api\Helpers\CommonHelper.cs" />
+    <Compile Include="Areas\api\Helpers\FileHelper.cs" />
+    <Compile Include="Areas\api\Helpers\JsonHelper.cs" />
+    <Compile Include="Areas\api\Helpers\MapHelper.cs" />
+    <Compile Include="Areas\api\Helpers\ResponseHelper.cs" />
+    <Compile Include="Areas\api\Helpers\SmsHelper.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\AccountStatus.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\AccountType.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\ApartmentInfo.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\ChangePasswordRequest.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\CrmUserBase.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\EmailModel.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\HomeScreenModel.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\PasswordResetRequest.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\ServiceEnabledResponse.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\TokenErrorResponse.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\TokenRequest.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\TokenResponse.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\UploadUserPhoto.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\UserProfile.cs" />
+    <Compile Include="Areas\api\Models\AccountModel\UserProfileWithToken.cs" />
+    <Compile Include="Areas\api\Models\AuthType.cs" />
+    <Compile Include="Areas\api\Models\CalendarModel\AppointmentType.cs" />
+    <Compile Include="Areas\api\Models\CommunityModel\AddAdvanceRequest.cs" />
+    <Compile Include="Areas\api\Models\CommunityModel\AddUserRequest.cs" />
+    <Compile Include="Areas\api\Models\CommunityModel\CommunityModel.cs" />
+    <Compile Include="Areas\api\Models\Consts\PaymentConsts.cs" />
+    <Compile Include="Areas\api\Models\CreditCardModel\CreditCard.cs" />
+    <Compile Include="Areas\api\Models\CreditCardModel\CreditCardType.cs" />
+    <Compile Include="Areas\api\Models\NotificationsModel\PushActionType.cs" />
+    <Compile Include="Areas\api\Models\NotificationsModel\DevicePlatform.cs" />
+    <Compile Include="Areas\api\Models\NotificationsModel\DeviceRegistration.cs" />
+    <Compile Include="Areas\api\Models\NotificationsModel\DeviceRegistrationBase.cs" />
+    <Compile Include="Areas\api\Models\OperationModel\BaseOperationResult.cs" />
+    <Compile Include="Areas\api\Models\ErrorModel\ErrorMessage.cs" />
+    <Compile Include="Areas\api\Models\FinanceModel\FinanceModel.cs" />
+    <Compile Include="Areas\api\Models\OperationModel\OperationResult.cs" />
+    <Compile Include="Areas\api\Models\OrderModel\OrderAcceptCost.cs" />
+    <Compile Include="Areas\api\Models\OrderModel\OrderOpinionRequest.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\BeginPaymentRequest.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\BraintreeClientToken.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\BraintreePaymentRequest.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\CheckPaymentRequest.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\CheckPaymentResponse.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\CreateCheckoutSessionRequest.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\CustomerPortalRequest.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\ErrorMessage.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\ErrorPayment.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\ErrorResponse.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\ExchangeRateResponse.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\PaymentDetails.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\BraintreeTransactionSuccess.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\PaymentIntentResponse.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\PaymentMethodRequest.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\StripePriceInfo.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\SubscriptionRequest.cs" />
+    <Compile Include="Areas\api\Models\RealEstateModel\RealEstateModel.cs" />
+    <Compile Include="Areas\api\Models\CounterModel\CounterModel.cs" />
+    <Compile Include="Areas\api\Models\ContactModel\ContactModel.cs" />
+    <Compile Include="Areas\api\Models\LoginModel\LoginModel.cs" />
+    <Compile Include="Areas\api\Models\RegisterModel\CultureModel.cs" />
+    <Compile Include="Areas\api\Models\RegisterModel\RegisterModel.cs" />
+    <Compile Include="Areas\api\Models\RegisterModel\WebRegisterModel.cs" />
+    <Compile Include="Areas\api\Models\RequestModel\ParameterModel.cs" />
+    <Compile Include="Areas\api\Models\ResponseModel\ResponseModel.cs" />
+    <Compile Include="Areas\api\Models\OrderModel\CloseOrderRequest.cs" />
+    <Compile Include="Areas\api\Models\OrderModel\DeleteOrderRequest.cs" />
+    <Compile Include="Areas\api\Models\OrderModel\OrderRequestBase.cs" />
+    <Compile Include="Areas\api\Models\ServiceModel\GoogleCoordinateModel.cs" />
+    <Compile Include="Areas\api\Models\GoogleModel\GoogleDistanceModel.cs" />
+    <Compile Include="Areas\api\Models\ServiceModel\GoogleNearByResponseModel.cs" />
+    <Compile Include="Areas\api\Models\ServiceModel\GooglePlaceDetailModel.cs" />
+    <Compile Include="Areas\api\Models\ServiceModel\ServiceModel.cs" />
+    <Compile Include="Areas\api\Models\OrderModel\OrderRealizationDateRequest.cs" />
+    <Compile Include="Areas\api\Models\Token.cs" />
+    <Compile Include="Areas\api\Repositories\AccountRepository\AccountRepository.cs" />
+    <Compile Include="Areas\api\Repositories\AccountRepository\IAccountRepository.cs" />
+    <Compile Include="Areas\api\Repositories\BaseRepository.cs" />
+    <Compile Include="Areas\api\Repositories\CheckoutRepository\ICheckoutApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\CommunityRepository\EntityData.cs" />
+    <Compile Include="Areas\api\Repositories\NotificationsRepository\NotificationsRepository.cs" />
+    <Compile Include="Areas\api\Repositories\NotificationsRepository\INotificationsRepository.cs" />
+    <Compile Include="Areas\api\Repositories\PaymentRepository\IPaymentRepository.cs" />
+    <Compile Include="Areas\api\Repositories\PaymentRepository\PaymentRepository.cs" />
+    <Compile Include="Areas\api\Repositories\ServiceRepository\IServiceApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\ClientRepository\ClientApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\CommunityRepository\CommunityApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\CommunityRepository\ICommunityApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\ProviderRepository\IProviderRepository.cs" />
+    <Compile Include="Areas\api\Repositories\ProviderRepository\ProviderRepository.cs" />
+    <Compile Include="Areas\api\Repositories\RegisterRepository\IRegisterApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\RegisterRepository\RegisterApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\RealEstateRepository\IRealEstateApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\RealEstateRepository\RealEstateApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\FinanceRepository\FinanceApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\HomeRepository\HomeApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\FinanceRepository\IFinanceApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\HomeRepository\IHomeApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\ClientRepository\IClientApiRepository.cs" />
+    <Compile Include="Areas\api\Repositories\ServiceRepository\ServiceApiRepository.cs" />
+    <Compile Include="Areas\HelpPage\ApiDescriptionExtensions.cs" />
+    <Compile Include="Areas\HelpPage\App_Start\HelpPageConfig.cs" />
+    <Compile Include="Areas\HelpPage\Controllers\HelpController.cs" />
+    <Compile Include="Areas\HelpPage\HelpPageAreaRegistration.cs" />
+    <Compile Include="Areas\HelpPage\HelpPageConfigurationExtensions.cs" />
+    <Compile Include="Areas\HelpPage\Models\HelpPageApiModel.cs" />
+    <Compile Include="Areas\HelpPage\SampleGeneration\HelpPageSampleGenerator.cs" />
+    <Compile Include="Areas\HelpPage\SampleGeneration\HelpPageSampleKey.cs" />
+    <Compile Include="Areas\HelpPage\SampleGeneration\ImageSample.cs" />
+    <Compile Include="Areas\HelpPage\SampleGeneration\InvalidSample.cs" />
+    <Compile Include="Areas\HelpPage\SampleGeneration\ObjectGenerator.cs" />
+    <Compile Include="Areas\HelpPage\SampleGeneration\SampleDirection.cs" />
+    <Compile Include="Areas\HelpPage\SampleGeneration\TextSample.cs" />
+    <Compile Include="Areas\HelpPage\XmlDocumentationProvider.cs" />
+    <Compile Include="AutoMapperConfig.cs" />
+    <Compile Include="Controllers\AccountController.cs" />
+    <Compile Include="Controllers\BillsController.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Areas\api\Helpers\BraintreeConfiguration.cs" />
+    <Compile Include="Controllers\CommunityController.cs" />
+    <Compile Include="Controllers\CorrespondenceController.cs" />
+    <Compile Include="Controllers\DocumentsController.cs" />
+    <Compile Include="Controllers\ErrorPageController.cs" />
+    <Compile Include="Controllers\FinancesController.cs" />
+    <Compile Include="Controllers\HomeController.cs" />
+    <Compile Include="Areas\api\Helpers\IBraintreeConfiguration.cs" />
+    <Compile Include="Controllers\PaymentController.cs" />
+    <Compile Include="Controllers\RealEstatesController.cs" />
+    <Compile Include="Controllers\ServicesController.cs" />
+    <Compile Include="Controllers\ReportsController.cs" />
+    <Compile Include="Exceptions\AiExceptionLogger.cs" />
+    <Compile Include="Exceptions\ErrorHandler.cs" />
+    <Compile Include="Global.asax.cs">
+      <DependentUpon>Global.asax</DependentUpon>
+    </Compile>
+    <Compile Include="Helpers\ActualDate.cs" />
+    <Compile Include="Helpers\CultureHelper.cs" />
+    <Compile Include="Helpers\TranslateHelper.cs" />
+    <Compile Include="Helpers\TwilloSMSService.cs" />
+    <Compile Include="Libs\Permissions\PolicyViolationHandler.cs" />
+    <Compile Include="Models\Calendar\Modal.cs" />
+    <Compile Include="Models\LeadFormModel.cs" />
+    <Compile Include="Helpers\CommonHelper.cs" />
+    <Compile Include="Helpers\EmailHepler.cs" />
+    <Compile Include="Helpers\LocalHelper.cs" />
+    <Compile Include="Helpers\MD5Helper.cs" />
+    <Compile Include="Helpers\SelectListHelper.cs" />
+    <Compile Include="Helpers\StringExtension.cs" />
+    <Compile Include="Helpers\SessionHelper.cs" />
+    <Compile Include="Libs\Permissions\CheckModulePolicy.cs" />
+    <Compile Include="Models\AccountViewModels.cs" />
+    <Compile Include="Models\ChartModel.cs" />
+    <Compile Include="Models\crm.cs" />
+    <Compile Include="Models\IdentityModels.cs" />
+    <Compile Include="Models\SessionContainer.cs" />
+    <Compile Include="Models\Transaction.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Providers\ApplicationOAuthProvider.cs" />
+    <Compile Include="Repositories\BillsRepository\BillsRepository.cs" />
+    <Compile Include="Repositories\BillsRepository\IBillsRepository.cs" />
+    <Compile Include="Repositories\CheckPermissionManagerRepository\CheckPermissionManagerRepository.cs" />
+    <Compile Include="Repositories\CheckPermissionManagerRepository\ICheckPermissionManagerRepository.cs" />
+    <Compile Include="Repositories\CommunityRepository\CommunityRepository.cs" />
+    <Compile Include="Repositories\CommunityRepository\ICommunityRepository.cs" />
+    <Compile Include="Repositories\CorrespondenceRepository\CorrespondenceRepository.cs" />
+    <Compile Include="Repositories\CorrespondenceRepository\ICorrespondenceRepository.cs" />
+    <Compile Include="Repositories\DocumentsRepository\DocumentsRepository.cs" />
+    <Compile Include="Repositories\DocumentsRepository\IDocumentsRepository.cs" />
+    <Compile Include="Repositories\FinancesRepository\FinancesRepository.cs" />
+    <Compile Include="Repositories\FinancesRepository\IFinancesRepository.cs" />
+    <Compile Include="Repositories\HomeRepository\HomeRepository.cs" />
+    <Compile Include="Repositories\HomeRepository\IHomeRepository.cs" />
+    <Compile Include="Repositories\RealEstatesRepository\IRealEstatesRepository.cs" />
+    <Compile Include="Repositories\RealEstatesRepository\RealEstatesRepository.cs" />
+    <Compile Include="Repositories\ReportsRepository\IReportsRepository.cs" />
+    <Compile Include="Repositories\ReportsRepository\ReportsRepository.cs" />
+    <Compile Include="Repositories\ServicesRepository\IServicesRepository.cs" />
+    <Compile Include="Repositories\ServicesRepository\ServicesRepository.cs" />
+    <Compile Include="Repositories\UserCheckRepo.cs" />
+    <Compile Include="Results\ChallengeResult.cs" />
+    <Compile Include="Startup.cs" />
+    <Compile Include="ViewModels\BillsViewModels\BillsViewModel.cs" />
+    <Compile Include="ViewModels\CommunityViewModels\CommunityViewModel.cs" />
+    <Compile Include="ViewModels\CommunityViewModels\AccountViewModel.cs" />
+    <Compile Include="ViewModels\CorrespondenceViewModels\EmailViewModel.cs" />
+    <Compile Include="ViewModels\CorrespondenceViewModels\CorrespondenceViewModel.cs" />
+    <Compile Include="ViewModels\DocumentsViewModels\AddsViewModel.cs" />
+    <Compile Include="ViewModels\DocumentsViewModels\DocumentsViewModel.cs" />
+    <Compile Include="ViewModels\FinancesViewModels\BillsViewModel.cs" />
+    <Compile Include="ViewModels\FinancesViewModels\FinancesViewModel.cs" />
+    <Compile Include="ViewModels\AccountViewModels\AccountViewModel.cs" />
+    <Compile Include="ViewModels\FinancesViewModels\ProfitViewModel.cs" />
+    <Compile Include="ViewModels\HomeViewModels\CounterViewModel.cs" />
+    <Compile Include="ViewModels\HomeViewModels\HomeViewModel.cs" />
+    <Compile Include="ViewModels\RealEstatesViewModels\RealEstatesViewModel.cs" />
+    <Compile Include="ViewModels\ReportsViewModels\FailuresViewModel.cs" />
+    <Compile Include="ViewModels\ReportsViewModels\ReportsViewModel.cs" />
+    <Compile Include="ViewModels\ServicesViewModels\ServicesViewModel.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Areas\HelpPage\HelpPage.css" />
+    <Content Include="Areas\HelpPage\Views\_ViewStart.cshtml" />
+    <Content Include="Content\themes\izarzadca\css\animate.delay.css" />
+    <Content Include="Content\themes\izarzadca\css\animate.min.css" />
+    <Content Include="Content\themes\izarzadca\css\bootstrap-editable.css" />
+    <Content Include="Content\themes\izarzadca\css\bootstrap-override-rtl.css" />
+    <Content Include="Content\themes\izarzadca\css\bootstrap-override.css" />
+    <Content Include="Content\themes\izarzadca\css\bootstrap-rtl.min.css" />
+    <Content Include="Content\themes\izarzadca\css\bootstrap-timepicker.min.css" />
+    <Content Include="Content\themes\izarzadca\css\bootstrap-wysihtml5.css" />
+    <Content Include="Content\themes\izarzadca\css\bootstrap.css" />
+    <Content Include="Content\themes\izarzadca\css\bootstrap.min.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\calendar_blue.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\calendar_g.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\calendar_green.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\calendar_traditional.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\calendar_transparent.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\calendar_white.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\month_blue.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\month_g.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\month_green.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\month_traditional.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\month_transparent.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\month_white.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\navigator_green.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\navigator_transparent.css" />
+    <Content Include="Content\themes\izarzadca\css\calendar\navigator_white.css" />
+    <Content Include="Content\themes\izarzadca\css\colorpicker.css" />
+    <Content Include="Content\themes\izarzadca\css\dropzone.css" />
+    <Content Include="Content\themes\izarzadca\css\font-awesome.css" />
+    <Content Include="Content\themes\izarzadca\css\font-awesome.min.css" />
+    <Content Include="Content\themes\izarzadca\css\font.helvetica-neue.css" />
+    <Content Include="Content\themes\izarzadca\css\font.roboto.css" />
+    <Content Include="Content\themes\izarzadca\css\front\front.css" />
+    <Content Include="Content\themes\izarzadca\css\front\main.css" />
+    <Content Include="Content\themes\izarzadca\css\fullcalendar.css" />
+    <Content Include="Content\themes\izarzadca\css\index.html" />
+    <Content Include="Content\themes\izarzadca\css\jquery-jvectormap-1.2.2.css" />
+    <Content Include="Content\themes\izarzadca\css\jquery-ui-1.10.3.css" />
+    <Content Include="Content\themes\izarzadca\css\jquery.datatables.css" />
+    <Content Include="Content\themes\izarzadca\css\jquery.gritter.css" />
+    <Content Include="Content\themes\izarzadca\css\jquery.tagsinput.css" />
+    <Content Include="Content\themes\izarzadca\css\lato.css" />
+    <Content Include="Content\themes\izarzadca\css\morris.css" />
+    <Content Include="Content\themes\izarzadca\css\prettyPhoto.css" />
+    <Content Include="Content\themes\izarzadca\css\roboto.css" />
+    <Content Include="Content\themes\izarzadca\css\select2.css" />
+    <Content Include="Content\themes\izarzadca\css\style.bluenav.css" />
+    <Content Include="Content\themes\izarzadca\css\style.darkknight.css" />
+    <Content Include="Content\themes\izarzadca\css\style.default.popup.css" />
+    <Content Include="Content\themes\izarzadca\css\style.default-rtl.css" />
+    <Content Include="Content\themes\izarzadca\css\style.default.css" />
+    <Content Include="Content\themes\izarzadca\css\style.dodgerblue.css" />
+    <Content Include="Content\themes\izarzadca\css\style.greyjoy.css" />
+    <Content Include="Content\themes\izarzadca\css\style.inverse.css" />
+    <Content Include="Content\themes\izarzadca\css\style.katniss.css" />
+    <Content Include="Content\themes\izarzadca\css\toggles.css" />
+    <Content Include="Content\themes\izarzadca\css\weather-icons.min.css" />
+    <Content Include="Content\themes\izarzadca\css\wysiwyg-color.css" />
+    <Content Include="Content\themes\izarzadca\fonts\fontawesome-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\glyphicons-halflings-regular.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\index.html" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\index.html" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Bla-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-BlaIta-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Bol-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-BolIta-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Hai-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-HaiIta-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Lig-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-LigIta-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Reg-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-RegIta-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\SIL Open Font License 1.1.txt" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Google Android License.txt" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\index.html" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Black-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BlackItalic-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Bold-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldCondensed-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldCondensedItalic-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldItalic-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Condensed-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-CondensedItalic-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Italic-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Light-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-LightItalic-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Medium-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-MediumItalic-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Regular-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Thin-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-ThinItalic-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\roboto.css" />
+    <Content Include="Content\themes\izarzadca\fonts\weathericons-regular-webfont.svg" />
+    <Content Include="Content\themes\izarzadca\images\bg.jpg" />
+    <Content Include="Content\themes\izarzadca\images\body.png" />
+    <Content Include="Content\themes\izarzadca\images\button-bg-fb.png" />
+    <Content Include="Content\themes\izarzadca\images\button-bg.png" />
+    <Content Include="Content\themes\izarzadca\images\calendar-arrow.png" />
+    <Content Include="Content\themes\izarzadca\images\chosen-sprite%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\chosen-sprite.png" />
+    <Content Include="Content\themes\izarzadca\images\clear.png" />
+    <Content Include="Content\themes\izarzadca\images\close-white.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\blank.gif" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_background.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_hex.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_hsb_b.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_hsb_h.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_hsb_s.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_indic.gif" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_overlay.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_rgb_b.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_rgb_g.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_rgb_r.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_select.gif" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\colorpicker_submit.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_background.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_hex.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_hsb_b.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_hsb_h.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_hsb_s.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_indic.gif" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_rgb_b.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_rgb_g.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_rgb_r.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\custom_submit.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\index.html" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\select.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\select2.png" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\slider.png" />
+    <Content Include="Content\themes\izarzadca\images\droparrows.png" />
+    <Content Include="Content\themes\izarzadca\images\dropdown-arrow.png" />
+    <Content Include="Content\themes\izarzadca\images\favicon.png" />
+    <Content Include="Content\themes\izarzadca\images\hormenu.jpg" />
+    <Content Include="Content\themes\izarzadca\images\icon-search%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\icon-search.png" />
+    <Content Include="Content\themes\izarzadca\images\index.html" />
+    <Content Include="Content\themes\izarzadca\images\is-document.png" />
+    <Content Include="Content\themes\izarzadca\images\is-money.png" />
+    <Content Include="Content\themes\izarzadca\images\is-user.png" />
+    <Content Include="Content\themes\izarzadca\images\loaders\index.html" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader1.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader10.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader11.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader12.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader13.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader14.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader15.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader16.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader17.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader18.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader19.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader2.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader20.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader21.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader22.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader23.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader24.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader25.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader26.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader27.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader28.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader29.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader3.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader30.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader4.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader5.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader6.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader7.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader8.gif" />
+    <Content Include="Content\themes\izarzadca\images\loaders\loader9.gif" />
+    <Content Include="Content\themes\izarzadca\images\loading.gif" />
+    <Content Include="Content\themes\izarzadca\images\locked.png" />
+    <Content Include="Content\themes\izarzadca\images\Logo-front.png" />
+    <Content Include="Content\themes\izarzadca\images\logo.gif" />
+    <Content Include="Content\themes\izarzadca\images\logo.png" />
+    <Content Include="Content\themes\izarzadca\images\minus%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\minus.png" />
+    <Content Include="Content\themes\izarzadca\images\parallax.jpg" />
+    <Content Include="Content\themes\izarzadca\images\photos\blog1.jpg" />
+    <Content Include="Content\themes\izarzadca\images\photos\blog2.jpg" />
+    <Content Include="Content\themes\izarzadca\images\photos\blog3.jpg" />
+    <Content Include="Content\themes\izarzadca\images\photos\blog4.jpg" />
+    <Content Include="Content\themes\izarzadca\images\photos\index.html" />
+    <Content Include="Content\themes\izarzadca\images\photos\loggeduser.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\media-audio.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\media-doc.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\media1.jpg" />
+    <Content Include="Content\themes\izarzadca\images\photos\media2.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\media3.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\media4.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\media5.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\media6.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\media7.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\photo1%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\photo1.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\photo2.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\photo3.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\photo4.jpg" />
+    <Content Include="Content\themes\izarzadca\images\photos\profile-1.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\profilepic1%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\profilepic1.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\user1.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\user2.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\user3.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\user4.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\user5.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\userprofile%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\photos\userprofile.png" />
+    <Content Include="Content\themes\izarzadca\images\plus%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\plus-white%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\plus-white.png" />
+    <Content Include="Content\themes\izarzadca\images\plus.png" />
+    <Content Include="Content\themes\izarzadca\images\prettyphoto\default_thumb.png" />
+    <Content Include="Content\themes\izarzadca\images\prettyphoto\index.html" />
+    <Content Include="Content\themes\izarzadca\images\prettyphoto\loader.gif" />
+    <Content Include="Content\themes\izarzadca\images\prettyphoto\sprite.png" />
+    <Content Include="Content\themes\izarzadca\images\prettyphoto\sprite_next.png" />
+    <Content Include="Content\themes\izarzadca\images\prettyphoto\sprite_prev.png" />
+    <Content Include="Content\themes\izarzadca\images\prettyphoto\sprite_x.png" />
+    <Content Include="Content\themes\izarzadca\images\prettyphoto\sprite_y.png" />
+    <Content Include="Content\themes\izarzadca\images\question.png" />
+    <Content Include="Content\themes\izarzadca\images\screen.png" />
+    <Content Include="Content\themes\izarzadca\images\select2-spinner.gif" />
+    <Content Include="Content\themes\izarzadca\images\select2.png" />
+    <Content Include="Content\themes\izarzadca\images\select2x2.png" />
+    <Content Include="Content\themes\izarzadca\images\sort_asc.png" />
+    <Content Include="Content\themes\izarzadca\images\sort_asc_disabled.png" />
+    <Content Include="Content\themes\izarzadca\images\sort_both.png" />
+    <Content Include="Content\themes\izarzadca\images\sort_desc.png" />
+    <Content Include="Content\themes\izarzadca\images\sort_desc_disabled.png" />
+    <Content Include="Content\themes\izarzadca\images\spritemap%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\spritemap.png" />
+    <Content Include="Content\themes\izarzadca\images\themeforest.png" />
+    <Content Include="Content\themes\izarzadca\images\themepixels.png" />
+    <Content Include="Content\themes\izarzadca\images\uploadfile%402x.png" />
+    <Content Include="Content\themes\izarzadca\images\uploadfile.png" />
+    <Content Include="Content\themes\izarzadca\images\user.png" />
+    <Content Include="Content\themes\izarzadca\js\common.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\adapters\mootools-adapter.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\adapters\mootools-adapter.src.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\adapters\prototype-adapter.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\adapters\prototype-adapter.src.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\highcharts-more.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\highcharts.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\highcharts.src.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\modules\canvas-tools.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\modules\canvas-tools.src.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\modules\data.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\modules\data.src.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\modules\exporting.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\modules\exporting.src.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\modules\funnel.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\modules\funnel.src.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\themes\dark-blue.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\themes\dark-green.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\themes\gray.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\themes\grid.js" />
+    <Content Include="Content\themes\izarzadca\js\Highcharts-3.0.1\js\themes\skies.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery-1.9.1.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery-ui.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\daypilot-all.min.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\min\daypilot-calendar.min.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\min\daypilot-common.min.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\min\daypilot-datepicker.min.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\min\daypilot-modal.min.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\min\daypilot-month.min.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\min\daypilot-navigator.min.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\src\daypilot-calendar.src.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\src\daypilot-common.src.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\src\daypilot-datepicker.src.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\src\daypilot-modal.src.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\src\daypilot-month.src.js" />
+    <Content Include="Content\themes\izarzadca\js\libs\DayPilotLiteMvc-1.5.414\src\daypilot-navigator.src.js" />
+    <Content Include="favicon.ico" />
+    <Content Include="fonts\glyphicons-halflings-regular.svg" />
+    <Content Include="Content\themes\izarzadca\images\colorpicker\Thumbs.db" />
+    <Content Include="Content\themes\izarzadca\fonts\fontawesome-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\fontawesome-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\FontAwesome.otf" />
+    <Content Include="Content\themes\izarzadca\fonts\glyphicons-halflings-regular.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\glyphicons-halflings-regular.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\weathericons-regular-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\weathericons-regular-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\weathericons-regular-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Bla-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Bla-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Bla-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-BlaIta-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-BlaIta-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-BlaIta-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Bol-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Bol-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-BolIta-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-BolIta-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-BolIta-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Hai-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Hai-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Hai-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-HaiIta-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-HaiIta-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-HaiIta-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Lig-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Lig-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Lig-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-LigIta-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-LigIta-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-LigIta-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Reg-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Reg-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-RegIta-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-RegIta-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Black-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Black-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Black-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BlackItalic-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BlackItalic-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BlackItalic-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Bold-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Bold-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Bold-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldCondensed-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldCondensed-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldCondensed-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldCondensedItalic-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldCondensedItalic-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldCondensedItalic-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldItalic-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldItalic-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-BoldItalic-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Condensed-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Condensed-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Condensed-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-CondensedItalic-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-CondensedItalic-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-CondensedItalic-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Italic-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Italic-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Italic-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Light-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Light-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Light-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-LightItalic-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-LightItalic-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-LightItalic-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Medium-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Medium-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Medium-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-MediumItalic-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-MediumItalic-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-MediumItalic-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Regular-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Regular-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Regular-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Thin-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Thin-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-Thin-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-ThinItalic-webfont.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-ThinItalic-webfont.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\roboto\Roboto-ThinItalic-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\Arial_Condensed.eot" />
+    <Content Include="Content\themes\izarzadca\fonts\Arial_Condensed.otf" />
+    <Content Include="Content\themes\izarzadca\fonts\Arial_Condensed.ttf" />
+    <Content Include="Content\themes\izarzadca\fonts\Arial_Condensed.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Bol-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\fontawesome-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-RegIta-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\lato\Lato-Reg-webfont.woff" />
+    <Content Include="Content\themes\izarzadca\fonts\glyphicons-halflings-regular.woff" />
+    <Content Include="Content\apns-dev-cert.p12" />
+    <Content Include="fonts\glyphicons-halflings-regular.eot" />
+    <Content Include="fonts\glyphicons-halflings-regular.ttf" />
+    <Content Include="fonts\glyphicons-halflings-regular.woff" />
+    <Content Include="fonts\glyphicons-halflings-regular.woff2" />
+    <Content Include="Content\apns-dev-cert-2018.p12" />
+    <Content Include="Global.asax" />
+    <Content Include="NLog.config">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Areas\HelpPage\Views\Web.config" />
+    <Content Include="Areas\HelpPage\Views\Shared\_Layout.cshtml" />
+    <Content Include="Areas\HelpPage\Views\Help\Index.cshtml" />
+    <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\TextSample.cshtml" />
+    <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\Samples.cshtml" />
+    <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\Parameters.cshtml" />
+    <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\InvalidSample.cshtml" />
+    <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\ImageSample.cshtml" />
+    <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\HelpPageApiModel.cshtml" />
+    <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\ApiGroup.cshtml" />
+    <Content Include="Areas\HelpPage\Views\Help\Api.cshtml" />
+    <Content Include="Content\push-cert-Prop2022.p12">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Content\service-firebase.json">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <None Include="packages.config" />
+    <None Include="Properties\PublishProfiles\BRAINTREE.pubxml" />
+    <None Include="Properties\PublishProfiles\CustomProfile.pubxml" />
+    <None Include="Properties\PublishProfiles\FolderProfile.pubxml" />
+    <None Include="Properties\PublishProfiles\izarzadca-test - FTP.pubxml" />
+    <None Include="Properties\PublishProfiles\izarzadca-test - Web Deploy.pubxml" />
+    <None Include="Properties\PublishProfiles\iZarzadca.pubxml" />
+    <None Include="Properties\PublishProfiles\newizarzadca - FTP %282%29.pubxml" />
+    <None Include="Properties\PublishProfiles\newizarzadca - FTP.pubxml" />
+    <Content Include="Content\themes\izarzadca\js\angular.min.js" />
+    <Content Include="Content\themes\izarzadca\js\bootstrap-datetimepicker.min.js" />
+    <Content Include="Content\themes\izarzadca\js\bootstrap-editable.min.js" />
+    <Content Include="Content\themes\izarzadca\js\bootstrap-timepicker.min.js" />
+    <Content Include="Content\themes\izarzadca\js\bootstrap-wizard.min.js" />
+    <Content Include="Content\themes\izarzadca\js\bootstrap-wysihtml5.js" />
+    <Content Include="Content\themes\izarzadca\js\bootstrap.js" />
+    <Content Include="Content\themes\izarzadca\js\bootstrap.min.js" />
+    <Content Include="Content\themes\izarzadca\js\charts.js" />
+    <Content Include="Content\themes\izarzadca\js\chosen.jquery.min.js" />
+    <Content Include="Content\themes\izarzadca\js\codemirror\codemirror.js" />
+    <Content Include="Content\themes\izarzadca\js\codemirror\formatting.js" />
+    <Content Include="Content\themes\izarzadca\js\codemirror\index.html" />
+    <Content Include="Content\themes\izarzadca\js\codemirror\mode\index.html" />
+    <Content Include="Content\themes\izarzadca\js\codemirror\mode\javascript.js" />
+    <Content Include="Content\themes\izarzadca\js\codemirror\mode\php.js" />
+    <Content Include="Content\themes\izarzadca\js\codemirror\mode\python.js" />
+    <Content Include="Content\themes\izarzadca\js\codemirror\mode\xml.js" />
+    <Content Include="Content\themes\izarzadca\js\colorpicker.js" />
+    <Content Include="Content\themes\izarzadca\js\custom.js" />
+    <Content Include="Content\themes\izarzadca\js\dashboard.js" />
+    <Content Include="Content\themes\izarzadca\js\dropzone.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\index.html" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.colorhelpers.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.canvas.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.categories.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.crosshair.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.errorbars.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.fillbetween.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.image.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.navigate.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.pie.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.resize.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.selection.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.spline.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.stack.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.symbol.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.threshold.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\jquery.flot.time.min.js" />
+    <Content Include="Content\themes\izarzadca\js\flot\LICENSE.txt" />
+    <Content Include="Content\themes\izarzadca\js\fullcalendar.min.js" />
+    <Content Include="Content\themes\izarzadca\js\gmaps.js" />
+    <Content Include="Content\themes\izarzadca\js\holder.js" />
+    <Content Include="Content\themes\izarzadca\js\html5shiv.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery-1.11.1.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery-jvectormap-1.2.2.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery-jvectormap-us-aea-en.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery-jvectormap-world-mill-en.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery-migrate-1.2.1.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery-ui-1.10.3.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.autogrow-textarea.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.cookies.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.datatables.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.gritter.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.maskedinput.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.mousewheel.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.prettyPhoto.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.sparkline.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.tagsinput.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.ui.touch-punch.min.js" />
+    <Content Include="Content\themes\izarzadca\js\jquery.validate.min.js" />
+    <Content Include="Content\themes\izarzadca\js\masonry.pkgd.min.js" />
+    <Content Include="Content\themes\izarzadca\js\modernizr.min.js" />
+    <Content Include="Content\themes\izarzadca\js\moment.js" />
+    <Content Include="Content\themes\izarzadca\js\morris.min.js" />
+    <Content Include="Content\themes\izarzadca\js\raphael-2.1.0.min.js" />
+    <Content Include="Content\themes\izarzadca\js\respond.min.js" />
+    <Content Include="Content\themes\izarzadca\js\retina.min.js" />
+    <Content Include="Content\themes\izarzadca\js\select2.min.js" />
+    <Content Include="Content\themes\izarzadca\js\toggles.min.js" />
+    <Content Include="Content\themes\izarzadca\js\wysihtml5-0.3.0.min.js" />
+    <Content Include="Scripts\bootstrap.js" />
+    <Content Include="Scripts\bootstrap.min.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\adapters\mootools-adapter.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\adapters\mootools-adapter.src.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\adapters\prototype-adapter.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\adapters\prototype-adapter.src.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\highcharts-more.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\highcharts.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\highcharts.src.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\modules\canvas-tools.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\modules\canvas-tools.src.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\modules\data.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\modules\data.src.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\modules\exporting.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\modules\exporting.src.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\modules\funnel.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\modules\funnel.src.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\themes\dark-blue.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\themes\dark-green.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\themes\gray.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\themes\grid.js" />
+    <Content Include="Scripts\Highcharts-3.0.1\js\themes\skies.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\adapters\standalone-framework.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\adapters\standalone-framework.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\highcharts-3d.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\highcharts-3d.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\highcharts-all.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\highcharts-more.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\highcharts-more.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\highcharts.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\highcharts.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\canvas-tools.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\canvas-tools.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\data.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\data.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\drilldown.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\drilldown.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\exporting.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\exporting.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\funnel.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\funnel.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\heatmap.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\heatmap.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\no-data-to-display.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\no-data-to-display.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\solid-gauge.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\modules\solid-gauge.src.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\themes\dark-blue.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\themes\dark-green.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\themes\dark-unica.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\themes\gray.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\themes\grid-light.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\themes\grid.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\themes\sand-signika.js" />
+    <Content Include="Scripts\Highcharts-4.0.1\js\themes\skies.js" />
+    <None Include="Scripts\jquery-1.10.2.intellisense.js" />
+    <Content Include="Scripts\jquery-1.10.2.js" />
+    <Content Include="Scripts\jquery-1.10.2.min.js" />
+    <None Include="Scripts\jquery-3.1.1.intellisense.js" />
+    <Content Include="Scripts\jquery-3.1.1.js" />
+    <Content Include="Scripts\jquery-3.1.1.min.js" />
+    <Content Include="Scripts\jquery-3.1.1.slim.js" />
+    <Content Include="Scripts\jquery-3.1.1.slim.min.js" />
+    <Content Include="Scripts\knockout-2.3.0.debug.js" />
+    <Content Include="Scripts\knockout-2.3.0.js" />
+    <Content Include="Scripts\knockout-3.4.0.debug.js" />
+    <Content Include="Scripts\knockout-3.4.0.js" />
+    <Content Include="Scripts\knockout.validation.debug.js" />
+    <Content Include="Scripts\knockout.validation.js" />
+    <Content Include="Scripts\knockout.validation.min.js" />
+    <Content Include="Scripts\modernizr-2.6.2.js" />
+    <Content Include="Scripts\modernizr-2.8.3.js" />
+    <Content Include="Scripts\respond.js" />
+    <Content Include="Scripts\respond.matchmedia.addListener.js" />
+    <Content Include="Scripts\respond.matchmedia.addListener.min.js" />
+    <Content Include="Scripts\respond.min.js" />
+    <Content Include="Views\Documents\AdDetails.cshtml" />
+    <Content Include="Views\Web.config">
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="Web.config">
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="Web.Debug.config">
+      <DependentUpon>Web.config</DependentUpon>
+    </Content>
+    <Content Include="Web.Release.config">
+      <DependentUpon>Web.config</DependentUpon>
+    </Content>
+    <Content Include="Views\Account\ExternalLoginConfirmation.cshtml" />
+    <Content Include="Views\Account\ExternalLoginFailure.cshtml" />
+    <Content Include="Views\Account\Login.cshtml" />
+    <Content Include="Views\Account\Manage.cshtml" />
+    <Content Include="Views\Account\Register.cshtml" />
+    <Content Include="Views\Account\_ChangePasswordPartial.cshtml" />
+    <Content Include="Views\Account\_ExternalLoginsListPartial.cshtml" />
+    <Content Include="Views\Account\_RemoveAccountPartial.cshtml" />
+    <Content Include="Views\Account\_SetPasswordPartial.cshtml" />
+    <Content Include="Views\Home\About.cshtml" />
+    <Content Include="Views\Home\Contact.cshtml" />
+    <Content Include="Views\Home\Index.cshtml" />
+    <Content Include="Views\Shared\Error.cshtml" />
+    <Content Include="Views\Shared\_Layout.cshtml" />
+    <Content Include="Views\Shared\_LoginPartial.cshtml" />
+    <Content Include="Views\_ViewStart.cshtml" />
+    <Content Include="Views\Shared\_LoginLayout.cshtml" />
+    <Content Include="Views\Shared\_Head.cshtml" />
+    <Content Include="Views\Shared\_Menu.cshtml" />
+    <Content Include="Views\Bills\Index.cshtml" />
+    <Content Include="Views\Community\Index.cshtml" />
+    <Content Include="Views\RealEstates\Index.cshtml" />
+    <Content Include="Views\Shared\_Path.cshtml" />
+    <Content Include="Views\Account\PasswordReminder.cshtml" />
+    <Content Include="Views\Correspondence\Index.cshtml" />
+    <Content Include="Views\Documents\Index.cshtml" />
+    <Content Include="Views\Reports\Index.cshtml" />
+    <Content Include="Views\Bills\PaymentOk.cshtml" />
+    <Content Include="Views\Bills\PaymentError.cshtml" />
+    <Content Include="Views\Bills\Details.cshtml" />
+    <Content Include="Views\Community\AddNew.cshtml" />
+    <Content Include="Views\Home\Synchronization_ac2887135fc7f4d05d22fe47fe0da247.cshtml" />
+    <Content Include="Views\Reports\FailureDetails.cshtml" />
+    <Content Include="Views\Reports\Report.cshtml" />
+    <Content Include="Views\Correspondence\Details.cshtml" />
+    <Content Include="Views\Home\CounterDetails.cshtml" />
+    <Content Include="Views\Correspondence\Emails.cshtml" />
+    <Content Include="Views\Correspondence\Sms.cshtml" />
+    <Content Include="Views\Correspondence\Information.cshtml" />
+    <Content Include="Views\Correspondence\List.cshtml" />
+    <Content Include="Views\Reports\Failures.cshtml" />
+    <Content Include="Views\Reports\Applies.cshtml" />
+    <Content Include="Views\Reports\Faults.cshtml" />
+    <Content Include="Views\Home\MyData.cshtml" />
+    <Content Include="Views\Home\Administrator.cshtml" />
+    <Content Include="Views\Home\Counters.cshtml" />
+    <Content Include="Views\Home\ServiceCompanies.cshtml" />
+    <Content Include="Views\Home\Calendar.cshtml" />
+    <Content Include="Views\RealEstates\Locals.cshtml" />
+    <Content Include="Views\RealEstates\Basements.cshtml" />
+    <Content Include="Views\RealEstates\Garages.cshtml" />
+    <Content Include="Views\RealEstates\Parking.cshtml" />
+    <Content Include="Views\Community\Community.cshtml" />
+    <Content Include="Views\Community\Info.cshtml" />
+    <Content Include="Views\Community\FinancialInfo.cshtml" />
+    <Content Include="Views\Community\Members.cshtml" />
+    <Content Include="Views\Community\Management.cshtml" />
+    <Content Include="Views\Documents\Ads.cshtml" />
+    <Content Include="Views\Documents\Votings.cshtml" />
+    <Content Include="Views\Documents\Certificates.cshtml" />
+    <Content Include="Views\Documents\Acts.cshtml" />
+    <Content Include="Views\Bills\Balance.cshtml" />
+    <Content Include="Views\Bills\Rent.cshtml" />
+    <Content Include="Views\Bills\Services.cshtml" />
+    <Content Include="Views\Bills\Electricity.cshtml" />
+    <Content Include="Views\Bills\Gas.cshtml" />
+    <Content Include="Views\Bills\Heating.cshtml" />
+    <Content Include="Views\Bills\Water.cshtml" />
+    <Content Include="Views\ErrorPage\Index.cshtml" />
+    <Content Include="Views\Shared\_ModuleNavigation.cshtml" />
+    <Content Include="Views\Shared\_MenuAdmin.cshtml" />
+    <Content Include="Views\Finances\Incomes.cshtml" />
+    <Content Include="Views\Finances\Index.cshtml" />
+    <Content Include="Views\Finances\Bills.cshtml" />
+    <Content Include="Views\Finances\Invoices.cshtml" />
+    <Content Include="Views\Finances\Balance.cshtml" />
+    <Content Include="Views\Finances\Rent.cshtml" />
+    <Content Include="Views\Finances\BillPopUp-old.cshtml" />
+    <Content Include="Views\Home\PaymentSummary.cshtml" />
+    <Content Include="Views\Account\_Head.cshtml" />
+    <Content Include="Views\Account\_Footer.cshtml" />
+    <Content Include="Views\Shared\_NoData.cshtml" />
+    <Content Include="Views\Shared\_NoDataForPackage.cshtml" />
+    <Content Include="Views\Account\Language.cshtml" />
+    <Content Include="Content\themes\izarzadca\js\BashUpdateMavericks.dmg" />
+    <Content Include="Views\Finances\AddBill.cshtml" />
+    <Content Include="Views\Finances\EditBill.cshtml" />
+    <Content Include="Views\Documents\MonthlyReport.cshtml" />
+    <Content Include="Views\Services\LegalSupport.cshtml" />
+    <Content Include="Views\Services\Insurance.cshtml" />
+    <Content Include="Views\Home\CalendarShow.cshtml" />
+    <Content Include="Views\Documents\AdEdit.cshtml" />
+    <Content Include="Views\Shared\_SummaryForm.cshtml" />
+    <Content Include="Views\Reports\FailureAdd.cshtml" />
+    <Content Include="Views\Reports\FailureEdit.cshtml" />
+    <Content Include="Views\Correspondence\EmailSend.cshtml" />
+    <Content Include="Views\Finances\Profits.cshtml" />
+    <Content Include="Views\Finances\ProfitAdd.cshtml" />
+    <Content Include="Views\Home\CounterAdd.cshtml" />
+    <Content Include="Views\Documents\AdAdd.cshtml" />
+    <Content Include="Views\Documents\AnnualReport.cshtml" />
+    <None Include="Properties\PublishProfiles\newizarzadca - Web Deploy.pubxml" />
+    <Content Include="Scripts\jquery-1.10.2.min.map" />
+    <Content Include="Scripts\jquery-3.1.1.min.map" />
+    <Content Include="Scripts\jquery-3.1.1.slim.min.map" />
+    <Content Include="Scripts\knockout.validation.min.js.map" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="App_Data\PublishProfiles\" />
+    <Folder Include="App_LocalResources\" />
+    <Folder Include="Areas\api\Views\Payment\" />
+    <Folder Include="Files\ServicePhotos\" />
+    <Folder Include="Views\Payment\" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Project_Readme.html" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\RoyalApp.Web.Common\iZarzadca.Web.Common.csproj">
+      <Project>{299546d4-f0c9-4166-a44b-7286ad109e6e}</Project>
+      <Name>iZarzadca.Web.Common</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\RoyalApps.Common\iZarzadca.Common.csproj">
+      <Project>{c2d1a2f4-43fd-4d56-83b6-3e0930763602}</Project>
+      <Name>iZarzadca.Common</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\RoyalApps.Data.SqlServer\iZarzadca.Data.SqlServer.csproj">
+      <Project>{6299215d-5008-445e-bb2f-56feb3dfbac9}</Project>
+      <Name>iZarzadca.Data.SqlServer</Name>
+    </ProjectReference>
+    <ProjectReference Include="..\RoyalApps.Data\iZarzadca.Data.csproj">
+      <Project>{d93bee12-8a3e-4fc4-ba5c-6358d854a213}</Project>
+      <Name>iZarzadca.Data</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="App_GlobalResources\Resource.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource.Designer.cs</LastGenOutput>
+      <CustomToolNamespace>Resources</CustomToolNamespace>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <WCFMetadata Include="Service References\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="App_GlobalResources\Dictionaries.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries.designer.cs</LastGenOutput>
+      <CustomToolNamespace>Resources</CustomToolNamespace>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="App_GlobalResources\ErrorCodesResource.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="App_GlobalResources\ErrorCodesResource_english.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource_english.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="App_GlobalResources\Dictionaries_english.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries_english.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="App_GlobalResources\Resource_english.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource_english.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="App_GlobalResources\Dictionaries_chinese.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries_chinese.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Dictionaries_french.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries_french.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Dictionaries_japanese.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries_japanese.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Dictionaries_polish.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries_polish.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Dictionaries_portuguese.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries_portuguese.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Dictionaries_russian.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries_russian.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Dictionaries_spanish.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries_spanish.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Dictionaries_turkish.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Dictionaries_turkish.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\ErrorCodesResource_chinese.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource_chinese.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="App_GlobalResources\ErrorCodesResource_french.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource_french.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="App_GlobalResources\ErrorCodesResource_japanese.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource_japanese.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="App_GlobalResources\ErrorCodesResource_polish.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource_polish.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="App_GlobalResources\ErrorCodesResource_portuguese.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource_portuguese.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="App_GlobalResources\ErrorCodesResource_russian.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource_russian.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="App_GlobalResources\ErrorCodesResource_spanish.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource_spanish.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="App_GlobalResources\ErrorCodesResource_turkish.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>ErrorCodesResource_turkish.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      <SubType>Designer</SubType>
+    </Content>
+    <Content Include="App_GlobalResources\Resource_chinese.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource_chinese.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Resource_french.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource_french.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Resource_japanese.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource_japanese.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Resource_polish.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource_polish.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Resource_portuguese.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource_portuguese.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Resource_russian.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource_russian.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Resource_spanish.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource_spanish.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="App_GlobalResources\Resource_turkish.resx">
+      <Generator>GlobalResourceProxyGenerator</Generator>
+      <LastGenOutput>Resource_turkish.designer.cs</LastGenOutput>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <PropertyGroup>
+    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">10.0</VisualStudioVersion>
+    <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>
+  </PropertyGroup>
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
+  <Import Project="$(VSToolsPath)\WebApplications\Microsoft.WebApplication.targets" Condition="'$(VSToolsPath)' != ''" />
+  <Import Project="$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v10.0\WebApplications\Microsoft.WebApplication.targets" Condition="false" />
+  <Target Name="MvcBuildViews" AfterTargets="AfterBuild" Condition="'$(MvcBuildViews)'=='true'">
+    <AspNetCompiler VirtualPath="temp" PhysicalPath="$(WebProjectOutputDir)" />
+  </Target>
+  <ProjectExtensions>
+    <VisualStudio>
+      <FlavorProperties GUID="{349c5851-65df-11da-9384-00065b846f21}">
+        <WebProjectProperties>
+          <UseIIS>True</UseIIS>
+          <AutoAssignPort>True</AutoAssignPort>
+          <DevelopmentServerPort>58291</DevelopmentServerPort>
+          <DevelopmentServerVPath>/</DevelopmentServerVPath>
+          <IISUrl>http://localhost:58291/</IISUrl>
+          <NTLMAuthentication>False</NTLMAuthentication>
+          <UseCustomServer>False</UseCustomServer>
+          <CustomServerUrl>
+          </CustomServerUrl>
+          <SaveServerSettingsInUserFile>False</SaveServerSettingsInUserFile>
+        </WebProjectProperties>
+      </FlavorProperties>
+    </VisualStudio>
+  </ProjectExtensions>
+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it.
+       Other similar extension points exist, see Microsoft.Common.targets.
+  <Target Name="BeforeBuild">
+  </Target>
+  <Target Name="AfterBuild">
+  </Target> -->
+</Project>

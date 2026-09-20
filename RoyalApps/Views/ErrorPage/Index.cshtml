@@ -1,0 +1,15 @@
+﻿@using RoyalApps.Models
+@{
+    Layout = null;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    //var checkSession =  Session["UserDetails"] as RoyalApps.Model.Aspnetuserdetails;
+}
+
+@if(sessionContainer.UserDetails != null)
+{
+    @Html.Partial("_NoDataForPackage");
+}
+else
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}

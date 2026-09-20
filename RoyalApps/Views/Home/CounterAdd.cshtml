@@ -1,0 +1,54 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.HomeViewModels.CounterViewModel
+
+<div id="add-counter">
+    <div class="btn-demo">
+        <a class="btn btn-default" href="@Url.Action("Counters", "Home")">@Resources.Resource.BackList</a>
+    </div>
+
+    @Html.Partial("_SummaryForm")
+
+    @if (ViewBag.succes == null)
+    { 
+        <div class="panel panel-default">
+            
+            <div class="panel-heading">
+                <p>
+                    @Resources.Resource.CounterReadValueText 
+                    <b>
+                        @if (Model.CounterDetails.FormattedValues["new_typ"] == "Licznik Energi Elektrycznej")
+                        { @Resources.Resource.ElectricityMeter
+                        }
+                        else if (Model.CounterDetails.FormattedValues["new_typ"] == "Licznik Gazu")
+                        { @Resources.Resource.GasMeter
+                        }
+                        else if (Model.CounterDetails.FormattedValues["new_typ"] == "Licznik Wody")
+                        { @Resources.Resource.WaterMeter
+                        }
+                    </b>     
+                </p>
+            </div>
+
+            <div class="panel-body panel-body-nopadding">
+                @using (Html.BeginForm("CounterAdd", "Home", FormMethod.Post, new { @class = "form-horizontal form-bordered" }))
+                {
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.CounterReadValue:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("model.CounterRead.new_Wynikodczytu_mm", Model.CounterRead.new_Wynikodczytu_mm, new { @class = "form-control", @onkeyup = "convertAmountColumnSearch($(this).attr('id'), false);" })
+                        </div>
+                    </div>
+
+                    <div class="panel-footer">
+                        <div class="row">
+                            <div class="col-sm-6 col-sm-offset-3">
+                                <button id="insertButton" class="btn btn-primary" type="submit">@Resources.Resource.Save</button>
+                            </div>
+                        </div>
+                    </div>
+                    @Html.Hidden("id", Model.CounterRead.Id)
+                }
+            </div>
+        </div>
+    }
+</div>

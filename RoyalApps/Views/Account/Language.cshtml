@@ -1,0 +1,35 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.AccountViewModels.AccountViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+<div class="panel panel-default">
+    <div class="panel-body panel-body-nopadding">
+        @using (Html.BeginForm("Language", "Account", FormMethod.Post, new { @class = "form-horizontal form-bordered", role = "form" }))
+        {
+            <div class="form-group">
+                <label class="col-sm-3 control-label" for="form-field-7">@Resources.Resource.ChooseYourLanguagePanel</label>
+                <div class="col-sm-6">
+                    @Html.DropDownList("languageCode", new SelectList(
+                        new List<Object>{
+                            new { value = @Resources.Resource.PolishCode , text = @Resources.Resource.Polish  },
+                            new { value = @Resources.Resource.EnglishCode , text = @Resources.Resource.English }
+                        },
+                        "value",
+                        "text",
+                        @ViewBag.language)
+                        , "- " + @Resources.Resource.Chooselanguage + " -"
+                        , new { @class = "form-control mb15" })
+                </div>
+            </div>   
+            
+            <div class="panel-footer">
+	            <div class="row">
+	                <div class="col-sm-6 col-sm-offset-3">
+                        <input type="submit" value="@Resources.Resource.Save" class="btn btn-primary" id="popup-save-button" />
+	                </div>
+	            </div>
+            </div>          
+        }
+    </div>
+</div>

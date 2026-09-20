@@ -1,0 +1,14 @@
+﻿@using RoyalApps.Models;
+@using PagedList.Mvc;
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (sessionContainer.UserPanel != "Minimalny")
+{
+    @Html.Partial("_NoData");
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}
+

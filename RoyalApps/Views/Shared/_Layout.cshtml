@@ -1,0 +1,273 @@
+﻿@using RoyalApps.Models
+@{
+    Layout = null;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    string actionName = ViewBag.ActionName as string;
+    var action = ViewContext.RouteData.Values["Controller"];
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <meta name="description" content="">
+    <meta name="author" content="">
+    <link rel="shortcut icon" href="images/favicon.png" type="image/png">
+    <title>@Resources.Resource.PageTitle</title>
+    @Styles.Render("~/bundles/panel-style")
+    @Scripts.Render("~/bundles/start-scripts")
+    <!-- HTML5 shim and Respond.js IE8 support of HTML5 elements and media queries -->
+    <!--[if lt IE 9]>
+    <script src="js/html5shiv.js"></script>
+    <script src="js/respond.min.js"></script>
+    <![endif]-->
+</head>
+<body>
+    <div id="gray-page"></div>
+    <div id="popup-container"></div>
+
+    <!-- Preloader -->
+    @*<div id="preloader">
+        <div id="status"><i class="fa fa-spinner fa-spin"></i></div>
+    </div>*@
+    @if(sessionContainer == null)
+    {
+        //@Html.Partial("~/Views/Account/ExternalLoginConfirmation.cshtml")
+    }
+    else
+    {
+        <section>
+            <div class="leftpanel">
+                <div class="logopanel">
+                    <h1><span><a href="/" id="logo"><img src="@Url.Content("~/Content/themes/izarzadca/images/logo.png")" alt="@Resources.Resource.LogoTitle" /></a></span></h1>
+                </div><!-- logopanel -->
+
+                <div class="leftpanelinner">
+
+                    <!-- This is only visible to small devices -->
+                    <div class="visible-xs hidden-sm hidden-md hidden-lg">
+                        <div class="media userlogged">
+                            <div class="media-body" style="margin-left: 0px">
+                                <h4>@sessionContainer.UserDetails.username @sessionContainer.UserDetails.usersurname</h4>
+                                <span>
+                                    @Resources.Resource.PESEL: <strong>@User.Identity.Name.ToString()</strong> /
+                                    @if (sessionContainer.IsUserAdmin == true)
+                                    {
+                                        @Html.Raw("Opcja: <strong>")@sessionContainer.UserPanel@Html.Raw("</strong> / ")
+                                    }
+                                    @Resources.Resource.Package: <strong>@sessionContainer.BasicUserOption</strong>
+                                </span>
+                            </div>
+                        </div>
+
+                        <h5 class="sidebartitle actitle">@Resources.Resource.Account</h5>
+                        <ul class="nav nav-pills nav-stacked nav-bracket mb30">
+                            <li><a href="@Url.Action("Manage", "Account")"><i class="fa fa-key"></i> @Resources.Resource.ChangePassword</a></li>
+                            <li><a href="@Url.Action("Language", "Account")"><i class="fa fa-user"></i> @Resources.Resource.PanelLanguage</a></li>
+                            <li>
+                                @if (sessionContainer.CanUserBeAdmin == true && sessionContainer.IsUserAdmin == false)
+                                {
+                                    <a href="@Url.Action("SetUserAsAdmin", "Home")"><i class="fa fa-user"></i> @Resources.Resource.SWITCHADMINISTRATOR</a>
+                                }
+                                @if (sessionContainer.IsUserAdmin == true && sessionContainer.CanUserBeTenant == true)
+                                {
+                                    <a href="@Url.Action("SetUserAsTenant", "Home")"><i class="fa fa-user"></i> @Resources.Resource.SWITCHTENANT</a>
+                                }                        
+                            </li>
+                            @*<li><a href=""><i class="fa fa-question-circle"></i> <span>Help</span></a></li>*@
+                            <li><a href="@Url.Action("LogOff", "Account")"><i class="fa fa-sign-out"></i> @Resources.Resource.LOGOUT</a></li>
+                        </ul>
+                    </div>
+
+                    @if (sessionContainer.IsUserAdmin == true)
+                    {
+                        @Html.Partial("_MenuAdmin")
+                    }
+                    else
+                    {
+                        @Html.Partial("_Menu")
+                    }
+
+                </div><!-- leftpanelinner -->
+            </div><!-- leftpanel -->
+
+            <div class="mainpanel">
+
+                <div class="headerbar">
+
+                    <a class="menutoggle"><i class="fa fa-bars"></i></a>
+                    @if (sessionContainer.IsUserAdmin == true)
+                    {
+                        <div style="float:left;margin-top:15px;margin-left:10px;">
+                            @Resources.Resource.SelectCommunity
+                        </div>
+                        <div class="col-sm-5">
+                            @Html.DropDownList("community", new SelectList(sessionContainer.Communities, "AccountId", "Name", sessionContainer.ChosenCommunity != null ? sessionContainer.ChosenCommunity.AccountId : null), new { @onchange = "changeCommunity('" + @Url.Action("SetCommunity", "Home") + "', " + "'community'" + ");", @class = "form-control ", @style = "margin-top:5px;" })
+                        </div>
+                    }
+
+                    <div class="header-right">
+                        <ul class="headermenu">      
+                            <li>
+                                <div class="btn-group">
+                                    <button class="btn btn-default dropdown-toggle tp-icon" data-toggle="dropdown">
+                                        <i class="glyphicon glyphicon-envelope"></i>
+                                        <span class="badge">1</span>
+                                    </button>
+                                    <div class="dropdown-menu dropdown-menu-head pull-right">
+                                        <h5 class="title">You Have 1 New Message</h5>
+                                        <ul class="dropdown-list gen-list">
+                                            <li class="new">
+                                                <a href="">
+                                                    <span class="thumb"><img src="@Url.Content("~/Content/themes/izarzadca/images/photos/user1.png")" alt="" /></span>
+                                                    <span class="desc">
+                                                        <span class="name">Draniem Daamul <span class="badge badge-success">new</span></span>
+                                                        <span class="msg">Lorem ipsum dolor sit amet...</span>
+                                                    </span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="">
+                                                    <span class="thumb"><img src="@Url.Content("~/Content/themes/izarzadca/images/photos/user2.png")" alt="" /></span>
+                                                    <span class="desc">
+                                                        <span class="name">Nusja Nawancali</span>
+                                                        <span class="msg">Lorem ipsum dolor sit amet...</span>
+                                                    </span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="">
+                                                    <span class="thumb"><img src="@Url.Content("~/Content/themes/izarzadca/images/photos/user3.png")" alt="" /></span>
+                                                    <span class="desc">
+                                                        <span class="name">Weno Carasbong</span>
+                                                        <span class="msg">Lorem ipsum dolor sit amet...</span>
+                                                    </span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="">
+                                                    <span class="thumb"><img src="@Url.Content("~/Content/themes/izarzadca/images/photos/user4.png")" alt="" /></span>
+                                                    <span class="desc">
+                                                        <span class="name">Zaham Sindilmaca</span>
+                                                        <span class="msg">Lorem ipsum dolor sit amet...</span>
+                                                    </span>
+                                                </a>
+                                            </li>
+                                            <li>
+                                                <a href="">
+                                                    <span class="thumb"><img src="@Url.Content("~/Content/themes/izarzadca/images/photos/user5.png")" alt="" /></span>
+                                                    <span class="desc">
+                                                        <span class="name">Veno Leongal</span>
+                                                        <span class="msg">Lorem ipsum dolor sit amet...</span>
+                                                    </span>
+                                                </a>
+                                            </li>
+                                            <li class="new"><a href="">Read All Messages</a></li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </li>                      
+                            <li>
+                                <div class="btn-group">
+                                    @if (sessionContainer.CanUserBeAdmin == true && sessionContainer.IsUserAdmin == false)
+                                    {
+                                        <form action="@Url.Action("SetUserAsAdmin", "Home")" style="float: left;">
+                                            <button class="btn btn-primary btn-xs" style="margin:10px;">@Resources.Resource.SWITCHADMINISTRATOR</button>
+                                        </form>
+                                    }
+                                    else
+                                    {
+                                        <form action="@Url.Action("SetUserAsTenant", "Home")" style="float: left;">
+                                            <button class="btn btn-primary btn-xs" style="margin:10px;">@Resources.Resource.SWITCHTENANT</button>
+                                        </form>
+                                    }
+                                    <button type="button" class="btn btn-default dropdown-toggle" data-toggle="dropdown">
+                                        @sessionContainer.UserDetails.username @sessionContainer.UserDetails.usersurname
+                                        <span class="caret"></span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-usermenu pull-right">
+                                        <li><a href="@Url.Action("Manage", "Account")"><i class="fa fa-key"></i> @Resources.Resource.ChangePassword</a></li>
+                                        <li><a href="@Url.Action("Language", "Account")"><i class="fa fa-language"></i> @Resources.Resource.PanelLanguage</a></li>
+                                        <li>
+                                            @if (sessionContainer.CanUserBeAdmin == true && sessionContainer.IsUserAdmin == false)
+                                            {
+                                                <a href="@Url.Action("SetUserAsAdmin", "Home")"><i class="fa fa-user"></i> @Resources.Resource.SWITCHADMINISTRATOR</a>
+                                            }
+                                            @if (sessionContainer.IsUserAdmin == true && sessionContainer.CanUserBeTenant == true)
+                                            {
+                                                <a href="@Url.Action("SetUserAsTenant", "Home")"><i class="fa fa-user"></i> @Resources.Resource.SWITCHTENANT</a>
+                                            } 
+                                        </li>
+                                        @*<li><a href="#"><i class="glyphicon glyphicon-question-sign"></i> Help</a></li>*@
+                                        <li><a href="@Url.Action("LogOff", "Account")"><i class="glyphicon glyphicon-log-out"></i> @Resources.Resource.LOGOUT</a></li>
+                                    </ul>
+                                </div>
+                            </li>
+                            <li>
+                                <button id="chatview" class="btn btn-default tp-icon chat-icon">
+                                    <i class="fa fa-gear"></i>
+                                </button>
+                            </li>
+                        </ul>
+                    </div><!-- header-right -->
+
+                </div><!-- headerbar -->
+
+                <div class="pageheader">
+                    <h2><i class="fa fa-home"></i> @Html.Partial("_Path")</h2>
+                    <div class="breadcrumb-wrapper">
+                        <div>
+                            @Resources.Resource.PESEL: <strong>@User.Identity.Name.ToString()</strong> / @if (sessionContainer.IsUserAdmin == true)
+                            { @Html.Raw("Opcja: <strong>")@sessionContainer.UserPanel@Html.Raw("</strong> / ")} @Resources.Resource.Package: <strong>@sessionContainer.BasicUserOption</strong>
+                        </div>
+
+                        <div>@Resources.Resource.TimeUntilSession: <span id="countdown"></span></div>
+                        @*<ol class="breadcrumb">
+                            <li><a href="index.html">Bracket</a></li>
+                            <li class="active">Dashboard</li>
+                        </ol>*@
+                    </div>
+                </div>
+
+                <div class="contentpanel">
+                    @RenderBody()
+                </div>
+
+            </div><!-- mainpanel -->
+
+            <div class="rightpanel">
+                <!-- Nav tabs -->
+                <ul class="nav nav-tabs nav-justified">
+                    <li><a href="#rp-settings" data-toggle="tab"><i class="fa fa-gear"></i></a></li>
+                </ul>
+
+                <!-- Tab panes -->
+                <div class="tab-content">                                                      
+                    <div class="tab-pane pane-settings active" id="rp-settings">
+
+                        <h5 class="sidebartitle mb20">@Resources.Resource.AccountSettings</h5>
+                        <div class="form-group">
+                            <label class="col-xs-8 control-label">@Resources.Resource.ChangeLanguage</label>
+                            <div class="col-xs-4 control-label">        
+                                <a href="@Url.Action("ChangeCulture", "Home", new { lang = "pl" })">@Resources.Resource.Polish</a>
+                                <a href="@Url.Action("ChangeCulture", "Home", new { lang = "en" })">@Resources.Resource.English</a>                           
+                            </div>
+                        </div>
+
+                    </div><!-- tab-pane -->
+
+                </div><!-- tab-content -->
+            </div><!-- rightpanel -->
+
+        </section>       
+    }
+    
+          
+    @RenderSection("scripts", required: false)
+
+    <script type="text/javascript">
+            countDown('@Url.Action("LogOff", "Account")');
+    </script>
+
+</body>
+</html>

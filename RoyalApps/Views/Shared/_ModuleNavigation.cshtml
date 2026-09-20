@@ -1,0 +1,34 @@
+﻿@using PagedList.Mvc;
+@using PagedList;
+@model PagedList.IPagedList
+@{
+    var targetId = ViewData["targetId"] as string;
+    Layout = null;
+    var targetActionName = ViewData["targetActionName"] as string;
+}
+<div class="navigation-box">
+    <div class="PageListInfo" >
+        
+        @Html.PagedListPager(Model, page => Url.Action(targetActionName, ViewContext.RouteData.Values["controller"].ToString(),
+    new { page, sortOrder = ViewBag.CurrentSort, currentFilter = ViewBag.CurrentFilter })
+    , PagedListRenderOptions.EnableUnobtrusiveAjaxReplacing(
+             new PagedListRenderOptions()
+             {
+                 ContainerDivClasses = new List<string> { "fr" },
+                 LinkToNextPageFormat = "<bold> Następna</bold>",
+                 LinkToPreviousPageFormat = "<bold> Poprzednia</bold>",
+                 LinkToFirstPageFormat = "<<1",
+                 LinkToLastPageFormat = Model.PageCount.ToString()+">>",
+                 //DisplayPageCountAndCurrentLocation = true,
+                 MaximumPageNumbersToDisplay = 5,
+                 Display = PagedListDisplayMode.IfNeeded
+             },
+                      new AjaxOptions()
+                      {
+                          UpdateTargetId = targetId,
+                          InsertionMode = InsertionMode.Replace
+                      }
+    ))
+    </div>
+</div>
+

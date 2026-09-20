@@ -1,0 +1,169 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.BillsViewModels.BillsViewModel
+@{
+    //RoyalApps.Model.Aspnetuserdetails userDetails = Session["UserDetails"] as RoyalApps.Model.Aspnetuserdetails;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+@if(@Model.PaymentDetails != null)
+{ 
+    <div class="btn-demo">
+        <a class="btn btn-default" href="@Url.Action("Rent", "Bills")">@Resources.Resource.BackToListAccounts</a>
+    </div>
+    
+    <div class="panel panel-default">
+    <div class="panel-body">
+        <div class="row">
+            <div class="col-sm-6">
+                    
+                <h5 class="subtitle mb10">@Resources.Resource.FeeForHousing</h5>
+                <address>
+                    <strong>@Model.PaymentDetails.new_Wystawcadokumentu.Name.ToString()</strong><br>
+                    @sessionContainer.Contact[0].Address1_Line1.ToString()<br>
+                    @sessionContainer.Contact[0].Address1_City.ToString() @sessionContainer.Contact[0].Address1_PostalCode.ToString()<br>
+                    <abbr title="@Resources.Resource.Phone">@Resources.Resource.Phone:</abbr> @sessionContainer.Contact[0].Address1_Telephone1
+                </address>
+                    
+            </div><!-- col-sm-6 -->
+                
+            <div class="col-sm-6 text-right">
+                <h5 class="subtitle mb10">@Resources.Resource.BankAccountNumber</h5>
+                <h4 class="text-primary">@(@Model.PaymentDetails.new_Numerkontabankowego != null ? @Model.PaymentDetails.new_Numerkontabankowego.ToString() : "")</h4>
+
+                <h5 class="subtitle mb10">To</h5>
+                <address>
+                    <strong>@sessionContainer.UserDetails.username @sessionContainer.UserDetails.usersurname</strong><br>
+                    @Resources.Resource.ApartmentNo @(@Model.PaymentDetails.new_Lokal1 != null ? @Model.PaymentDetails.new_Lokal1.Name.ToString() : "")<br>
+                    <abbr title="@Resources.Resource.Phone">@Resources.Resource.Phone:</abbr> @sessionContainer.UserDetails.userphone
+                    <br /><abbr title="@Resources.Resource.AccountStatus"> @Resources.Resource.AccountStatus: </abbr> @if (Model.PaymentDetails.FormattedValues.Contains("new_statusrachunku")) { <strong>@Model.PaymentDetails.FormattedValues["new_statusrachunku"].ToString()</strong> }</address>
+                    
+                <p>
+                    <strong>@Resources.Resource.Date:</strong>
+                    @if (@Model.PaymentDetails.CreatedOn != null)
+                    {
+                        System.DateTime createTime = (System.DateTime)Model.PaymentDetails.CreatedOn;
+                        createTime = createTime.AddHours(1);
+                        @createTime.ToString("yyyy/dd/MM")
+                    }
+                </p>
+                    
+            </div>
+        </div><!-- row -->
+            
+        <div class="table-responsive">
+        <table class="table table-invoice">
+        <thead>
+            <tr>
+                <th>@Resources.Resource.ComponentsRent</th>
+                <th></th>
+                <th>@Resources.Resource.Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>@Resources.Resource.CentralHeating</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Centralneogrzewanie != null ? ((decimal)Model.PaymentDetails.new_Centralneogrzewanie).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.RepairFund</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Funduszremontowy != null ? ((decimal)Model.PaymentDetails.new_Funduszremontowy).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.TaxesPublicFees</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Podatkiioplatypubliczne != null ? ((decimal)Model.PaymentDetails.new_Podatkiioplatypubliczne).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.ModernizationWorks</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Pracemodernizacyjne != null ? ((decimal)Model.PaymentDetails.new_Pracemodernizacyjne).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.BuildingInsurance</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Ubezpieczeniebudynku != null ? ((decimal)Model.PaymentDetails.new_Ubezpieczeniebudynku).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.Administration</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Administrowanie != null ? ((decimal)Model.PaymentDetails.new_Administrowanie).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.MaintenanceCleanliness</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Utrzymanieczystosci != null ? ((decimal)Model.PaymentDetails.new_Utrzymanieczystosci).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.RepairMaintenance</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Naprawyikonserwacje != null ? ((decimal)Model.PaymentDetails.new_Naprawyikonserwacje).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.RemunerationBoard</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_WynagrodzenieZarzadu != null ? ((decimal)Model.PaymentDetails.new_WynagrodzenieZarzadu).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.Electricity</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Energiaelektryczna != null ? ((decimal)Model.PaymentDetails.new_Energiaelektryczna).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.WaterHeating</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Podgrzaniewody != null ? ((decimal)Model.PaymentDetails.new_Podgrzaniewody).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.Water</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Wodaiscieki != null ? ((decimal)Model.PaymentDetails.new_Wodaiscieki).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.DrainImpurity</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Odprowadzeniesciekow != null ? ((decimal)Model.PaymentDetails.new_Odprowadzeniesciekow).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.GarbageDisposal</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Wywozsmieci != null ? ((decimal)Model.PaymentDetails.new_Wywozsmieci).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.Protection</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Ochrona != null ? ((decimal)Model.PaymentDetails.new_Ochrona).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+            <tr>
+                <td>@Resources.Resource.OtherCosts</td>
+                <td></td>
+                <td>@(@Model.PaymentDetails.new_Innekoszty != null ? ((decimal)Model.PaymentDetails.new_Innekoszty).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</td>
+            </tr>
+        </tbody>
+        </table>
+        </div><!-- table-responsive -->
+          
+        <table class="table table-total">
+            <tbody>
+                <tr>
+                    <td><strong>@Resources.Resource.TotalUpper :</strong></td>
+                    <td><strong>@(@Model.PaymentDetails.new_Sumalaczna != null ? ((decimal)Model.PaymentDetails.new_Sumalaczna).ToString("F") + " " + sessionContainer.Currency.ISOCurrencyCode : "")</strong></td>
+                </tr>
+            </tbody>
+        </table>
+            
+        <div class="text-right btn-invoice">
+            <button onclick="registratonPrintMD('@Url.Action("Print", "Bills", new { id = Model.PaymentDetails.Id})'); window.print();" data-toggle="dropdown" class="btn btn-primary mr5 tp-icon">
+                <i class="fa fa-print"> @Resources.Resource.Print</i>
+            </button>
+        </div>
+                    
+    </div><!-- panel-body -->
+    </div><!-- panel -->
+                      
+   
+}

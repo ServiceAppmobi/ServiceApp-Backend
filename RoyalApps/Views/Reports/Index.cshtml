@@ -1,0 +1,12 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.ReportsViewModel.ReportsViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+<div id="tabs">
+    <div id="description-content-box">
+        <div id="tabs-1">
+            @Html.Partial("~/Views/Reports/Failures.cshtml", Model.IncidentList, new ViewDataDictionary { { "targetActionName", "Failures" }, { "targetId", "FailuresdivList" }, { "userPanel", sessionContainer.UserPanel } })
+        </div>
+    </div>
+</div>

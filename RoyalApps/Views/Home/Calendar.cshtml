@@ -1,0 +1,63 @@
+﻿@using RoyalApps.Models
+@using DayPilot.Web.Mvc
+@using RoyalApps.Helpers
+
+@model RoyalApps.ViewModels.HomeViewModels.HomeViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+
+@Scripts.Render("~/bundles/calendar")
+@Styles.Render("~/bundles/calendar-style")
+
+<div class="btn-demo">
+    <a onclick="setSessionCalendarDate('SetCalendarDate', 'previous'); javascript: dpc.commandCallBack('previous');" class="btn btn-primary btn-xs">@Resources.Resource.PreviousWeek</a>
+    <a onclick="setSessionCalendarDate('SetCalendarDate', 'today'); javascript: dpc.commandCallBack('today');" class="btn btn-info btn-xs">@Resources.Resource.Today</a>
+    <a onclick="setSessionCalendarDate('SetCalendarDate', 'next'); javascript: dpc.commandCallBack('next');" class="btn btn-primary btn-xs">@Resources.Resource.NextWeek</a>
+</div>
+
+@Html.DayPilotCalendar("dpc", new DayPilotCalendarConfig
+{
+    BackendUrl = Url.Content("~/pl/Home/Backend")
+})
+
+@Html.DayPilotCalendar("dpc", new DayPilotCalendarConfig
+{
+    BackendUrl = Url.Content("~/pl/Home/Backend"),
+    Theme = "calendar_blue",
+    HeaderHeight = 30,
+    HourWidth = 60,
+    CellHeight = 25,
+    ViewType = DayPilot.Web.Mvc.Enums.Calendar.ViewType.Week,
+    //StartDate = new DateTime(ActualDate.GetActualDate().Year, ActualDate.GetActualDate().Month, ActualDate.GetActualDate().Day, 8, 0, 0),
+    BusinessBeginsHour = 8,
+    BusinessEndsHour = 17,
+    HeightSpec = DayPilot.Web.Mvc.Enums.Calendar.HeightSpec.BusinessHours,
+    ScrollPositionHour = 0,
+    Days = 7,
+    EventMoveHandling = DayPilot.Web.Mvc.Events.Calendar.EventMoveHandlingType.CallBack,
+    EventResizeHandling = DayPilot.Web.Mvc.Events.Calendar.EventResizeHandlingType.CallBack,
+    TimeRangeSelectedHandling = DayPilot.Web.Mvc.Events.Calendar.TimeRangeSelectedHandlingType.JavaScript,
+    EventClickHandling = DayPilot.Web.Mvc.Events.Calendar.EventClickHandlingType.JavaScript,
+    TimeRangeSelectedJavaScript = "newEvent(start, end)",
+    EventClickJavaScript = "showEvent(e.id())",    
+})
+
+<script type="text/javascript">
+    function showEvent(eventId) {
+        var modal = new DayPilot.Modal();
+        modal.top = 60;
+        modal.width = 600;
+        modal.opacity = 70;
+        modal.border = "10px solid #d0d0d0";
+        modal.closed = function () {
+            if (this.result == "OK") {
+                dpc.commandCallBack('refresh');
+            }
+            dpc.clearSelection();
+        };
+        modal.height = 200;
+        modal.zIndex = 300;
+        modal.showUrl("CalendarShow/" + eventId);
+    }
+</script>

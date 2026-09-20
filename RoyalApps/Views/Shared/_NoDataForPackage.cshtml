@@ -1,0 +1,43 @@
+﻿@{
+    var action = ViewContext.RouteData.Values["Controller"];
+}
+<div class="panel-heading">
+    <div class="alert alert-info fade in nomargin">
+        <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
+        <h4>
+            @if (action.Equals("Home") || @action == null)
+            {
+                @: @Resources.Resource.Information
+            }
+            else if (action.Equals("Bills"))
+            {
+                @: @Resources.Resource.Accounts
+            }
+            else if (action.Equals("RealEstates"))
+            {
+                @: @Resources.Resource.RealEstate
+            }
+            else if (action.Equals("Community"))
+            {
+                @: @Resources.Resource.Community
+            }
+            else if (action.Equals("Account"))
+            {
+                @: @Resources.Resource.AccountSettings
+            }
+            else if (action.Equals("Correspondence"))
+            {
+                @: @Resources.Resource.Correspondence
+            }
+            else if (action.Equals("Documents"))
+            {
+                @: @Resources.Resource.Documents
+            }
+            else if (action.Equals("Reports"))
+            {
+                @: @Resources.Resource.Applications
+        }
+        </h4>
+        <p>@Resources.Resource.NoDataDisplayForPackage</p>
+    </div>
+</div>

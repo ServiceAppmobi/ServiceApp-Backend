@@ -1,0 +1,75 @@
+﻿@using RoyalApps.Models
+@model PagedList.IPagedList<Xrm.Contact>
+@using PagedList.Mvc;
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;    
+}
+
+@Scripts.Render("~/bundles/table-scripts")
+<div id="membersListlListID">
+    <div class="table-responsive">
+        <table class="table table-striped dataTable no-footer" id="table">
+            <thead>
+                <tr>
+                    <th>@Resources.Resource.FirstNameLastName</th>
+                    <th>@Resources.Resource.Street</th>
+                    <th>@Resources.Resource.Building</th>
+                    <th>@Resources.Resource.Premises</th>
+                    <th>@Resources.Resource.PostalCode</th>
+                    <th>@Resources.Resource.City</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var contact in Model)
+                {
+                    <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                        } else { @: class="even gradeA"
+                        }>
+                        <td>@contact.FirstName @contact.LastName</td>
+                        <td>
+                            @if (@contact.new_Ulica != null)
+                            { @contact.new_Ulica.Name }
+                        </td>
+                        <td>
+                            @if (@contact.new_Budynek1 != null)
+                            { @contact.new_Budynek1.Name }
+                        </td>
+                        <td>
+                            @if (@contact.new_Lokal != null)
+                            { @contact.new_Lokal.Name }
+                        </td>
+                        <td>
+                            @if (@contact.new_Kodpocztowy != null)
+                            { @contact.new_Kodpocztowy.Name }
+                        </td>
+                        <td>
+                            @if (@contact.new_Miejscowosc != null)
+                            { @contact.new_Miejscowosc.Name }
+                        </td>
+                    </tr>
+                    i++;
+                }
+            </tbody>
+        </table>
+    </div>
+    @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model, new ViewDataDictionary { { "targetActionName", "Members" }, { "targetId", "membersListlListID" } })
+</div>
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

@@ -1,0 +1,84 @@
+﻿@model RoyalApps.ViewModels.FinancesViewModels.BillsViewModel
+@{
+    //Layout = null;
+    var succes = false;
+    var error = false;
+    var test = ViewBag.succes;
+    if (ViewBag.succes != null && ViewBag.succes != "") 
+    {
+        succes = true; 
+    }
+    if (ViewBag.error != null && ViewBag.error != "")
+    {
+        error = true;
+    }
+}
+<div id="add-bill">
+    <div class="btn-demo">
+        <a class="btn btn-default" href="@Url.Action("Bills", "Finances")">@Resources.Resource.BackList</a>
+    </div>
+
+    @Html.Partial("_SummaryForm")
+
+    @if (ViewBag.succes == null)
+    { 
+        <div class="panel panel-default">
+            <div class="panel-body panel-body-nopadding">
+                @using (Html.BeginForm("AddBill", "Finances", FormMethod.Post, new { @class = "form-horizontal form-bordered" }))
+                {
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.TypeAccount:</label>
+                        <div class="col-sm-6">
+                            @Html.DropDownList("model.Bill.new_Rodzajrachunku.Value", new SelectList(Model.OptionsRodzajRachunku, "Value", "Label.LocalizedLabels[0].Label", Model.Bill.new_Rodzajrachunku != null ? Model.Bill.new_Rodzajrachunku.Value : 0), "- " + @Resources.Resource.SelecType + " -", new { @class = "form-control" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.InvoiceIssuer:</label>
+                        <div class="col-sm-6">
+                            @Html.DropDownList("model.Bill.new_Wystawca.Id", new SelectList(Model.Issuers, "Id", "new_name", Model.Bill.new_Wystawca != null ? Model.Bill.new_Wystawca.Id : Guid.Empty), "- " + @Resources.Resource.SelectExhibitor + " -", new { @class = "form-control" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.InvoiceID:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("model.Bill.new_Identyfikatorfakruty", Model.Bill.new_Identyfikatorfakruty, new { @class = "form-control" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Destiny:</label>
+                        <div class="col-sm-6">
+                            @Html.DropDownList("model.Bill.new_Przeznaczenie.Value", new SelectList(Model.OptionsPrzeznaczenie, "Value", "Label.LocalizedLabels[0].Label", Model.Bill.new_Przeznaczenie != null ? Model.Bill.new_Przeznaczenie.Value : 0), "- " + @Resources.Resource.ChooseYourDestiny + " -", new { @class = "form-control" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Status:</label>
+                        <div class="col-sm-6">
+                            @Html.DropDownList("model.Bill.new_Status.Value", new SelectList(Model.OptionsStatus, "Value", "Label.LocalizedLabels[0].Label", Model.Bill.new_Status != null ? Model.Bill.new_Status.Value : 0), "- " + @Resources.Resource.SelectStatus + " -", new { @class = "form-control" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.TotalAmountOf:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("model.Bill.new_cznakwota", String.Format("{0:f2}", Model.Bill.new_cznakwota != null ? Model.Bill.new_cznakwota.Value : 0), new { @class = "form-control" })
+                        </div>
+                    </div>
+
+                    <div class="panel-footer">
+                        <div class="row">
+                            <div class="col-sm-6 col-sm-offset-3">
+                                <button id="insertButton" class="btn btn-primary" type="submit">@Resources.Resource.Save</button>
+                            </div>
+                        </div>
+                    </div>
+                    @Html.Hidden("model.Bill.Id", Model.Bill.Id)
+                    @Html.Hidden("changes", 0)
+                }
+            </div>
+        </div>
+    }
+</div>

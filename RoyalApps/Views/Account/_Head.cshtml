@@ -1,0 +1,41 @@
+﻿<header role="navigation" class="navbar">
+    <div class="container">
+        <a class="navbar-brand" href="http://www.e-zarzadca.net"><img src="@Url.Content("~/Content/themes/izarzadca/images/logo-front.png")" alt="" /> <small class="hidden-xs-down">@Resources.Resource.PanelLoginLogoLabel</small></a>
+        <button class="navbar-toggler hidden-lg-up pull-right" type="button" data-toggle="collapse" data-target="#CollapsingNavbar">&#9776;</button>
+        <div class="collapse navbar-toggleable-md" id="CollapsingNavbar">
+            <ul class="nav navbar-nav pull-right">
+                <li class="nav-item active">
+                    <a class="nav-link" href="http://izarzadca.pl/#overviewPage">@Resources.Resource.PanelLoginMenuWelcome <span class="sr-only">(current)</span></a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="http://izarzadca.pl/#detailPage">@Resources.Resource.PanelLoginMenuAplication</a>
+                </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link" data-toggle="dropdown" href="http://izarzadca.pl/#compatibilityPage" role="button" aria-haspopup="true" aria-expanded="false">@Resources.Resource.PanelLoginMenuPortal</a>
+                    @*<div class="dropdown-menu">
+                        <a class="dropdown-item" href="http://izarzadca.pl/zakonczenie-rejestracji/logowanie-do-serwisu/">@Resources.Resource.PanelLoginMenuLogin</a>
+                        <a class="dropdown-item" href="http://izarzadca.pl/portfolio/portfolio-3/#">@Resources.Resource.PanelLoginMenuService</a>
+                        <a class="dropdown-item" href="http://izarzadca.pl/wersja-testowa/">@Resources.Resource.PanelLoginMenuRegister</a>
+                    </div>*@
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="http://izarzadca.pl/jak-dzialamy/">@Resources.Resource.PanelLoginMenuHowWeWork</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="http://izarzadca.pl/#reviewsPage">@Resources.Resource.PanelLoginMenuOpinion</a>
+                </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link" data-toggle="dropdown" href="http://izarzadca.pl/oferta/" role="button" aria-haspopup="true" aria-expanded="false">@Resources.Resource.PanelLoginMenuInformation</a>
+                    @*<div class="dropdown-menu">
+                        <a class="dropdown-item" href="http://izarzadca.pl/cennik/">@Resources.Resource.PanelLoginMenuPrice</a>
+                        <a class="dropdown-item" href="http://izarzadca.pl/regulamin/">@Resources.Resource.PanelLoginMenuTerms</a>
+                        <a class="dropdown-item" href="http://izarzadca.pl/kontakt/">@Resources.Resource.PanelLoginMenuContact</a>
+                    </div>*@
+                </li>
+                <li class="nav-item">
+                    <a href="" class="btn btn-info btn-sm">@Resources.Resource.PanelLoginMenuGetAplication</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</header>

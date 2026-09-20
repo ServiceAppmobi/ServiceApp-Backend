@@ -1,0 +1,84 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.CorrespondenceViewModel.EmailViewModel
+@{
+    //RoyalApps.Model.Aspnetuserdetails userDetails = Session["UserDetails"] as RoyalApps.Model.Aspnetuserdetails;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+@if (@Model.CorrespondenceEmail != null)
+{
+    <div class="btn-demo">
+        <a class="btn btn-default" href="@Url.Action("Emails", "Correspondence")">@Resources.Resource.BackToListEmails</a>
+    </div>
+
+    @Html.Partial("_SummaryForm")
+    
+    if (ViewBag.succes == null)
+    {     
+        <div class="panel panel-default">
+            <div class="panel-heading">
+                <h3 class="panel-title">@Resources.Resource.EmailDetail</h3>
+            </div>
+        </div>
+    
+        <div class="panel panel-default">
+            <div class="panel-body panel-body-nopadding">
+                @using (Html.BeginForm("EmailSend", "Correspondence", FormMethod.Post, new { @class = "form-horizontal form-bordered" }))
+                {
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.PostDate:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("Model.CorrespondenceEmail.CreatedOn", DateTime.Now, new { @class = "form-control", @id = "form-field-1", @required = "required", @disabled = "disabled" })
+                        </div>
+                    </div>        
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.From:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("Model.CorrespondenceEmail.From", sessionContainer.UserDetails.useremail, new { @class = "form-control", @id = "form-field-1", @required = "required", @disabled = "disabled" })
+                        </div>
+                    </div>   
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.To:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("Model.CorrespondenceEmail.To", sessionContainer.ChosenCommunity.EMailAddress1, new { @class = "form-control", @id = "form-field-1", @required = "required", @disabled = "disabled" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Subject:</label>
+                        <div class="col-sm-6">
+                            @Html.TextBox("Model.CorrespondenceEmail.Subject", Model.CorrespondenceEmail.Subject, new { @class = "form-control", @id = "form-field-1", @required = "required" })
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.Content:</label>
+                        <div class="col-sm-6">
+                            @Html.TextArea("Model.CorrespondenceEmail.Description", Model.CorrespondenceEmail.Description, new { @class = "form-control", @rows = "7", @id = "form-field-1", @required = "required" })
+                        </div>
+                    </div>
+                    
+                    <div class="panel-footer">
+                        <div class="row">
+                            <div class="col-sm-6 col-sm-offset-3">
+                                <button type="submit" class="btn btn-primary" id="saveButton">@Resources.Resource.EmailSend</button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                }
+            </div>
+        </div>  
+        <div class="btn-demo">
+            <button onclick="window.print();" data-toggle="dropdown" class="btn btn-darkblue dropdown-toggle tp-icon">
+                <i class="fa fa-print"> @Resources.Resource.Print</i>
+            </button>
+        </div>
+    }                         
+}

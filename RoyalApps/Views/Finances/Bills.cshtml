@@ -1,0 +1,120 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.FinancesViewModels.FinancesViewModel
+@using PagedList.Mvc;
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+}
+
+@if (Model.Bills.Count != 0)
+{
+    @Scripts.Render("~/bundles/table-scripts")
+    @Scripts.Render("~/bundles/highchart-scripts") 
+    
+    <div class="btn-demo">
+        @Html.ActionLink(@Resources.Resource.AddDocument, "AddBill", null, new { @class = "btn btn-orange dropdown-toggle tp-icon" })
+    </div>
+        
+    <div id="BillsList">        
+        @*<a class="btn-blue" style="margin-left: 850px; cursor: pointer;" onclick="">Dodaj dokument</a>*@
+        <div style="width: 100%; display: inline-block;">@(Model.BillsChart)</div>
+
+        <div class="table-responsive">
+            <table class="table table-striped dataTable no-footer" id="table">
+                <thead>
+                    <tr>
+                        <th>@Resources.Resource.No.</th>
+                        <th>@Resources.Resource.CreationDate</th>
+                        <th>@Resources.Resource.TypeAccount</th>
+                        <th>@Resources.Resource.InvoiceID</th>
+                        <th>@Resources.Resource.Status</th>
+                        <th>@Resources.Resource.InvoiceIssuer</th>
+                        <th>@Resources.Resource.TotalInvoice</th>
+                        <th @if (sessionContainer.IsUserAdmin) { @: style="width:150px"
+                            }>@Resources.Resource.Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var bill in Model.Bills)
+                    {
+                        string rodzajRachunku = "";
+                        if (@bill.new_Rodzajrachunku != null)
+                        {
+                            switch (@bill.new_Rodzajrachunku.Value)
+                            {
+                                case 100000000:
+                                    rodzajRachunku = @Resources.Resource.Invoice;
+                                    break;
+                                case 100000001:
+                                    rodzajRachunku = @Resources.Resource.Bill;
+                                    break;
+                                case 100000002:
+                                    rodzajRachunku = @Resources.Resource.Receipt;
+                                    break;
+                                default:
+                                    rodzajRachunku = "";
+                                    break;
+                            }                            
+                        }                        
+
+                        string status = "";
+                        if (@bill.new_Status != null)
+                        {
+                            switch (@bill.new_Status.Value)
+                            {
+                                case 100000000:
+                                    status = @Resources.Resource.Paid;
+                                    break;
+                                case 100000001:
+                                    status = @Resources.Resource.NotPaid;
+                                    break;
+                                default:
+                                    status = "";
+                                    break;
+                            }                            
+                        }
+                        
+                        <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                            } else { @: class="even gradeA"
+                            }>
+                            <td>@i</td>
+                            <td>@bill.CreatedOn</td>
+                            <td>@rodzajRachunku</td>
+                            <td>@bill.new_Identyfikatorfakruty</td>
+                            <td>@status</td>
+                            <td>@bill.new_Wystawca.Name</td>
+                            <td>@String.Format("{0:f}", @bill.new_cznakwota) @sessionContainer.Currency.ISOCurrencyCode</td>
+                            <td>
+                                @Ajax.ActionLink(@Resources.Resource.Edit, "EditBill", new { billId = @bill.Id }, new AjaxOptions { HttpMethod = "POST", InsertionMode = InsertionMode.Replace, UpdateTargetId = "popup-container", OnBegin = "clearPopupDiv(); $('#gray-page').fadeIn(200); showLoadFormPopup();", OnComplete = "$('#model_Bill_new_Wystawca_Id').select2({ placeholder : '- Wybierz wystawcę -' });" }, new { @class = "btn btn-primary btn-xs"})
+                                @Html.ActionLink(@Resources.Resource.Delete, "Bills", new { billId = @bill.Id }, new { @class = "btn btn-primary btn-xs"})
+                            </td>
+                        </tr>
+                        i++;
+                    }
+                </tbody>
+            </table>
+        </div>
+        @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model.Bills, new ViewDataDictionary { { "targetActionName", "Bills" }, { "targetId", "BillsList" } })
+    </div>
+}
+else
+{
+    @Html.Partial("_NoData"); 
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

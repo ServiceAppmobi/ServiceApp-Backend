@@ -1,0 +1,118 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.FinancesViewModels.FinancesViewModel
+@using PagedList.Mvc;
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+}
+
+@if (Model.Profits.Count != 0)
+{
+    @Scripts.Render("~/bundles/table-scripts")
+    @Scripts.Render("~/bundles/highchart-scripts") 
+
+    <div class="btn-demo">
+        @Html.ActionLink(@Resources.Resource.AddDocument, "ProfitAdd", null, new { @class = "btn btn-orange dropdown-toggle tp-icon" })
+    </div>
+        
+    <div id="IncomesList">
+        <div style="width: 100%; display: inline-block;">@(Model.ProfitsChart)</div>
+        <div class="table-responsive">
+            <table class="table table-striped dataTable no-footer" id="table">
+                <thead>
+                    <tr>
+                        <th>@Resources.Resource.No.</th>
+                        <th>@Resources.Resource.CreationDate</th>
+                        <th>@Resources.Resource.Name</th>
+                        <th>@Resources.Resource.TotalAmountOf</th>
+                        <th>@Resources.Resource.TypeAccount</th>
+                        <th>@Resources.Resource.Status</th>
+                        <th>@Resources.Resource.ExhibitorAccount</th>
+                        <th>@Resources.Resource.Proprietor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var profit in Model.Profits)
+                    {
+                        string profitType = string.Empty;                        
+                        if(@profit.new_Rodzajrachunku != null)
+                        {
+                            switch (@profit.new_Rodzajrachunku.Value)
+                            {
+                                case 100000000:
+                                    profitType = Resources.Resource.Invoice;
+                                    break;
+                                case 100000001:
+                                    profitType = Resources.Resource.Account;
+                                    break;
+                                case 100000002:
+                                    profitType = Resources.Resource.Receipt;
+                                    break;
+                                default:
+                                    profitType = "";
+                                    break;
+                            }
+                        }
+                        
+                        string profitStatus = string.Empty;
+                        if (@profit.new_Status != null)
+                        {
+                            if (@profit.new_Status != null)
+                            {
+                                switch (@profit.new_Status.Value)
+                                {
+                                    case 100000000:
+                                        profitStatus = Resources.Resource.Paid;
+                                        break;
+                                    case 100000001:
+                                        profitStatus = Resources.Resource.NotPaid;
+                                        break;
+                                    default:
+                                        profitStatus = "";
+                                        break;
+                                }
+                            }
+                        }
+                                              
+                        <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                                                        } else { @: class="even gradeA"
+                                                        }>
+                            <td>@i</td>
+                            <td>@profit.CreatedOn.Value</td>
+                            <td>@(profit.new_name != null ? @profit.new_name : null)</td>
+                            <td>@String.Format("{0:f}", @profit.new_lacznakwota) @sessionContainer.Currency.ISOCurrencyCode</td>
+                            <td>@profitType</td>
+                            <td>@profitStatus</td>
+                            <td>@(profit.new_Wystawcarachunku != null ? @profit.new_Wystawcarachunku.Name : null)</td>
+                            <td>@profit.OwnerId.Name</td>
+                        </tr>
+                        i++;
+                    }
+                </tbody>
+
+            </table>
+        </div>
+        @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model.Profits, new ViewDataDictionary { { "targetActionName", "Profits" }, { "targetId", "ProfitsList" } })
+    </div>
+}
+else
+{
+    @Html.Partial("_NoData"); 
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

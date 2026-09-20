@@ -1,0 +1,207 @@
+﻿@using NHibernate;
+@using RoyalApps.Models;
+@{
+    SessionContainer sessionContainer = new SessionContainer();
+    var controller = ViewContext.RouteData.Values["Controller"];
+    var action = ViewContext.RouteData.Values["Action"];
+}
+
+<h5 class="sidebartitle">@Resources.Resource.Menu</h5>
+<ul class="nav nav-pills nav-stacked nav-bracket">
+    
+    <li @if (controller.Equals("Home") && action.Equals("Index")) {   @: class="active"
+        }>
+        <a href="/"><i class="fa fa-home"></i> <span>@Resources.Resource.Dashboard</span></a>
+    </li>
+
+    <li @if (controller.Equals("Home") && action != "Index") { @: class="active"
+        } else { @: class="nav-parent"
+        }>
+        <a href=""><i class="fa fa-info-circle"></i> <span>@Resources.Resource.MenuInformation</span></a>
+        <ul class="children" @if (controller.Equals("Home")) { @: style="display: block;"
+                             }>
+            <li @if (action.Equals("MyData")) { @: class="active"
+                }>
+                <a href="@Url.Action("MyData", "Home")"><i class="fa fa-caret-right"></i> @Resources.Resource.MyData</a>
+            </li>
+            <li @if (action.Equals("Administrator")) { @: class="active"
+                }>
+                <a href="@Url.Action("Administrator", "Home")"><i class="fa fa-caret-right"></i> @Resources.Resource.Manager</a>
+            </li>
+            <li @if (action.Equals("Counters")) { @: class="active"
+                }>
+                <a id="Counters" href="@Url.Action("Counters", "Home")"><i class="fa fa-caret-right"></i> @Resources.Resource.Counters</a>
+            </li> 
+            <li @if (action.Equals("ServiceCompanies")) { @: class="active"
+                                }>
+                <a id="Counters" href="@Url.Action("ServiceCompanies", "Home")"><i class="fa fa-caret-right"></i> @Resources.Resource.ServiceCompanies</a>
+            </li>
+            <li @if (action.Equals("Calendar")) { @: class="active"
+                                }>
+                <a id="Counters" href="@Url.Action("Calendar", "Home")"><i class="fa fa-caret-right"></i> @Resources.Resource.Calendar</a>
+            </li>                                      
+        </ul>
+    </li>
+
+    <li @if (controller.Equals("Bills")) { @: class="active"
+        } else { @: class="nav-parent"
+        }>
+        <a href=""><i class="fa fa-eur"></i> <span>@Resources.Resource.Accounts</span></a>
+        <ul class="children" @if (controller.Equals("Bills")) { @: style="display: block;"
+                             }>
+            <li @if (action.Equals("Balance")) { @: class="active" 
+                }>
+                <a id="Rent" href="@Url.Action("Balance", "Bills")"><i class="fa fa-caret-right"></i> @Resources.Resource.Balance</a>
+            </li>
+            <li @if (action.Equals("Rent")) { @: class="active"
+                }>
+                <a href="@Url.Action("Rent", "Bills", new ViewDataDictionary { { "targetActionName", "Rent" }, { "targetId", "RentdivList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.Rent</a>
+            </li>
+            <li @if (action.Equals("Services")) { @: class="active"
+                }>
+                <a href="@Url.Action("Services", "Bills")"><i class="fa fa-caret-right"></i> @Resources.Resource.Services</a>
+            </li>
+            <li @if (action.Equals("Electricity")) { @: class="active"
+                }>
+                <a href="@Url.Action("Electricity", "Bills")"><i class="fa fa-caret-right"></i> @Resources.Resource.Electricity</a>
+            </li>
+            <li @if (action.Equals("Gas")) { @: class="active"
+                }>
+                <a href="@Url.Action("Gas", "Bills")"><i class="fa fa-caret-right"></i> @Resources.Resource.Gas</a>
+            </li>
+            <li @if (action.Equals("Heating")) { @: class="active"
+                }>
+                <a href="@Url.Action("Heating", "Bills")"><i class="fa fa-caret-right"></i> @Resources.Resource.Heating</a>
+            </li>
+            <li @if (action.Equals("Water")) { @: class="active"
+                }>
+                <a href="@Url.Action("Water", "Bills")"><i class="fa fa-caret-right"></i> @Resources.Resource.Water</a>
+            </li>
+        </ul>
+    </li>
+
+    <li @if (controller.Equals("RealEstates")) { @: class="active"
+        } else { @: class="nav-parent"
+        }>
+        <a href=""><i class="fa fa-home"></i> <span>@Resources.Resource.RealEstate</span></a>
+        <ul class="children" @if (controller.Equals("RealEstates")) { @: style="display: block;"
+                             }>
+            <li @if (action.Equals("Locals")) { @: class="active"
+                }>
+                <a id="RealEstates" href="@Url.Action("Locals", "RealEstates")"><i class="fa fa-caret-right"></i> @Resources.Resource.Flat</a>
+            </li>
+            <li @if (action.Equals("Basements")) { @: class="active"
+                }>
+                <a href="@Url.Action("Basements", "RealEstates", new ViewDataDictionary { { "targetActionName", "Basements" }, { "targetId", "BassementList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.Basement</a>
+            </li>
+            <li @if (action.Equals("Garages")) { @: class="active"
+                }>
+                <a href="@Url.Action("Garages", "RealEstates")"><i class="fa fa-caret-right"></i> @Resources.Resource.Garage</a>
+            </li>
+            <li @if (action.Equals("Parking")) { @: class="active"
+                }>
+                <a href="@Url.Action("Parking", "RealEstates")"><i class="fa fa-caret-right"></i> @Resources.Resource.CarPark</a>
+            </li>
+        </ul>
+    </li>
+
+    <li @if (controller.Equals("Community")) { @: class="active"
+        } else { @: class="nav-parent"
+        }>
+        <a href=""><i class="fa fa-users"></i> <span>@Resources.Resource.Community</span></a>
+        <ul class="children" @if (controller.Equals("Community")) { @: style="display: block;"
+                             }>
+            <li @if (action.Equals("Community")) { @: class="active"
+                }>
+                <a id="Community" href="@Url.Action("Community", "Community")"><i class="fa fa-caret-right"></i> @Resources.Resource.Community</a>
+            </li>
+            <li @if (action.Equals("Info")) { @: class="active"
+                }>
+                <a href="@Url.Action("Info", "Community")"><i class="fa fa-caret-right"></i> @Resources.Resource.PredictionCommunity</a>
+            </li>
+            <li @if (action.Equals("FinancialInfo")) { @: class="active"
+                }>
+                <a href="@Url.Action("FinancialInfo", "Community")"><i class="fa fa-caret-right"></i> @Resources.Resource.FinancialInformation</a>
+            </li>
+            <li @if (action.Equals("Members")) { @: class="active"
+                }>
+                <a href="@Url.Action("Members", "Community", new ViewDataDictionary { { "targetActionName", "Members" }, { "targetId", "membersListlListID" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.MembersCommunity</a>
+            </li>
+            <li @if (action.Equals("Management")) { @: class="active"
+                }>
+                <a href="@Url.Action("Management", "Community")"><i class="fa fa-caret-right"></i> @Resources.Resource.Board</a>
+            </li>
+        </ul>
+    </li>
+
+    <li @if (controller.Equals("Correspondence")) { @: class="active"
+        } else { @: class="nav-parent"
+        }>
+        <a href=""><i class="fa fa-envelope-o"></i> <span>@Resources.Resource.Correspondence</span></a>
+        <ul class="children" @if (controller.Equals("Correspondence")) { @: style="display: block;"
+                             }>
+            <li @if (action.Equals("Emails")) { @: class="active"
+                }>
+                <a id="Correspondence" href="@Url.Action("Emails", "Correspondence")"><i class="fa fa-caret-right"></i> @Resources.Resource.EMail</a>
+            </li>
+            <li @if (action.Equals("Sms")) { @: class="active"
+                }>
+                <a id="Correspondence" href="@Url.Action("Sms", "Correspondence", new ViewDataDictionary { { "targetActionName", "Sms" }, { "targetId", "SMSdivList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.SMS</a>
+            </li>
+            <li @if (action.Equals("List")) { @: class="active"
+                }>
+                <a href="@Url.Action("List", "Correspondence", new ViewDataDictionary { { "targetActionName", "List" }, { "targetId", "ListdivList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.Letter</a>
+            </li>
+            <li @if (action.Equals("Information")) { @: class="active"
+                }>
+                <a href="@Url.Action("Information", "Correspondence", new ViewDataDictionary { { "targetActionName", "Information" }, { "targetId", "InformationivList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.Information</a>
+            </li>
+        </ul>
+    </li>
+
+    <li @if (controller.Equals("Documents")) { @: class="active"
+        } else { @: class="nav-parent"
+        }>
+        <a href=""><i class="fa fa-file"></i> <span>@Resources.Resource.Documents</span></a>
+        <ul class="children" @if (controller.Equals("Documents")) { @: style="display: block;"
+                             }>
+            <li @if (action.Equals("Ads")) { @: class="active"
+                }>
+                <a id="Documents" href="@Url.Action("Ads", "Documents")"><i class="fa fa-caret-right"></i> @Resources.Resource.ClassifiedAds</a>
+            </li>
+            <li @if (action.Equals("Votings")) { @: class="active"
+                }>
+                <a href="@Url.Action("Votings", "Documents", new ViewDataDictionary { { "targetActionName", "Votings" }, { "targetId", "VotingsdivList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.Voting</a>
+            </li>
+            <li @if (action.Equals("Certificates")) { @: class="active"
+                }>
+                <a href="@Url.Action("Certificates", "Documents", new ViewDataDictionary { { "targetActionName", "Certificates" }, { "targetId", "CertificatesdivList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.Certificates</a>
+            </li>
+            <li @if (action.Equals("Acts")) { @: class="active"
+                }>
+                <a href="@Url.Action("Acts", "Documents", new ViewDataDictionary { { "targetActionName", "Acts" }, { "targetId", "ActsdivList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.Acts</a>
+            </li>
+        </ul>
+    </li>
+
+    <li @if (controller.Equals("Reports")) { @: class="active"
+        } else { @: class="nav-parent"
+        }>
+        <a href=""><i class="fa fa-file-text-o"></i> <span>@Resources.Resource.Applications</span></a>
+        <ul class="children" @if (controller.Equals("Reports")) { @: style="display: block;"
+                             }>
+            <li @if (action.Equals("Failures")) { @: class="active"
+                }>
+                <a id="Reports" href="@Url.Action("Failures", "Reports")"><i class="fa fa-caret-right"></i> @Resources.Resource.Failures</a>
+            </li>
+            <li @if (action.Equals("Faults")) { @: class="active"
+                }>
+                <a href="@Url.Action("Faults", "Reports", new ViewDataDictionary { { "targetActionName", "Faults" }, { "targetId", "FaultsdivList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.Defects</a>
+            </li>
+            <li @if (action.Equals("Applies")) { @: class="active"
+                }>
+                <a href="@Url.Action("Applies", "Reports", new ViewDataDictionary { { "targetActionName", "Applies" }, { "targetId", "AppliesdivList" } })"><i class="fa fa-caret-right"></i> @Resources.Resource.Applications</a>
+            </li>
+        </ul>
+    </li>
+</ul>

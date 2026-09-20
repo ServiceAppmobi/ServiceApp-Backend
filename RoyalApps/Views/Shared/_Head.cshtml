@@ -1,0 +1,37 @@
+﻿@*  
+    --------------------------Do usunięcia 
+    <meta http-equiv="Content-type" content="text/html; charset=utf-8">
+    <meta name="Description" content="">
+    <meta name="Keywords" content="">
+    <meta name="Author" content="">
+
+    <title>E-zarzadca</title>
+
+    <link rel="icon" type="image/gif" href="@Url.Content("~/Content/themes/royalapps/images/logo.gif")" />
+
+    <link rel="stylesheet" href="@Url.Content("~/Content/themes/royalapps/css/main.css")">
+    <!--[if IE 7]><link rel="stylesheet" href="css/ie7.css" type="text/css"><![endif]-->
+    <!--[if IE 9]><link rel="stylesheet" href="css/ie9.css" type="text/css"><![endif]-->
+    <!--[if lt IE 9]><script src="plugins/js/html5shiv.js"></script><![endif]-->
+    <script src="https://code.jquery.com/jquery-1.9.1.js"></script>
+    <script src="https://code.jquery.com/ui/1.10.3/jquery-ui.js"></script>
+    <script src="https://code.jquery.com/ui/1.10.3/jquery-ui.js"></script>
+    <script type="text/javascript" src="@Url.Content("~/Scripts/Highcharts-3.0.1/js/highcharts.js")"></script>
+    <script type="text/javascript" src="@Url.Content("~/Scripts/RoyalAppsScripts/scripts.js")"></script>
+
+    <link href="//cdnjs.cloudflare.com/ajax/libs/select2/4.0.0/css/select2.min.css" rel="stylesheet" />
+    <script src="//cdnjs.cloudflare.com/ajax/libs/select2/4.0.0/js/select2.min.js"></script>
+
+    <script>
+        $(function () {
+            $("#tabs").tabs({
+                beforeLoad: function (event, ui) {
+                    ui.jqXHR.error(function () {
+                        ui.panel.html(
+                            '<div class="information-panel"><div class="error-commmunique"> @Resources.Resource.NoShowTabTryAgain </div></div>');
+                    });
+                }
+            });
+        });
+    </script>
+*@

@@ -1,0 +1,90 @@
+﻿@model RoyalApps.ViewModels.ReportsViewModel.ReportsViewModel
+@using RoyalApps.Models
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+@if (@Model.FailureDetails != null)
+{
+    <div class="btn-demo">
+        <a class="btn btn-default" href="@Url.Action("Failures", "Reports")">@Resources.Resource.BackList</a>
+    </div>
+    
+    <div class="panel panel-default">
+        <div class="panel-heading">
+            <h3 class="panel-title">@Resources.Resource.DetailsFailure</h3>
+        </div>
+    </div>
+
+    <div class="panel panel-default">
+        <div class="panel-body panel-body-nopadding">
+            <form method="post" class="form-horizontal form-bordered">
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.Priority:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@(@Model.FailureDetails.PriorityCode != null ? Model.FailureDetails.FormattedValues["prioritycode"] : "")" disabled="disabled" />
+                    </div>
+                </div>   
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.CreationDate:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@Model.FailureDetails.CreatedOn.Value" disabled="disabled" />
+                    </div>
+                </div>   
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.Condition:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@(@Model.FailureDetails.StatusCode != null ? Model.FailureDetails.FormattedValues["statuscode"] : "")" disabled="disabled" />
+                    </div>
+                </div>   
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.AssignedTo:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@(@Model.FailureDetails.OwnerId != null ? Model.FailureDetails.OwnerId.Name : "")" disabled="disabled" />
+                    </div>
+                </div>   
+                
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.Client:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@(@Model.FailureDetails.CustomerId != null ? Model.FailureDetails.CustomerId.Name : "")" disabled="disabled" />
+                    </div>
+                </div>  
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.TitleCase:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@(@Model.FailureDetails.Title != null ? Model.FailureDetails.Title : "")" disabled="disabled" />
+                    </div>
+                </div>  
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.CaseNumber:</label>
+                    <div class="col-sm-6">
+                        <input type="text" class="form-control" name="" id="form-field-1" value="@(@Model.FailureDetails.TicketNumber != null ? Model.FailureDetails.TicketNumber : "")" disabled="disabled" />
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="col-sm-3 control-label">@Resources.Resource.CaseDescription:</label>
+                    <div class="col-sm-6">
+                        <textarea rows="5" class="form-control" disabled="disabled">@Html.Raw(Model.FailureDetails.Description != null ? @Model.FailureDetails.Description : "")</textarea>
+                    </div>
+                </div>
+
+            </form>
+        </div>
+    </div>
+    <div class="btn-demo">
+        <button onclick="registratonPrintMD('@Url.Action("Print", "Reports", new { id = Model.FailureDetails.Id })'); window.print();" data-toggle="dropdown" class="btn btn-darkblue dropdown-toggle tp-icon">
+            <i class="fa fa-print"> @Resources.Resource.Print</i>
+        </button>
+    </div>           
+}

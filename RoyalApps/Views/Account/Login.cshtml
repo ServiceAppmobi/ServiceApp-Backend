@@ -1,0 +1,70 @@
+﻿@using Microsoft.Owin.Security
+
+@model RoyalApps.Models.LoginViewModel
+@{
+    Layout = "~/Views/Shared/_LoginLayout.cshtml";
+}
+
+@Html.Partial("_Head");
+
+<section class="bgContainer" style="background-image: url(/Content/themes/izarzadca/images/bg.jpg)">
+    <div class="container">
+        <div style="text-align:center;"><h4>@ViewBag.EmailChangeMessage</h4></div>
+        <div id="login-popup">
+            <div class="headline-box">
+                <h2>Logowanie</h2>
+            </div>
+            @using (Html.BeginForm(new { ReturnUrl = ViewBag.ReturnUrl }))
+            {
+                @Html.AntiForgeryToken()
+                if (TempData["isAuth"] == "null")
+                {
+                    <div>
+                        @Html.ValidationMessageFor(m => m.UserName)<br />@Html.ValidationMessageFor(m => m.Password)
+                    </div>
+                }
+                <form action="#" method="post">
+                    <ul class="form-list">
+                        <li>
+                            <label for="form-field-1">@Resources.Resource.PanelLoginPesel<span class="question"><span class="tooltip">@Resources.Resource.PanelLoginText<span class="arrow"></span></span></span></label>
+                            @Html.TextBoxFor(m => m.UserName)
+                        <li>
+                            <div class="column">
+                                <label for="form-field-2">@Resources.Resource.PanelLoginPassword</label>
+                                @Html.PasswordFor(m => m.Password, new { @class = "w100" })
+                            </div>
+                            <div>
+                                <button type="submit">@Resources.Resource.PanelLoginSubmit</button>
+                            </div>
+                        </li>
+                    </ul>
+                </form>
+                <a href="@Url.Action("PasswordReminder", "Account")">@Resources.Resource.PanelLoginRemindPassword</a>
+                var loginProviders = Context.GetOwinContext().Authentication.GetExternalAuthenticationTypes();
+                if (loginProviders.Count() == 0)
+                {
+                    <div></div>
+                }
+                else
+                {
+                    string action = "ExternalLogin";
+                    string returnUrl = ViewBag.ReturnUrl;
+                    using (Html.BeginForm(action, "Account", new { ReturnUrl = returnUrl }))
+                    {
+                        @Html.AntiForgeryToken()
+                        <div id="socialLoginList">
+                            <p>
+                            @foreach (AuthenticationDescription p in loginProviders)
+                            {
+                                <button type="submit" class="button-facebook" id="@p.AuthenticationType" style="margin:10px 24px 10px;float:left;width:200px;" name="provider" value="@p.AuthenticationType" title="Log in using your @p.Caption account">@Resources.Resource.FacebookLogin</button>
+                            }
+                            </p>
+                        </div>
+                    }
+                }           
+            }
+        </div>
+    </div>
+</section>
+
+@Html.Partial("_Footer")

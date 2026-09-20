@@ -1,0 +1,132 @@
+/*
+ *  Created: @themepixels
+ *  Website: http://themepixels.com/
+ * 
+ *  ---------------------------------------
+ *  ---------- TABLE OF CONTENTS ----------
+ *  ---------------------------------------
+ *  
+ *  1.  FILE IMPORTS
+ *  2.  RESET STYLES
+ *  3.  HEADER PANEL
+ *          3.1     HEADER LEFT
+ *          3.2     HEADER RIGHT
+ *  4.  LEFT PANEL
+ *          4.1     NAVIGATION STYLES
+ *          4.2     INFO SUMMARY
+ *  5.  MAIN PANEL
+ *          5.1     DASHBOARD
+ *  6.  FORM STYLES
+ *          6.1     FORM WIZARD STYLES
+ *  7.  UI ELEMENTS
+ *  8.  EMAIL
+ *  9.  TABLES
+ *  10. PAGES
+ *          10.1    CALENDAR
+ *          10.2    MEDIA MANAGER
+ *          10.3    PROFILE
+ *          10.4    BLOG LIST
+ *          10.5    BLOG SINGLE
+ *          10.6    PEOPLE DIRECTORY
+ *          10.7    NOT FOUND PAGE
+ *          10.8    SEARCH RESULTS
+ *          10.9    INVOICE
+ *          10.10   TIMELINE
+ *          10.11   LOCKED SCREEN
+ *          10.12   SIGN IN
+ *          10.13   SIGN UP
+ *  11. LEFT PANEL COLLAPSED
+ *  12. RIGHT PANEL STYLES
+ *  13. HORIZONTAL MENU
+ *  14. FIXED WIDTH
+ *  15. MODALS
+ *  16. BUG TRACKER
+ *  17. ADDITIONAL STYLES
+ *          17.1    DROPDOWN
+ *          17.2    ICON
+ *          17.3    TIME PICKER
+ *          17.4    COLOR PICKER
+ *          17.5    STICKY HEADER
+ *          17.6    CUSTOM STYLES
+ *  18. MEDIA QUERIES
+ *  
+ */
+
+
+
+
+
+/********** 1. FILE IMPORTS **********/
+/*************************************/
+
+@import url('/Content/themes/izarzadca/css/bootstrap.min.css');
+@import url('/Content/themes/izarzadca/css/bootstrap-override.css');
+@import url('/Content/themes/izarzadca/css/weather-icons.min.css');
+@import url('/Content/themes/izarzadca/css/jquery-ui-1.10.3.css');
+@import url('/Content/themes/izarzadca/css/font-awesome.min.css');
+@import url('/Content/themes/izarzadca/css/animate.min.css');
+@import url('/Content/themes/izarzadca/css/animate.delay.css');
+@import url('/Content/themes/izarzadca/css/toggles.css');
+@import url('/Content/themes/izarzadca/css/select2.css');
+@import url('/Content/themes/izarzadca/css/lato.css');
+@import url('/Content/themes/izarzadca/css/roboto.css');
+
+
+/********** 2. RESET STYLES **********/
+/*************************************/
+
+body {
+    background: #1d2939;
+    font-family: 'LatoRegular', 'Lucida Grande', 'Lucida Sans Unicode', Helvetica, sans-serif !important;
+    color: #636e7b;
+}
+
+.panel-timeline .panel-heading {
+    padding: 10px 10px 6px 10px;
+    border-bottom: 0;
+}
+
+.panel-timeline .panel-body {
+    padding: 0 10px;   
+}
+
+.panel-timeline .panel-heading .media {
+    margin: 0;
+    padding: 0;
+}
+
+.panel-timeline .panel-heading .media-object,
+.panel-timeline .panel-footer .media-object {
+    width: 32px;
+    border-radius: 1px;
+}
+
+.panel-timeline .panel-body .media {
+    margin-top: 10px;
+    padding-bottom: 10px;
+}
+
+.panel-timeline .panel-body .media-object {
+    width: 150px;
+}
+
+.panel-timeline .panel-body h4 {
+    font-size: 16px;
+    margin-bottom: 5px;
+    font-family: 'LatoBold', sans-serif;
+}
+
+.panel-timeline h4 {
+    margin: 0;
+    font-size: 13px;
+    line-height: normal;
+}
+
+.panel-timeline .panel-footer {
+    padding: 10px;
+}
+
+.panel-timeline .panel-footer .form-control {
+    padding: 8px 10px;
+    border-radius: 0;
+}

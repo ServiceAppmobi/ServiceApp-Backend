@@ -1,0 +1,137 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.CommunityViewModels.CommunityViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    var i = 1;
+}
+@if (Model.AccountList.Count > 0)
+{
+    if(sessionContainer.IsUserAdmin)
+    {
+        <div class="panel panel-default">
+                 <div class="panel-body panel-body-nopadding">
+                    <div class="panel-heading">
+                        <p>@Resources.Resource.ManagementText</p>
+                    </div>
+                    @using (Html.BeginForm("Management", "Community", FormMethod.Post, new { @class = "form-horizontal form-bordered" }))
+                    {
+                        <div class="form-group">
+                            <div class="col-sm-7">                           
+                                <div class="ckbox ckbox-primary" style="float:left;margin-right: 10px;">
+                                    @Resources.Resource.ShareData:
+                                </div>
+                                                
+                                <div class="ckbox ckbox-primary" style="float:left;">
+                                    @if (Model.Acount.new_Udostpninazwiska == true)
+                                    {
+                                        <input name="new_Udostpninazwiska" type="checkbox" id="new_Udostpninazwiska" value="1" checked="checked">
+                                    }
+                                    else if (Model.Acount.new_Udostpninazwiska == false)
+                                    {
+                                        <input name="new_Udostpninazwiska" type="checkbox" id="new_Udostpninazwiska" value="0">
+                                    }                             
+                                    <label for="new_Udostpninazwiska">@Resources.Resource.LastName</label>
+                                </div>
+                        
+                                <div class="ckbox ckbox-primary" style="float:left;margin-left: 10px;">
+                                    @if (Model.Acount.new_Udostpnitelefon == true)
+                                    {
+                                        <input name="new_Udostpnitelefon" type="checkbox" id="new_Udostpnitelefon" value="1" checked="checked">
+                                    }
+                                    else if (Model.Acount.new_Udostpnitelefon == false)
+                                    {
+                                        <input name="new_Udostpnitelefon" type="checkbox" id="new_Udostpnitelefon" value="0">
+                                    } 
+                                    <label for="new_Udostpnitelefon">@Resources.Resource.Phone</label>
+                                </div>
+
+                                <div class="ckbox ckbox-primary" style="float:left;margin-left: 10px;">
+                                    @if (Model.Acount.new_UdostpniEmail == true)
+                                    {
+                                        <input name="new_UdostpniEmail" type="checkbox" id="new_UdostpniEmail" value="1" checked="checked">
+                                    }
+                                    else if (Model.Acount.new_UdostpniEmail == false)
+                                    {
+                                        <input name="new_UdostpniEmail" type="checkbox" id="new_UdostpniEmail" value="0">
+                                    }                            
+                                    <label for="new_UdostpniEmail">@Resources.Resource.EMail</label>
+                                </div>
+
+                                <div class="ckbox ckbox-primary" style="float: left; margin-top: -3px;">
+                                    <div class="col-sm-6">
+                                        <button id="insertButton" class="btn btn-primary btn-xs" type="submit">@Resources.Resource.Save</button>
+                                    </div>
+                                </div>                            
+                                @Html.Hidden("change", "true")
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>                
+    }     
+    
+    foreach (var element in Model.AccountList)
+    {
+        @Scripts.Render("~/bundles/table-scripts")
+        <div class="table-responsive">
+            <table class="table table-striped dataTable no-footer" id="table">
+                <thead>
+                    <tr>
+                        <th>@Resources.Resource.Title</th>
+                        @if (@element.new_Udostpninazwiska.Value)
+                        {
+                            <th>@Resources.Resource.FirstNameLastName</th>
+                        }
+                        @if (@element.new_Udostpnitelefon.Value)
+                        {
+                            <th>@Resources.Resource.ContactNumber</th>
+                        }
+                        @if (@element.new_UdostpniEmail.Value)
+                        {
+                            <th>@Resources.Resource.EMail</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var member in Model.MembersOfABoard)
+                    {
+                        <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                            } else { @: class="even gradeA"
+                            }>
+                            <td>@i @Resources.Resource.MemberBoard</td>
+                            @if (@element.new_Udostpninazwiska.Value)
+                            {
+                                <td>@member.FirstName @member.LastName </td>
+                            }
+                            @if (@element.new_Udostpnitelefon.Value)
+                            {
+                                <td>@member.MobilePhone </td>
+                            }
+                            @if (@element.new_UdostpniEmail.Value)
+                            {
+                                <td>@member.EMailAddress1 </td>
+                            }
+                        </tr>
+                            i++;
+                    }
+                </tbody>            
+            </table>
+        </div>
+    }
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

@@ -1,0 +1,35 @@
+﻿@{
+    //Layout = null;
+    var succes = false;
+    var error = false;
+
+    if (ViewBag.succes != null && ViewBag.succes != "")
+    {
+        succes = true;
+    }
+    if (ViewBag.error != null && ViewBag.error != "")
+    {
+        error = true;
+    }
+}
+
+@if (succes)
+{
+    <div class="panel panel-default">
+        <div class="panel-heading">    
+            <div class="alert alert-success" style="margin-bottom: 0px;">
+                <strong>@Resources.Resource.SuccesMessage</strong> @ViewBag.succes
+            </div>
+        </div>
+    </div>
+}
+else if (error)
+{
+    <div class="panel panel-default">
+        <div class="panel-heading">    
+            <div class="alert alert-danger" style="margin-bottom: 0px;">
+                <strong>@Resources.Resource.ErrorMessage</strong> @ViewBag.error
+            </div>
+        </div>
+    </div>
+}

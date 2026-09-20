@@ -1,0 +1,16 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.RealEstatesViewModels.RealEstatesViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+<div id="tabs">
+    <div id="description-content-box">
+        <div id="tabs-1">
+            @Html.Partial("~/Views/RealEstates/Locals.cshtml", Model.ListLokal, new ViewDataDictionary { { "targetActionName", "Locals" }, { "targetId", "LocalsList" }, {"isUserAdmin", sessionContainer.IsUserAdmin } })
+        </div>
+    </div>
+</div>

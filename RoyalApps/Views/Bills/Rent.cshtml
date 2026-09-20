@@ -1,0 +1,127 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.BillsViewModels.BillsViewModel
+@{
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+    decimal? amountInGrosze = 0;
+    var lastFV = @Model.UserInstallments.OrderBy(x => x.CreatedOn).LastOrDefault();
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    var sessionId = "---" + sessionContainer.UserDetails.userid + "---" + DateTime.Now.ToString("d");
+}
+
+@if (Model.RentResultsList.Count > 0)
+{   
+    @Scripts.Render("~/bundles/table-scripts") 
+    @Scripts.Render("~/bundles/highchart-scripts") 
+    
+    <div id="RentdivList">
+        <div style="width: 100%; display: inline-block;">@(Model.FirstDiagram)</div>
+
+        <div class="table-responsive">
+            <table class="table table-striped dataTable no-footer" id="table">
+                <thead>
+                    <tr>
+                        <th>@Resources.Resource.No.</th>
+                        <th>@Resources.Resource.IssuedDate</th>
+                        <th>@Resources.Resource.Amount</th>
+                        <th>@Resources.Resource.PaymentStatus</th>
+                        <th>@Resources.Resource.PaymentDeadline</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var installment in Model.RentResultsList)
+                    {
+                        var terminPlatnosci = "";
+                        switch (@installment.new_Terminplatnoci.Value)
+                        {
+                            case 100000000:
+                                terminPlatnosci = "2 " + @Resources.Resource.Days;
+                                break;
+                            case 100000001:
+                                terminPlatnosci = "5 " + @Resources.Resource.Days;
+                                break;
+                            case 100000002:
+                                terminPlatnosci = "7 " + @Resources.Resource.Days;
+                                break;
+                            case 100000003:
+                                terminPlatnosci = "10 " + @Resources.Resource.Days;
+                                break;
+                            case 100000004:
+                                terminPlatnosci = "14 " + @Resources.Resource.Days;
+                                break;
+                            case 100000005:
+                                terminPlatnosci = "21 " + @Resources.Resource.Days;
+                                break;
+                            case 100000006:
+                                terminPlatnosci = "25 " + @Resources.Resource.Days;
+                                break;
+                            case 100000007:
+                                terminPlatnosci = "30 " + @Resources.Resource.Days;
+                                break;
+                            default:
+                                terminPlatnosci = "";
+                                break;
+                        }
+                        amountInGrosze = installment.new_Kwotarachunku != null ? Math.Round(Convert.ToDecimal(installment.new_Kwotarachunku) * 100, 0) : 0;
+                        <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                            } else { @: class="even gradeA"
+                            }>
+                            <td>@i</td>
+                            <td>
+                                @if (installment.CreatedOn != null)
+                                {
+                                    System.DateTime createTime = (System.DateTime)installment.CreatedOn;
+                                    createTime = createTime.AddHours(1);
+                                    @createTime.ToString()
+                                }
+                            </td>
+                            <td>
+                                <span class="color-orange">
+                                    @if (installment.new_Kwotarachunku != null)
+                                    {
+                                        @(((decimal)installment.new_Kwotarachunku).ToString("F")); @Html.Raw(" "); if (@sessionContainer.Currency != null) { @sessionContainer.Currency.ISOCurrencyCode;}
+                                    }
+                                </span>
+                            </td>
+                            <td>
+                                @if (installment.FormattedValues.ContainsKey("new_statusrachunku"))
+                                {
+                                    @installment.FormattedValues["new_statusrachunku"].ToString();
+                                }
+                            </td>
+                            <td class="last">
+                                @terminPlatnosci
+                            </td>
+                            <td>
+                                <a href="@Url.Action("Details", "Bills", new { id = installment.Id })" class="btn btn-primary btn-xs">@Resources.Resource.Show</a>
+                            </td>
+                        </tr>
+                        i++;
+                    }
+                </tbody>                   
+            </table>
+        </div>
+        @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model.RentResultsList, new ViewDataDictionary { { "targetActionName", "Rent" }, { "targetId", "RentdivList" } })
+    </div>
+}
+else
+{
+    @Html.Partial("_NoData"); 
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

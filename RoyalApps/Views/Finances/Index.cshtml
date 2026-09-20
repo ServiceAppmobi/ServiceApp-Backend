@@ -1,0 +1,18 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.FinancesViewModels.FinancesViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+<div id="tabs">
+    <div id="description-content-box">
+        <div id="tabs-1">
+            @Html.Partial("~/Views/Finances/Balance.cshtml")
+        </div>
+    </div>
+</div>
+@Scripts.Render("~/bundles/home-scripts")
+

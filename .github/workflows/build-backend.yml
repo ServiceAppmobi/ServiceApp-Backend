@@ -1,0 +1,81 @@
+name: Build ServiceApp backend
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'ServiceApp-Backend/**'
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    defaults:
+      run:
+        working-directory: ServiceApp-Backend
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Restore packages
+        run: nuget restore iZarzadca.sln
+
+      - name: Inject CI configuration
+        shell: pwsh
+        env:
+          SQL_CONNECTION_STRING: ${{ secrets.SQL_CONNECTION_STRING }}
+          CRM_CONNECTION_STRING: ${{ secrets.CRM_CONNECTION_STRING }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
+          TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          EMAIL_SENDER_PASSWORD: ${{ secrets.EMAIL_SENDER_PASSWORD }}
+          EMAIL_SENDER_PASSWORD_LEGACY: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY }}
+          EMAIL_SENDER_PASSWORD_LEGACY2: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY2 }}
+          SMS_API_USERNAME: ${{ secrets.SMS_API_USERNAME }}
+          SMS_API_PASSWORD: ${{ secrets.SMS_API_PASSWORD }}
+        run: |
+          $configPath = Join-Path $env:GITHUB_WORKSPACE 'ServiceApp-Backend\RoyalApps\Web.config'
+          [xml]$config = Get-Content $configPath
+          $values = @{
+            'DefaultConnection' = $env:SQL_CONNECTION_STRING
+            'MicrosoftDynamicsCRM' = $env:CRM_CONNECTION_STRING
+          }
+          foreach ($item in $config.configuration.connectionStrings.add) {
+            if ($values.ContainsKey($item.name)) { $item.connectionString = $values[$item.name] }
+          }
+          $settings = @{
+            'Stripe_Account' = $env:STRIPE_SECRET_KEY
+            'Stripe_Webhook_Secret' = $env:STRIPE_WEBHOOK_SECRET
+            'GoogleAPIkey' = $env:GOOGLE_MAPS_KEY
+            'TwilioAuthToken' = $env:TWILIO_AUTH_TOKEN
+            'EmailSenderPassword' = $env:EMAIL_SENDER_PASSWORD
+            'EmailSenderPasswordLegacy' = $env:EMAIL_SENDER_PASSWORD_LEGACY
+            'EmailSenderPasswordLegacy2' = $env:EMAIL_SENDER_PASSWORD_LEGACY2
+            'SmsApiUsername' = $env:SMS_API_USERNAME
+            'SmsApiPassword' = $env:SMS_API_PASSWORD
+          }
+          foreach ($item in $config.configuration.appSettings.add) {
+            if ($settings.ContainsKey($item.key)) { $item.value = $settings[$item.key] }
+          }
+          $config.Save($configPath)
+
+      - name: Build solution
+        run: msbuild iZarzadca.sln /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=false
+
+      - name: Publish mobile API
+        run: msbuild RoyalApps/iZarzadca.csproj /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps"
+
+      - name: Upload publish artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: serviceapp-backend-${{ github.sha }}
+          path: ServiceApp-Backend/artifact/RoyalApps
+          if-no-files-found: error

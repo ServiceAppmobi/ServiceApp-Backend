@@ -1,0 +1,292 @@
+/* *** CSS RESET *** */
+.cookie-alert { z-index: 10000; min-height: 0px; background: #ffffff; font-family: 'Calibri', Arial, Helvetica, sans-serif; position: fixed; bottom: 0; right: 0; left: 0; }
+.cookie-alert-inner { width: 1051px; margin: 10px; padding: 0 0 0 320px;	}
+.cookie-alert p { margin: 0; padding: 0; display: inline-block;}
+.cookie-alert a { display: inline-block; min-width: 62px; padding: 3px 0; background: #3C30FA; color: #fff; text-decoration: none; font-size: 18px; font-weight: bold; text-align: center; }	
+
+html,body,div,span,applet,object,iframe,h1,h2,h3,h4,h5,h6,p,blockquote,pre,a,abbr,acronym,address,big,
+cite,code,del,dfn,em,font,img,ins,kbd,q,s,samp,small,strike,strong,sub,sup,tt,var,b,u,i,center,dl,dt,
+dd,ol,ul,li,fieldset,form,label,legend,table,caption,tbody,tfoot,thead,tr,th,td
+{margin:0;padding:0;border:0;outline:0;font-size:100%;vertical-align:baseline;background:transparent}
+article, aside, details, figcaption, figure, footer, header, hgroup, nav, section {display: block;}
+blockquote,q {quotes: none}
+blockquote:before,blockquote:after,q:before,q:after {content: none}
+:focus {outline: 0}
+ins {text-decoration: none}
+del {text-decoration: line-through}
+table {border-collapse: collapse; border-spacing: 0}
+input {margin: 0; padding: 0;}
+* {margin: 0; padding: 0;}
+a {outline: none; text-decoration: none;}
+a, img {border: 0;}
+button {cursor: pointer;}
+.clear {clear: both; height: 0;}
+
+@font-face {
+    font-family: 'Arial_Condensed';
+    src:url('/Content/themes/izarzadca/fonts/Arial_Condensed.eot');
+    src:url('/Content/themes/izarzadca/fonts/Arial_Condensed.ttf') format('truetype'),
+        url('/Content/themes/izarzadca/fonts/Arial_Condensed.woff') format('woff'),
+        url('/Content/themes/izarzadca/fonts/Arial_Condensed.svg') format('svg');
+}
+
+
+/* *** STRUCTURE *** */
+
+body {
+    font-family: arial;
+    font-size: 12px;
+    background: url('/Content/themes/izarzadca/images/body.png') repeat-x;    
+}
+
+.error {
+	font-size: 25px;
+	font-family: tahoma;
+	text-align: center;
+}
+
+#wrapper {
+    width: 980px;
+    margin: 0 auto;
+}
+
+header {
+    height: 107px;
+    padding: 0 12px;
+    width: 956px;
+}
+
+/* *** HEADER *** */
+
+header #logo {
+    float: left;
+    margin-top: 19px;
+}
+
+header p {
+    float: right;
+    font-size: 18px;
+    color: #0068ca;
+    font-family: 'Arial_Condensed';
+    margin: 48px 0 0 0;
+}
+
+/* *** NEW STYLE *** */
+
+.bg-popup {
+    width: 100%;
+    height: 100%;
+    left: 0;
+    top: 0;
+    position: fixed;
+    z-index: 1000;
+    background: #000;
+    opacity: 0.5;
+    filter: alpha(opacity = 50); 
+}
+
+#login-popup {
+    width: 430px;
+    min-height: 254px;
+    background: #00274b;
+    margin-left:auto;
+    margin-right:auto;
+
+    -webkit-border-radius: 6px;
+    -moz-border-radius: 6px;
+    border-radius: 6px;
+    behavior: url(PIE.htc);    
+    margin-top:80px;
+    margin-bottom:20px;
+}
+
+#login-popup .headline-box {
+    height: 57px;
+    float: left;
+    width: 100%;
+    -webkit-border-radius: 6px 6px 0 0; 
+    -moz-border-radius: 6px 6px 0 0; 
+    border-radius: 6px 6px 0 0; 
+    behavior: url(PIE.htc);        
+    background: #0068ca;
+}
+
+#login-popup .headline-box h2 {
+    float: left;
+    color: #fff;
+    font-family: 'Arial_Condensed';
+    font-size: 24px;
+    padding: 15px 30px 0 30px;
+    font-weight: normal;
+}
+
+#login-popup .headline-box .close {
+    font-family: 'Arial_Condensed';
+    font-weight: bold;
+    font-size: 18px;
+    float: right;
+    color: #fff;
+    cursor: pointer;
+    margin: 1px 8px;
+}
+
+#login-popup .form-list {
+    float: left;
+    width: 380px;
+    padding: 18px 25px 0 25px;
+    list-style: none;
+}
+
+#login-popup .form-list li {
+    float: left;
+    width: 100%;
+    padding-bottom: 15px;
+}
+
+#login-popup .form-list label {
+    font-family: 'Arial_Condensed';    
+    display: block;
+    position: relative;
+    color: #fff;
+    font-size: 15px;
+    float: left;
+    margin: 0 7px 6px 7px;
+}
+
+#login-popup .form-list input {
+    display: block;
+    clear: both;
+    width: 360px;
+    padding: 9px 10px;
+    background: #fff;
+    border: none;
+    -webkit-border-radius: 4px; 
+    -moz-border-radius: 4px; 
+    border-radius: 4px; 
+    behavior: url(PIE.htc);
+    color: #464646;
+    font-family: arial;
+    font-size: 12px;        
+}
+
+#login-popup button {
+    float: right;
+    width: 96px;
+    height: 37px;
+    border: none;
+    color: #fff;
+    font-family: 'Arial_Condensed';
+    font-size: 18px;
+    text-align: left;
+    margin: 22px 0 0 0;
+    padding: 0 0 2px 10px;
+    background: url('/Content/themes/izarzadca/images/button-bg.png');        
+}
+
+.button-facebook {
+    float: right;
+    width: 200px;
+    height: 37px;
+    border: none;
+    color: #fff;
+    font-family: 'Arial_Condensed';
+    font-size: 18px;
+    text-align: left;
+    margin: 22px 0 0 0;
+    padding: 0 0 2px 10px;
+    background: url('/Content/themes/izarzadca/images/button-bg-fb.png') !important;        
+}
+
+#login-popup .login-reminder  {
+    text-align:center;
+    float: right;
+    width: 130px;
+    height: 37px;
+    border: none;
+    color: #fff;
+    font-family: 'Arial_Condensed';
+    font-size: 18px;
+    text-align: left;
+    margin: 22px 0 0 0;
+    padding: 0 0 2px 10px;
+    background: url('/Content/themes/izarzadca/images/button-new.png');        
+}
+
+#login-popup .form-list .w100 {
+    width: 245px;
+}
+
+#login-popup .form-list .column {
+    float: left;
+}
+
+#login-popup a {
+    color: #0084ff;
+    margin: 0 30px;
+    float: left;
+    margin-top: -3px;
+}
+
+#login-popup a:hover {
+    text-decoration: underline;
+}
+
+#login-popup button:hover, #login-popup .headline-box .close:hover {
+    opacity: 0.9;    
+    filter: alpha(opacity = 90);
+}
+
+.question {
+    position: relative;
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+    background: url('/Content/themes/izarzadca/images/question.png');     
+}
+
+.question .tooltip {
+    display: none;
+    position: absolute;
+    bottom: 28px;
+    left: -2px;
+    width: 150px;
+    font-size: 12px;
+    line-height: 15px;
+    background: #cacaca;
+    color: #464646;
+    padding: 7px 10px;
+    -webkit-border-radius: 4px; 
+    -moz-border-radius: 4px; 
+    border-radius: 4px;   
+}
+
+.question:hover .tooltip {
+    display: block;
+}
+
+.question .tooltip .arrow {
+    position: absolute;
+    bottom: -8px;
+    left: 5px;
+    width: 10px;
+    height: 9px;
+    background: url('/Content/themes/izarzadca/images/tooltip-arrow.png');       
+}
+
+#login-popup .form-list label .question {
+    position: absolute;
+    right: -23px;
+    top: 0;
+    font-family: arial;
+}
+
+
+.nav-bracket li .fa {
+    font-size: 24px;
+    vertical-align: middle;
+    margin-right: 10px;
+    width: 16px;
+    text-align: center;
+    color: white;
+    float: left;
+}

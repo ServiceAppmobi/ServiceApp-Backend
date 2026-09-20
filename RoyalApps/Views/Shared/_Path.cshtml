@@ -1,0 +1,186 @@
+﻿@{
+    var controler = ViewContext.RouteData.Values["Controller"];
+    var action = ViewContext.RouteData.Values["Action"];
+}
+
+@if (controler.Equals("Home") && action.Equals("Index"))
+{
+    @: @Resources.Resource.Dashboard
+}
+else if (controler.Equals("Home"))
+{
+    @: @Resources.Resource.Information
+    
+    <span>
+    @if (action.Equals("MyData"))
+    {
+        @Resources.Resource.MyData
+    }
+    else if (action.Equals("Administrator"))
+    {
+       @Resources.Resource.Manager
+    }
+    else if (action.Equals("Counters"))
+    {
+        @Resources.Resource.Counters
+    }
+    else if (action.Equals("ServiceCompanies"))
+    {
+        @Resources.Resource.ServiceCompanies
+    }
+    else if (action.Equals("Calendar"))
+    {
+        @Resources.Resource.Calendar
+    }    
+    </span>
+}
+else if (controler.Equals("Bills"))
+{
+    @: @Resources.Resource.Accounts
+
+    <span>
+    @if (action.Equals("Index"))
+    {
+        @Resources.Resource.Balance
+    }
+    else if (action.Equals("Rent"))
+    {
+       @Resources.Resource.Rent
+    }
+    else if (action.Equals("Services"))
+    {
+        @Resources.Resource.Services
+    }
+    else if (action.Equals("Electricity"))
+    {
+        @Resources.Resource.Electricity
+    }
+    else if (action.Equals("Gas"))
+    {
+        @Resources.Resource.Gas
+    }
+    else if (action.Equals("Heating"))
+    {
+        @Resources.Resource.Heating
+    }
+    else if (action.Equals("Water"))
+    {
+        @Resources.Resource.Water
+    }              
+    </span>
+}
+else if (controler.Equals("RealEstates"))
+{
+    @: @Resources.Resource.RealEstate
+
+    <span>
+    @if (action.Equals("Locals"))
+    {
+        @Resources.Resource.Flat
+    }
+    else if (action.Equals("Basements"))
+    {
+       @Resources.Resource.Basement
+    }
+    else if (action.Equals("Garages"))
+    {
+        @Resources.Resource.Garage
+    }
+    else if (action.Equals("Parking"))
+    {
+        @Resources.Resource.CarPark
+    }  
+    </span>
+}
+else if (controler.Equals("Community"))
+{
+    @: @Resources.Resource.Community
+    
+    <span>
+    @if (action.Equals("Community"))
+    {
+        @Resources.Resource.Community
+    }
+    else if (action.Equals("Info"))
+    {
+       @Resources.Resource.PredictionCommunity
+    }
+    else if (action.Equals("FinancialInfo"))
+    {
+        @Resources.Resource.FinancialInformation
+    }
+    else if (action.Equals("Members"))
+    {
+        @Resources.Resource.MembersCommunity
+    }
+    else if (action.Equals("Management"))
+    {
+        @Resources.Resource.Board
+    }
+    </span>
+}
+else if (controler.Equals("Correspondence"))
+{
+    @: @Resources.Resource.Correspondence
+
+    <span>
+    @if (action.Equals("Emails"))
+    {
+        @Resources.Resource.EMail
+    }
+    else if (action.Equals("Sms"))
+    {
+       @Resources.Resource.SMS
+    }
+    else if (action.Equals("List"))
+    {
+        @Resources.Resource.Letter
+    }
+    else if (action.Equals("Information"))
+    {
+        @Resources.Resource.Information
+    }  
+    </span>
+}
+else if (controler.Equals("Documents"))
+{
+    @: @Resources.Resource.Documents
+
+    <span>
+    @if (action.Equals("Index"))
+    {
+        @Resources.Resource.ClassifiedAds
+    }
+    else if (action.Equals("Votings"))
+    {
+       @Resources.Resource.Voting
+    }
+    else if (action.Equals("Certificates"))
+    {
+        @Resources.Resource.Certificates
+    }
+    else if (action.Equals("Acts"))
+    {
+        @Resources.Resource.Acts
+    }  
+    </span>
+}
+else if (controler.Equals("Reports"))
+{
+    @: @Resources.Resource.Applications
+
+    <span>
+    @if (action.Equals("Report"))
+    {
+        @Resources.Resource.Failures
+    }
+    else if (action.Equals("Faults"))
+    {
+       @Resources.Resource.Defects
+    }
+    else if (action.Equals("Applies"))
+    {
+        @Resources.Resource.Applications
+    }
+    </span>
+}

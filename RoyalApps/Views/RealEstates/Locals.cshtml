@@ -1,0 +1,83 @@
+﻿@model PagedList.IPagedList<Xrm.new_lokal>
+@using RoyalApps.Models;
+@using PagedList.Mvc;
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+    bool? isUserAdminNull = ViewData["isUserAdmin"] as bool?;
+    if (isUserAdminNull != null)
+    {
+        Session["isUserAdmin"] = ViewData["isUserAdmin"];
+    }    
+}
+
+@if (Model.Count != 0)
+{
+    @Scripts.Render("~/bundles/table-scripts")
+    <div class="table-responsive">
+        <div id="LocalsList">
+            <table class="table table-striped dataTable no-footer" id="table">
+                <thead>
+                    <tr>
+                        <th>@Resources.Resource.No.</th>
+                        <th>@Resources.Resource.Ident.</th>
+                        <th>@Resources.Resource.Type</th>
+                        <th>@Resources.Resource.Building</th>
+                        <th>@Resources.Resource.Address</th>
+                        <th>@Resources.Resource.Surface</th>
+                        <th>@Resources.Resource.ShareBuildingArea</th>
+                        <th>@Resources.Resource.Proprietor</th>
+                        <th>@Resources.Resource.StatusCase</th>
+                        @if (Session["isUserAdmin"] as bool? == true)
+                        { @Html.Raw("<th>Saldo lokalu</th>") }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var local in Model)
+                    {
+                        <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                                        } else { @: class="even gradeA"
+                                        }>
+                            <td>@i</td>
+                            <td>@local.new_name</td>
+                            <td>@local.FormattedValues["new_typ"].ToString()</td>
+                            <td>@(@local.new_Budynek != null ? @local.new_Budynek.Name : null)</td>
+                            <td>@(@local.new_Ulica != null ? @local.new_Ulica.Name : null) @(@local.new_Kodpocztowy != null ? @local.new_Kodpocztowy.Name : null) @(@local.new_Miejscowosc != null ? @local.new_Miejscowosc.Name : null)</td>
+                            <td>@(@local.new_Powierzchniaieszkaniawm2 != null ? @local.new_Powierzchniaieszkaniawm2.Value.ToString("#.##") : null)</td>
+                            <td>@(@local.new_Udzialwbudynku != null ? @local.new_Udzialwbudynku.Value : 0)</td>
+                            <td>@(@local.new_wasciciel != null ? @local.new_wasciciel.Name : null)</td>
+                            <td>@(@local.Contains("new_stanprawny")  ? local.FormattedValues["new_stanprawny"].ToString() : null )</td>
+                            @if (Session["isUserAdmin"] as bool? == true)
+                            {
+                                <td class="@(local.new_Saldo.Value >= 0 ? @Html.Raw("balance-blue") : @Html.Raw("balance-orange")) no-wrap">@(@local.new_Saldo != null ? @Html.Raw(String.Format("{0:c}", local.new_Saldo.Value)) : null)</td>
+                            }
+                        </tr>
+                            i++;
+                    }
+                </tbody>
+            </table>
+            @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model, new ViewDataDictionary { { "targetActionName", "Locals" }, { "targetId", "LocalsList" } })
+        </div>
+    </div>   
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

@@ -1,0 +1,59 @@
+﻿@model PagedList.IPagedList<Xrm.Email>
+@using RoyalApps.Models;
+@using PagedList.Mvc;
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    //var userOption = Session["UserPanel"] as string;
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+}
+@Scripts.Render("~/bundles/table-scripts")
+@if (sessionContainer.UserPanel != "Minimalny")
+{
+    if (Model.Count > 0)
+    {
+        <div id="InformationivList">
+            <div class="table-responsive">
+                <table class="table table-striped dataTable no-footer">
+                    <thead>
+                        <tr>
+                            <th>@Resources.Resource.No.</th>
+                            <th>@Resources.Resource.PostDate</th>
+                            <th>@Resources.Resource.SentTo</th>
+                            <th>@Resources.Resource.TitleMessage</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var email in Model)
+                        {
+                            <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                                } else { @: class="even gradeA"
+                                }>
+                                <td>@i</td>
+                                <td>@email.new_Datawyslania</td>
+                                <td>@(@email.To.Count() > 0 ? @email.To.ElementAt(0).AddressUsed : null)</td>
+                                <td>@email.Subject</td>
+                                <td><a href="@Url.Action("Details", "Correspondence", new { id = email.Id })" class="button-gray">@Resources.Resource.Show</a></td>
+                            </tr>
+                            i++;
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model, new ViewDataDictionary { { "targetActionName", "Information" }, { "targetId", "InformationivList" } })
+        </div>
+    }
+    else
+    {
+        @Html.Partial("_NoData");
+    }
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}

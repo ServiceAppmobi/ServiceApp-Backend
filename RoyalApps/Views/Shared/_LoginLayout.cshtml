@@ -1,0 +1,38 @@
+﻿@{
+  Layout = null;
+  var action = ((string)ViewContext.RouteData.Values["Action"]).ToLower();
+}
+<!DOCTYPE html>
+<!--[if lt IE 7]><html class="no-js lt-ie9 lt-ie8 lt-ie7"> <![endif]-->
+<!--[if IE 7]><html class="no-js lt-ie9 lt-ie8"> <![endif]-->
+<!--[if IE 8]><html class="no-js lt-ie9"> <![endif]-->
+<!--[if gt IE 8]><!--> <html class="no-js"> <!--<![endif]-->
+<head>
+<meta charset="utf-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+<meta name="description" content="">
+<title>@Resources.Resource.SiteTitle</title>
+<link rel="icon" type="image/gif" href="@Url.Content("~/Content/themes/izarzadca/images/logo.gif")" />
+
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/2.1.3/jquery.min.js"></script>
+
+<!-- Text -->
+<link href='http://fonts.googleapis.com/css?family=Open+Sans:400,600,300,300italic,400italic,600italic,700,700italic,800,800italic&subset=latin,latin-ext' rel='stylesheet' type='text/css'>
+<link href='http://fonts.googleapis.com/css?family=Open+Sans+Condensed:300,700,300italic&subset=latin,latin-ext' rel='stylesheet' type='text/css'>
+
+<!-- Bootstrap CSS -->
+<link rel="stylesheet" type="text/css" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0-alpha.2/css/bootstrap.min.css">
+
+<!-- app stylesheets -->
+@Styles.Render("~/bundles/panel-login-style")
+<link href="@Url.Content("~/Content/themes/izarzadca/css/font-awesome.min.css")" rel='stylesheet' type='text/css'>
+@Scripts.Render("~/bundles/start-scripts")
+</head>
+<body>
+    v11.1.2022
+    @RenderSection("login-page", required: false)
+
+    @RenderBody()
+
+</body>
+</html>

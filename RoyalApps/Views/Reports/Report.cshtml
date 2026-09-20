@@ -1,0 +1,79 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.ReportsViewModel.ReportsViewModel
+@{
+    //RoyalApps.Model.Aspnetuserdetails userDetails = Session["UserDetails"] as RoyalApps.Model.Aspnetuserdetails;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;  
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+@if (sessionContainer.UserPanel != "Minimalny")
+{
+    <div class="btn-demo">
+        <a class="btn btn-default" href="@Url.Action("Index", "Reports")"> @Resources.Resource.BackList</a>
+    </div>       
+    <div class="panel panel-default">
+        <div class="panel-heading">
+            <h4 class="panel-title">@Resources.Resource.DetailsFailure</h4>
+        </div>
+        <div class="panel-body panel-body-nopadding">
+            @if (@ViewBag.Sent != null)
+            {
+                <div class="panel-body">
+                    <div class="alert alert-success">    
+                        <strong>@ViewBag.Sent</strong>
+                    </div>                
+                </div>
+            }
+            else
+            {
+                <form method="post" class="form-horizontal form-bordered">
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.TitleCase:</label>
+                        <div class="col-sm-6">
+                            <input type="text" name="title" id="title" class="form-control" value="" onchange="CheckIfDateDiffIsLessThan1Week()" />
+                        </div>
+                    </div> 
+
+                    <div class="form-group">
+                        <label class="col-sm-3 control-label">@Resources.Resource.CaseDescription:</label>
+                        <div class="col-sm-6">
+                            <textarea name="description" class="form-control" id="description" onchange="CheckIfDateDiffIsLessThan1Week()"></textarea>
+                        </div>
+                    </div> 
+
+                    <div class="panel-footer">
+                        <div class="row">
+                            <div class="col-sm-6 col-sm-offset-3">
+                                <button type="submit" class="btn btn-primary" disabled="disabled" id="saveButton">@Resources.Resource.SendReport</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+            }
+        </div>
+    </div>
+        
+    @Scripts.Render("~/bundles/form-scripts")
+    <script>
+        function CheckIfDateDiffIsLessThan1Week() {
+            var title = $('#title').val();
+            var description = $('#description').val();
+            if (title.length > 0 && description.length > 0)
+            {
+                $('#saveButton').removeAttr("disabled");
+            }
+            else
+            {
+                $('#saveButton').attr("disabled", "disabled");
+            }
+        }
+    </script>
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}

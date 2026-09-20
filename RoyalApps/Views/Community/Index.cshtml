@@ -1,0 +1,17 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.CommunityViewModels.CommunityViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    var i = 1;
+}
+@if (sessionContainer.UserStatus != "true")
+{
+    <script type="text/javascript">window.location.href = "@Url.Action("Index", "Home")";</script>
+}
+<div id="tabs">
+    <div id="description-content-box">
+	    <div id="tabs-1">
+	        @Html.Partial("~/Views/Community/Community.cshtml", Model, new ViewDataDictionary { { "targetActionName", "Members" }, { "targetId", "membersListlListID" } })
+	    </div>
+    </div>
+</div>

@@ -1,0 +1,61 @@
+﻿@model PagedList.IPagedList<Xrm.new_ogoszenia>
+@using RoyalApps.Models;
+@using PagedList.Mvc;
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    //var userOption = Session["UserPanel"] as string;
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+}
+@if (sessionContainer.UserPanel != "Minimalny")
+{
+    if (Model.Count > 0)
+    {
+        <div id="VotingsdivList">
+            <div class="table-responsive">
+                <table class="table table-striped dataTable no-footer">
+                    <thead>
+                        <tr>
+                            <th>@Resources.Resource.No.</th>
+                            <th>@Resources.Resource.Name</th>
+                            <th>@Resources.Resource.CreationDate</th>
+                            <th>@Resources.Resource.AppliesTo</th>
+                            <th>@Resources.Resource.Community</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ad in Model)
+                        {
+                            <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                                } else { @: class="even gradeA"
+                                }>
+                                <td>@i</td>
+                                <td>@ad.new_name</td>
+                                <td>@ad.CreatedOn</td>
+                                <td>@ad.new_Obowiazujedo</td>
+                                <td>@ad.new_Klient.Name</td>
+                                <td><a href="@Url.Action("AdDetails", "Documents", new { @id = ad.Id })" class="button-gray">@Resources.Resource.Show</a></td>
+                            </tr>
+                            i++;
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model, new ViewDataDictionary { { "targetActionName", "Votings" }, { "targetId", "VotingsdivList" } })
+        </div>
+    }
+    else
+    {
+        @Html.Partial("_NoData");
+    }
+}
+else
+{
+    @Html.Partial("_NoDataForPackage");
+}
+

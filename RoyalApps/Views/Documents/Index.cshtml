@@ -1,0 +1,13 @@
+﻿@using RoyalApps.Models
+@model RoyalApps.ViewModels.DocumentsViewModel.DocumentsViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    var i = 1;
+}
+<div id="tabs">
+    <div id="description-content-box">
+        <div id="tabs-1">
+            @Html.Partial("~/Views/Documents/Ads.cshtml", Model.DocumentList, new ViewDataDictionary { { "targetActionName", "Ads" }, { "targetId", "AdsdivList" }, { "userPanel", sessionContainer.UserPanel } })
+        </div>
+    </div>
+</div>

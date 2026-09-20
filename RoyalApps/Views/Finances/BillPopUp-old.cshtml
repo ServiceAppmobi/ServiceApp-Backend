@@ -1,0 +1,46 @@
+﻿@model RoyalApps.ViewModels.FinancesViewModels.BillsViewModel
+@{
+    Layout = null;
+}
+<div id="add-bill">
+    <span class="popup-header">Dodawanie nowego dokumentu</span>
+
+    @using (Ajax.BeginForm("SaveBill", new AjaxOptions { HttpMethod = "POST", OnComplete = "popupComplete" }))
+    {
+        <table id="popup-table">
+            <tr>
+                <td class="popup-input-label">@Resources.Resource.TypeAccount:</td>
+                <td>@Html.DropDownList("model.Bill.new_Rodzajrachunku.Value", new SelectList(Model.OptionsRodzajRachunku, "Value", "Label.LocalizedLabels[0].Label", Model.Bill.new_Rodzajrachunku != null ? Model.Bill.new_Rodzajrachunku.Value : 0), "- " + @Resources.Resource.SelecType  + " -", new { @class = "popup-input" })</td>
+                
+                <td class="popup-input-label" style="padding-left: 5px;">@Resources.Resource.InvoiceIssuer:</td>
+                <td>@Html.DropDownList("model.Bill.new_Wystawca.Id", new SelectList(Model.Issuers, "Id", "new_name", Model.Bill.new_Wystawca != null ? Model.Bill.new_Wystawca.Id : Guid.Empty), "- " + @Resources.Resource.SelectExhibitor + " -", new { @class = "popup-input" })</td>
+            </tr>
+            <tr>
+                <td class="popup-input-label">@Resources.Resource.InvoiceID:</td>
+                <td>@Html.TextBox("model.Bill.new_Identyfikatorfakruty", Model.Bill.new_Identyfikatorfakruty, new { @class = "popup-input" })</td>
+            
+                <td class="popup-input-label" style="padding-left: 5px;">@Resources.Resource.Destiny:</td>
+                <td>@Html.DropDownList("model.Bill.new_Przeznaczenie.Value", new SelectList(Model.OptionsPrzeznaczenie, "Value", "Label.LocalizedLabels[0].Label", Model.Bill.new_Przeznaczenie != null ? Model.Bill.new_Przeznaczenie.Value : 0), "- " + @Resources.Resource.ChooseYourDestiny + " -", new { @class = "popup-input" })</td>
+            </tr>
+            <tr>
+                <td class="popup-input-label">@Resources.Resource.Status:</td>
+                <td>@Html.DropDownList("model.Bill.new_Status.Value", new SelectList(Model.OptionsStatus, "Value", "Label.LocalizedLabels[0].Label", Model.Bill.new_Status != null ? Model.Bill.new_Status.Value : 0), "- " + @Resources.Resource.SelectStatus + " -", new { @class = "popup-input" })</td>
+                
+                <td class="popup-input-label" style="padding-left: 5px;">@Resources.Resource.TotalAmountOf:</td>
+                <td>@Html.TextBox("model.Bill.new_cznakwota", String.Format("{0:f2}", Model.Bill.new_cznakwota != null ? Model.Bill.new_cznakwota.Value : 0), new { @class = "popup-input" })</td>
+            </tr>
+        </table>
+    
+        <div>
+            <input type="submit" value="@Resources.Resource.Save" class="popup-btn-blue" style="width: 60px;" onclick="$('#loading img').show();" id="popup-save-button" />            
+            <input value="@Resources.Resource.Close" class="popup-btn-blue" style="width: 40px;" onclick="if ($('#changes').val() == 1) { showRefreshPopup(); $.when(reloadTab('@Url.Action("Bills", "Finances")', '#ui-tabs-3')).done(function(result) { hideRefreshPopup(); $('#gray-page').fadeOut(300); return clearPopupContainer(); }); } else { $('#gray-page').fadeOut(300); return clearPopupContainer(); }" />
+            <p id="loading" style="margin-top: 10px;"><img src="@Url.Content("~/Content/themes/royalapps/images/loading.gif")" style="display:none; padding: 2px 0 0 5px;" /></p>
+        </div>
+        
+        <div class="popup-status"></div>
+        
+        @Html.Hidden("model.Bill.Id", Model.Bill.Id)
+        @Html.Hidden("changes", 0)
+    }
+</div>
+

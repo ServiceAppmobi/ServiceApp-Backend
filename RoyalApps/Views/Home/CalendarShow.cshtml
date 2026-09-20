@@ -1,0 +1,81 @@
+﻿@using RoyalApps.Models
+@using DayPilot.Web.Mvc
+@using RoyalApps.Helpers
+
+@model RoyalApps.ViewModels.HomeViewModels.HomeViewModel
+
+@{
+    Layout = null;
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+}
+<html>
+<head>
+    <title>@Resources.Resource.EventDetails</title>
+<style>
+    body {
+        font-family: 'LatoRegular', 'Lucida Grande', 'Lucida Sans Unicode', Helvetica, sans-serif !important;
+        color: #636e7b;
+    }
+
+    .panel-timeline .panel-heading {
+        padding: 10px 10px 6px 10px;
+        border-bottom: 0;
+    }
+
+    .panel-timeline .panel-body {
+        padding: 0 10px;
+    }
+
+    .panel-timeline .panel-heading .media {
+        margin: 0;
+        padding: 0;
+    }
+
+    .panel-timeline .panel-heading .media-object,
+    .panel-timeline .panel-footer .media-object {
+        width: 32px;
+        border-radius: 1px;
+    }
+
+    .panel-timeline .panel-body .media {
+        margin-top: 10px;
+        padding-bottom: 10px;
+    }
+
+    .panel-timeline .panel-body .media-object {
+        width: 150px;
+    }
+
+    .panel-timeline .panel-body h4 {
+        font-size: 16px;
+        margin-bottom: 5px;
+        font-family: 'LatoBold', sans-serif;
+    }
+
+    .panel-timeline h4 {
+        margin: 0;
+        font-size: 13px;
+        line-height: normal;
+    }
+
+    .panel-timeline .panel-footer {
+        padding: 10px;
+    }
+
+    .panel-timeline .panel-footer .form-control {
+        padding: 8px 10px;
+        border-radius: 0;
+    }
+</style>
+</head>
+<body style="overflow-y:hidden;">
+    <div class="panel-heading">
+        <h4 class="panel-title">@Resources.Resource.EventDetails</h4>
+        <p>
+            <b>@Resources.Resource.StartDate: </b> @ViewBag.EventStartDate<br />
+            <b>@Resources.Resource.EndDate: </b> @ViewBag.EventEndDate<br />
+            @ViewBag.EventText
+        </p>
+    </div>
+</body>
+</html>

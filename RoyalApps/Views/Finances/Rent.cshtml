@@ -1,0 +1,133 @@
+﻿@using RoyalApps.Models
+@using PagedList.Mvc;
+@model RoyalApps.ViewModels.FinancesViewModels.FinancesViewModel
+@{
+    SessionContainer sessionContainer = ViewBag.SessionContainer as SessionContainer;
+    int ile = 0;
+    if (ViewBag.PageNumber != null)
+    {
+        ile = ViewBag.PageNumber;
+    }
+    int i = ile + 1;
+}
+
+@if (Model.Rent.Count > 0)
+{
+    @Scripts.Render("~/bundles/table-scripts")
+    @Scripts.Render("~/bundles/highchart-scripts") 
+    
+    <div id="RentList">
+        <div style="width: 100%; display: inline-block;">@(Model.RentChart)</div>
+
+        <div class="table-responsive">
+            <table class="table table-striped dataTable no-footer" id="table">
+                <thead>
+                    <tr>
+                        <th>@Resources.Resource.No.</th>
+                        <th>@Resources.Resource.CreationDate</th>
+                        <th>@Resources.Resource.PaymentDeadline</th>
+                        <th>@Resources.Resource.NumberAdvance</th>
+                        <th>@Resources.Resource.Contact</th>
+                        <th>@Resources.Resource.Premises</th>
+                        <th>@Resources.Resource.GrandTotal</th>
+                        <th>@Resources.Resource.AccountStatus</th>
+                        <th>@Resources.Resource.Proprietor</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach(var rent in Model.Rent)
+                    {
+                        var statusRachunku = "";
+                        if (@rent.new_Statusrachunku != null)
+                        {
+                            switch (@rent.new_Statusrachunku.Value)
+                            {
+                                case 100000000:
+                                    statusRachunku = "Do zapłaty";
+                                    break;
+                                case 100000001:
+                                    statusRachunku = "Niezapłacone";
+                                    break;
+                                case 100000002:
+                                    statusRachunku = "Nadpłata";
+                                    break;
+                                case 100000003:
+                                    statusRachunku = "Niedopłata";
+                                    break;
+                                case 100000004:
+                                    statusRachunku = "Zapłacone";
+                                    break;
+                                default:
+                                    statusRachunku = "";
+                                    break;
+                            }
+                        }
+
+                        var terminPlatnosci = "";
+                        switch(@rent.new_Terminplatnoci.Value)
+                        {
+                            case 100000000:
+                                terminPlatnosci = "2 " + @Resources.Resource.Days;
+                                break;
+                            case 100000001:
+                                terminPlatnosci = "5 " + @Resources.Resource.Days;
+                                break;
+                            case 100000002:
+                                terminPlatnosci = "7 " + @Resources.Resource.Days;
+                                break;
+                            case 100000003:
+                                terminPlatnosci = "10 " + @Resources.Resource.Days;
+                                break;
+                            case 100000004:
+                                terminPlatnosci = "14 " + @Resources.Resource.Days;
+                                break;
+                            case 100000005:
+                                terminPlatnosci = "21 " + @Resources.Resource.Days;
+                                break;
+                            case 100000006:
+                                terminPlatnosci = "25 " + @Resources.Resource.Days;
+                                break;
+                            case 100000007:
+                                terminPlatnosci = "30 " + @Resources.Resource.Days;
+                                break;
+                            default:
+                                terminPlatnosci = "";
+                                break;
+                        }
+                        <tr @if ((i % 2) == 0) { @: class="odd gradeA"
+                            } else { @: class="even gradeA"
+                            }>
+                            <td>@i</td>
+                            <td>@rent.CreatedOn</td>
+                            <td>@terminPlatnosci</td>
+                            <td>@String.Format("{0:#}", @rent.mmo_Numerzaliczki)</td>
+                            <td>@rent.new_kontaktczynszId.Name</td>
+                            <td>@rent.new_Lokal1.Name</td>
+                            <td>@(((decimal)rent.new_Sumalaczna).ToString("F")) @sessionContainer.Currency.ISOCurrencyCode</td>
+                            <td>@statusRachunku</td>
+                            <td>@rent.OwnerId.Name</td>
+                        </tr>
+                        i++;
+                    }
+                </tbody>
+            </table>
+        </div>
+        @Html.Partial("~/Views/Shared/_ModuleNavigation.cshtml", Model.Rent, new ViewDataDictionary { { "targetActionName", "Rent" }, { "targetId", "RentList" } })
+    </div>      
+}
+else
+{
+    @Html.Partial("_NoData"); 
+}
+
+@section Scripts {
+    <script>
+        jQuery(document).ready(function () {
+            "use strict";
+            jQuery('#table').dataTable({
+                paging: false,
+                searching: false
+            });
+        });
+    </script>
+}

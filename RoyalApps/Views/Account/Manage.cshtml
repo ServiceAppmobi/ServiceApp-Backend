@@ -1,0 +1,21 @@
+﻿@using RoyalApps.Models;
+@using Microsoft.AspNet.Identity;
+@{
+    ViewBag.Title = "Manage Account";
+}
+
+<p class="text-success">@ViewBag.StatusMessage</p>
+<div id="tabs">
+    <div id="description-content-box">
+        <div id="tabs-1" class="information-panel">
+            @if (ViewBag.HasLocalPassword)
+            {
+                @Html.Partial("_ChangePasswordPartial")
+            }
+            else
+            {
+                @Html.Partial("_SetPasswordPartial")
+            }
+        </div>
+    </div>
+</div>
