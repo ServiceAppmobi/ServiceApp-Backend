@@ -3,16 +3,10 @@ name: Build ServiceApp backend
 on:
   workflow_dispatch:
   push:
-    paths:
-      - 'ServiceApp-Backend/**'
 
 jobs:
   build:
     runs-on: windows-2022
-
-    defaults:
-      run:
-        working-directory: ServiceApp-Backend
 
     steps:
       - name: Checkout
@@ -42,7 +36,7 @@ jobs:
           SMS_API_USERNAME: ${{ secrets.SMS_API_USERNAME }}
           SMS_API_PASSWORD: ${{ secrets.SMS_API_PASSWORD }}
         run: |
-          $configPath = Join-Path $env:GITHUB_WORKSPACE 'ServiceApp-Backend\RoyalApps\Web.config'
+          $configPath = Join-Path $env:GITHUB_WORKSPACE 'RoyalApps\Web.config'
           [xml]$config = Get-Content $configPath
           $values = @{
             'DefaultConnection' = $env:SQL_CONNECTION_STRING
@@ -77,5 +71,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: serviceapp-backend-${{ github.sha }}
-          path: ServiceApp-Backend/artifact/RoyalApps
+          path: artifact/RoyalApps
           if-no-files-found: error
