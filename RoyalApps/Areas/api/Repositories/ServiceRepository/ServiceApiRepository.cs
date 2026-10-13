@@ -590,7 +590,7 @@ namespace RoyalApps.Areas.API.Repostories
             }
         }
 
-        public List<PromotionRecipientModel> GetPromotionRecipients(Guid providerId, double radiusKilometers)
+        public List<PromotionRecipientModel> GetPromotionRecipients(Guid providerId, double radiusKilometers, int? maxRecipients = null)
         {
             var radius = Math.Max(0, radiusKilometers);
             using (var proxy = new OrganizationService(Connection))
@@ -634,7 +634,55 @@ namespace RoyalApps.Areas.API.Repostories
                     });
                 }
 
-                return result.OrderBy(x => x.distanceKilometers).ToList();
+                var orderedResult = result.OrderBy(x => x.distanceKilometers).AsEnumerable();
+                if (maxRecipients.HasValue && maxRecipients.Value > 0)
+                    orderedResult = orderedResult.Take(maxRecipients.Value);
+
+                return orderedResult.ToList();
+            }
+        }
+
+        public PromotionProviderInfo GetPromotionProviderInfo(Guid providerId, Guid serviceId, CultureInfo culture)
+        {
+            using (var proxy = new OrganizationService(Connection))
+            using (var svcContext = new XrmServiceContext(proxy))
+            {
+                var provider = svcContext.ContactSet
+                    .Where(x => x.Id == providerId)
+                    .Select(x => new { x.Id, x.FirstName, x.LastName })
+                    .FirstOrDefault();
+                if (provider == null)
+                    return null;
+
+                var providerAccountId = svcContext.AccountSet
+                    .Where(x => x.PrimaryContactId.Id == providerId)
+                    .Select(x => (Guid?)x.Id)
+                    .FirstOrDefault();
+
+                var subject = svcContext.SubjectSet
+                    .Where(x => x.Id == serviceId)
+                    .Select(x => new { x.Id, x.Title })
+                    .FirstOrDefault();
+                if (subject == null)
+                    return null;
+
+                OptionSetValue language = GetLanguageOption(culture);
+                string serviceName = svcContext.new_tematy_tlumaczeniaSet
+                    .Where(t => t.new_Jezyk.Value == language.Value && t.new_Temat != null)
+                    .Select(x => new { x.new_Temat.Id, x.new_Tlumaczenie })
+                    .ToList()
+                    .Where(x => x.Id == serviceId)
+                    .Select(x => x.new_Tlumaczenie)
+                    .FirstOrDefault() ?? subject.Title;
+
+                return new PromotionProviderInfo
+                {
+                    providerContactId = provider.Id,
+                    providerAccountId = providerAccountId,
+                    providerDisplayName = string.Join(" ", new[] { provider.FirstName, provider.LastName }.Where(x => !string.IsNullOrWhiteSpace(x))),
+                    serviceId = subject.Id,
+                    serviceName = serviceName
+                };
             }
         }
         #endregion

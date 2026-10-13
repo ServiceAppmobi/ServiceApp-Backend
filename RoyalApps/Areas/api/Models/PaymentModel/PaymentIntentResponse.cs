@@ -16,5 +16,17 @@ namespace RoyalApps.Areas.api.Models.PaymentModel
 
         [JsonProperty("customerId")]
         public string CustomerId { get; set; }
+
+        [JsonProperty("amount")]
+        public decimal? Amount { get; set; }
+
+        [JsonProperty("currency")]
+        public string Currency { get; set; }
+
+        [JsonProperty("productId")]
+        public string ProductId { get; set; }
+
+        [JsonProperty("priceId")]
+        public string PriceId { get; set; }
     }
 }

@@ -29,6 +29,11 @@
         /// <summary>
         /// Provider service closed
         /// </summary>
-        ProviderServiceRating = 4
+        ProviderServiceRating = 4,
+
+        /// <summary>
+        /// Provider promoted a service to nearby potential clients
+        /// </summary>
+        ServicePromotion = 5
     }
 }

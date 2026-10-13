@@ -810,6 +810,9 @@
   <data name="E566" xml:space="preserve">
     <value>Invalid credit card</value>
   </data>
+  <data name="E561" xml:space="preserve">
+    <value>Service promotion has expired</value>
+  </data>
   <data name="E605" xml:space="preserve">
     <value>A user with the email you specified already exists</value>
   </data>

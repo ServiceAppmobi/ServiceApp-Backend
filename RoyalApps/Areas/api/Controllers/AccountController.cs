@@ -448,6 +448,9 @@ namespace RoyalApps.Areas.api.Controllers
                 return BadRequestApiResponse(CommonConsts.E608);
 
             var userDetails = session.Query<Aspnetuserdetails>().SingleOrDefault(ud => ud.useremail == userEmailClaim.Value);
+            if (userDetails == null)
+                return BadRequestApiResponse(CommonConsts.E214);
+
             var userFromDb = await UserManager.FindByNameAsync(userDetails.username);
             if (userFromDb == null)
                 return BadRequestApiResponse(CommonConsts.E612);
@@ -461,7 +464,11 @@ namespace RoyalApps.Areas.api.Controllers
             }
 
             return authResponse.StatusCode == HttpStatusCode.OK
-                ? Ok(JsonConvert.DeserializeObject<TokenResponse>(resultJSON))
+                ? Ok(AddSocialProfile(JsonConvert.DeserializeObject<TokenResponse>(resultJSON), userEmailClaim.Value,
+                    jwt.Claims.FirstOrDefault(c => c.Type == "given_name")?.Value,
+                    jwt.Claims.FirstOrDefault(c => c.Type == "family_name")?.Value,
+                    jwt.Claims.FirstOrDefault(c => c.Type == "picture")?.Value,
+                    jwt.Claims.FirstOrDefault(c => c.Type == "locale")?.Value))
                 : (IHttpActionResult)BadRequestApiResponse(CommonConsts.E500);
         }
         /// <summary>
@@ -486,9 +493,14 @@ namespace RoyalApps.Areas.api.Controllers
                 return BadRequestApiResponse(CommonConsts.E510);
 
             JObject userInfo = JObject.Parse(await googleResponse.Content.ReadAsStringAsync());
-            var userEmail = userInfo["email"].ToString();
+            var userEmail = userInfo["email"]?.Value<string>();
+            if (string.IsNullOrWhiteSpace(userEmail))
+                return BadRequestApiResponse(CommonConsts.E608);
 
             var userDetails = session.Query<Aspnetuserdetails>().SingleOrDefault(ud => ud.useremail == userEmail);
+            if (userDetails == null)
+                return BadRequestApiResponse(CommonConsts.E214);
+
             var userFromDb = await UserManager.FindByNameAsync(userDetails.username);
             if (userFromDb == null) 
                 return BadRequest("Can't find account for this user");
@@ -502,7 +514,9 @@ namespace RoyalApps.Areas.api.Controllers
             }
 
             return authResponse.StatusCode == HttpStatusCode.OK
-                ? Ok(JsonConvert.DeserializeObject<TokenResponse>(resultJSON))
+                ? Ok(AddSocialProfile(JsonConvert.DeserializeObject<TokenResponse>(resultJSON), userEmail,
+                    userInfo["given_name"]?.Value<string>(), userInfo["family_name"]?.Value<string>(),
+                    userInfo["picture"]?.Value<string>(), userInfo["locale"]?.Value<string>()))
                 : (IHttpActionResult)BadRequestApiResponse(CommonConsts.E500);
         }
 
@@ -521,12 +535,17 @@ namespace RoyalApps.Areas.api.Controllers
             FacebookClient fbClient = new FacebookClient { AccessToken = userToken };
 
             dynamic userAccessTokenValidationResponse;
-            try { userAccessTokenValidationResponse = fbClient.Get("/me?fields=email");}
+            try { userAccessTokenValidationResponse = fbClient.Get("/me?fields=email,first_name,last_name,locale,picture.type(large)");}
             catch { return BadRequestApiResponse(CommonConsts.E610);}
 
             string userEmail = userAccessTokenValidationResponse.email;
+            if (string.IsNullOrWhiteSpace(userEmail))
+                return BadRequestApiResponse(CommonConsts.E608);
 
             var userDetails = session.Query<Aspnetuserdetails>().SingleOrDefault(ud => ud.useremail == userEmail);
+            if (userDetails == null)
+                return BadRequestApiResponse(CommonConsts.E214);
+
             var userFromDb = await UserManager.FindByNameAsync(userDetails.username);
             if (userFromDb == null)
                 return BadRequest("Can't find account for this user");
@@ -540,8 +559,26 @@ namespace RoyalApps.Areas.api.Controllers
             }
 
             return response.StatusCode == HttpStatusCode.OK
-                ? Ok(JsonConvert.DeserializeObject<TokenResponse>(resultJSON))
+                ? Ok(AddSocialProfile(JsonConvert.DeserializeObject<TokenResponse>(resultJSON), userEmail,
+                    userAccessTokenValidationResponse.first_name,
+                    userAccessTokenValidationResponse.last_name,
+                    userAccessTokenValidationResponse.picture?.data?.url,
+                    userAccessTokenValidationResponse.locale))
                 : (IHttpActionResult)BadRequestApiResponse(CommonConsts.E500);
+        }
+
+        private TokenResponse AddSocialProfile(TokenResponse response, string email, string firstName,
+            string lastName, string profileImage, string locale)
+        {
+            if (response == null)
+                return null;
+
+            response.FirstName = firstName;
+            response.LastName = lastName;
+            response.Email = email;
+            response.ProfileImage = profileImage;
+            response.Locale = locale;
+            return response;
         }
 
         /// <summary>

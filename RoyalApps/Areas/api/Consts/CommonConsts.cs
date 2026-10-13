@@ -368,6 +368,9 @@ namespace RoyalApps.Areas.api.Consts
         //Invalid credit card
         public const string E566 = "566";
 
+        //Service promotion has expired
+        public const string E561 = "561";
+
         #region Common codes
 
         /// <summary>

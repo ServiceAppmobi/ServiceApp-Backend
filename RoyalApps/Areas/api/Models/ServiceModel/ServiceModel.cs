@@ -16,6 +16,34 @@ namespace RoyalApps.Areas.api.Models.ServiceModel
         public double distanceKilometers { get; set; }
     }
 
+    /// <summary>
+    /// Provider and promoted service details used to build the promotion push message and its deep-link payload
+    /// </summary>
+    public class PromotionProviderInfo
+    {
+        public Guid providerContactId { get; set; }
+        public Guid? providerAccountId { get; set; }
+        public string providerDisplayName { get; set; }
+        public Guid serviceId { get; set; }
+        public string serviceName { get; set; }
+    }
+
+    /// <summary>
+    /// Data embedded (as JSON) in the "ServicePromotion" push notification identifier.
+    /// Used by the client to open the order creation screen pre-filled with the promoted service and provider,
+    /// and to submit it back to the server before <see cref="ValidUntil"/> expires.
+    /// </summary>
+    public class PromotionPushPayload
+    {
+        public Guid promotionId { get; set; }
+        public Guid serviceId { get; set; }
+        public string serviceName { get; set; }
+        public Guid providerContactId { get; set; }
+        public string providerName { get; set; }
+        public string description { get; set; }
+        public DateTime validUntil { get; set; }
+    }
+
     public class ServiceModel
     {
         public Guid? id { get; set; }
@@ -422,6 +450,12 @@ namespace RoyalApps.Areas.api.Models.ServiceModel
         public string placeType { get; set; }
         public List<string> photos { get; set; }
         public List<string> serviceProviders { get; set; }
+
+        /// <summary>
+        /// When the order originates from a service promotion notification, this carries the notification's
+        /// expiry (ISO 8601, UTC). The order is rejected if submitted after this date.
+        /// </summary>
+        public string promotionValidUntil { get; set; }
 
         public static string IsValid(RegisterServiceModel model)
         {

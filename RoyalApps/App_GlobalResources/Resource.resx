@@ -1311,6 +1311,9 @@
   <data name="PushProviderNewServiceRequestMessageText" xml:space="preserve">
     <value>Pojawiło się nowe zlecenie usługi!</value>
   </data>
+  <data name="PushServicePromotionMessageText" xml:space="preserve">
+    <value>{0} poleca usługę: {1}. {2}</value>
+  </data>
   <data name="Masseur" xml:space="preserve">
     <value>Masażysta</value>
   </data>

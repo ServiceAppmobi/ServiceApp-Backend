@@ -29,5 +29,21 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         ResponseModel CreatePaymentIntent(string stripeCustomerid, Guid providerUserId, Guid orderId);
         ResponseModel LisofOfPaymentmethods(string userStripeId);
         ResponseModel UsePaymentIntent(string stripeCustomerid, Guid userId, string paymnetIntentId);
+
+        /// <summary>
+        /// Create a Stripe payment intent for a paid service promotion broadcast
+        /// </summary>
+        /// <param name="stripeCustomerid"></param>
+        /// <param name="providerUserId">provider contact identifier</param>
+        /// <param name="request"></param>
+        ResponseModel CreatePromotionPaymentIntent(string stripeCustomerid, Guid providerUserId, SendServicePromotionRequest request);
+
+        /// <summary>
+        /// Handle a Stripe webhook event. When it is a confirmed service promotion payment,
+        /// sends the "ServicePromotion" push notification to the nearest potential clients.
+        /// </summary>
+        /// <param name="json">raw webhook request body</param>
+        /// <param name="stripeSignatureHeader">value of the Stripe-Signature header</param>
+        void HandleStripeWebhookEvent(string json, string stripeSignatureHeader);
     }
 }

@@ -1299,6 +1299,9 @@
   <data name="PushProviderNewServiceRequestMessageText" xml:space="preserve">
     <value>There is a new service request!</value>
   </data>
+  <data name="PushServicePromotionMessageText" xml:space="preserve">
+    <value>{0} is offering: {1}. {2}</value>
+  </data>
   <data name="Masseur" xml:space="preserve">
     <value>Masseur</value>
   </data>

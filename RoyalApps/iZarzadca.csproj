@@ -676,6 +676,7 @@
     <Compile Include="Areas\api\Helpers\MapHelper.cs" />
     <Compile Include="Areas\api\Helpers\ResponseHelper.cs" />
     <Compile Include="Areas\api\Helpers\SmsHelper.cs" />
+    <Compile Include="Areas\api\Helpers\SmsVerificationRateLimiter.cs" />
     <Compile Include="Areas\api\Models\AccountModel\AccountStatus.cs" />
     <Compile Include="Areas\api\Models\AccountModel\AccountType.cs" />
     <Compile Include="Areas\api\Models\AccountModel\ApartmentInfo.cs" />

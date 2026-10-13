@@ -339,9 +339,12 @@ namespace RoyalApps.Areas.api.Repositories.ProviderRepository
                     svcContext.UpdateObject(item);
                 }
 
-                //automatic mark as paid
-                bool? paymentIsRequired = svcContext.ContactSet.Where(x => x.Id == userId).Select(x => x.new_Oplatazaprzyjeciezlecenia).FirstOrDefault();
-                if (paymentIsRequired.HasValue && !paymentIsRequired.Value)
+                // Skip Stripe only when either CRM fee switch is disabled.
+                var contactPaymentRequired = svcContext.ContactSet
+                    .Where(x => x.Id == userId)
+                    .Select(x => x.new_Oplatazaprzyjeciezlecenia)
+                    .FirstOrDefault() == true;
+                if (!IsPaymentRequired(proxy, contactPaymentRequired, serviceOrder.new_Panstwo))
                 {
                     var markOrderAsPaidResult = MarkOrderAsPaid(serviceId);
                 }
@@ -612,7 +615,7 @@ namespace RoyalApps.Areas.api.Repositories.ProviderRepository
                                           crmContact.new_lngGeo,
                                           crmContact.new_Oplatazaprzyjeciezlecenia,
                                       }).FirstOrDefault();
-                bool paymentIsRequired = companyContact?.new_Oplatazaprzyjeciezlecenia ?? false;
+                bool contactPaymentRequired = companyContact?.new_Oplatazaprzyjeciezlecenia ?? false;
 
                 var accountId = svcContext.CreateQuery<Account>().Where(x => x.PrimaryContactId.Id == userId)
                     .Select(x => x.Id).FirstOrDefault();
@@ -736,7 +739,7 @@ namespace RoyalApps.Areas.api.Repositories.ProviderRepository
                                 name = clientDetails?.Name,
                                 lastname = clientDetails?.Lastname,
                                 paymentStarted = item.new_rozpoczeta_platnosc,
-                                isPaymentRequired = paymentIsRequired
+                                isPaymentRequired = IsPaymentRequired(proxy, contactPaymentRequired, item.new_Panstwo)
                             });
                     }
                     catch (Exception ex)
@@ -1009,6 +1012,19 @@ namespace RoyalApps.Areas.api.Repositories.ProviderRepository
             var distance = companyLocation.GetDistanceTo(userLocation) / 1000;
 
             return $"{distance.ToString("0.#")} km".Replace(",",".");
+        }
+
+        private bool IsPaymentRequired(OrganizationService proxy, bool contactPaymentRequired, EntityReference country)
+        {
+            if (!contactPaymentRequired || country == null)
+                return false;
+
+            var countryEntity = proxy.Retrieve(
+                new_panstwo.EntityLogicalName,
+                country.Id,
+                new ColumnSet("new_servicefee"));
+
+            return countryEntity.GetAttributeValue<bool?>("new_servicefee") == true;
         }
 
         private class ClientDetails

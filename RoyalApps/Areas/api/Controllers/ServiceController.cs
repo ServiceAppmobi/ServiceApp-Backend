@@ -3,6 +3,7 @@ using RoyalApps.Model;
 using RoyalApps.Areas.API.Repostories;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Web.Http;
 using Xrm;
@@ -145,6 +146,16 @@ namespace RoyalApps.Areas.API
                     var country = request.number = serviceCoordinates.results[0].address_components.FirstOrDefault(x => x.types.Contains(AddressComponent.country))?.short_name;
 
                     request.countryId = homeApiRepository.GetCountryIdByCode(country)?.ToString();
+                }
+            }
+
+            if (!string.IsNullOrEmpty(request.promotionValidUntil))
+            {
+                DateTime promotionValidUntil;
+                if (!DateTime.TryParse(request.promotionValidUntil, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out promotionValidUntil)
+                    || DateTime.UtcNow > promotionValidUntil)
+                {
+                    return BadRequestApiResponse(CommonConsts.E561);
                 }
             }
 
@@ -475,13 +486,13 @@ namespace RoyalApps.Areas.API
         [HttpGet]
         [SwaggerResponse(HttpStatusCode.OK, null, typeof(List<PromotionRecipientModel>))]
         [Route("GetPromotionRecipients")]
-        public IHttpActionResult GetPromotionRecipients(double radius = 10)
+        public IHttpActionResult GetPromotionRecipients(double radius = 10, int? maxRecipients = null)
         {
             var userDetails = homeApiRepository.LoggedUserDetails(UserId);
             if (userDetails == null)
                 return BadRequestApiResponse(CommonConsts.E515);
 
-            return Ok(serviceApiRepository.GetPromotionRecipients(new Guid(userDetails.useridcrm), radius));
+            return Ok(serviceApiRepository.GetPromotionRecipients(new Guid(userDetails.useridcrm), radius, maxRecipients));
         }
     }
 }

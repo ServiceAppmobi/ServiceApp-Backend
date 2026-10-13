@@ -6,6 +6,7 @@ using RoyalApps.Areas.API.Repostories;
 using System;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Web.Http;
 using Xrm;
 using RoyalApps.Repostories;
@@ -239,6 +240,19 @@ namespace RoyalApps.Areas.API
             if (!string.IsNullOrWhiteSpace(errorCode))
             {
                 return BadRequestApiResponse(errorCode);
+            }
+
+            TimeSpan retryAfter;
+            if (!SmsVerificationRateLimiter.TryReserve(request.Phone, DateTime.UtcNow, out retryAfter))
+            {
+                var retryMinutes = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalMinutes));
+                var response = Request.CreateResponse(HttpStatusCode.TooManyRequests, new ErrorMessage
+                {
+                    Code = "SMS_RATE_LIMITED",
+                    Message = $"Too many verification code requests. Try again in {retryMinutes} minute(s)."
+                });
+                response.Headers.Add("Retry-After", Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString());
+                return ResponseMessage(response);
             }
 
             using (var client = new WebClient())

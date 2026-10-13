@@ -43,5 +43,11 @@ namespace RoyalApps.Areas.api.Models.AccountModel
         /// </summary>
         [JsonProperty(PropertyName = ".expires")]
         public string Expires { get; set; }
+
+        public string FirstName { get; set; }
+        public string LastName { get; set; }
+        public string Email { get; set; }
+        public string ProfileImage { get; set; }
+        public string Locale { get; set; }
     }
 }

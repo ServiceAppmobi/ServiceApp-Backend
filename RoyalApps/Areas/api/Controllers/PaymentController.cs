@@ -80,7 +80,8 @@ namespace RoyalApps.Areas.api.Controllers
             if (paymentResult.status == CommonConsts.ERROR || paymentResult.data == null)
                 return BadRequest(paymentResult.message ?? "Unable to create payment intent.");
 
-            var paymentIntent = paymentResult.data as PaymentIntent;
+            var paymentData = paymentResult.data as StripePaymentIntentData;
+            var paymentIntent = paymentData?.PaymentIntent ?? paymentResult.data as PaymentIntent;
             if (paymentIntent == null)
                 return BadRequest("Unable to create payment intent.");
 
@@ -90,6 +91,14 @@ namespace RoyalApps.Areas.api.Controllers
                 EphemeralKey = ephemeralKey.ToString(),
                 CustomerId = userDetails.StripeCustomerId,
             };
+
+            if (paymentData != null)
+            {
+                response.Amount = paymentData.Amount;
+                response.Currency = paymentData.Currency;
+                response.ProductId = paymentData.ProductId;
+                response.PriceId = paymentData.PriceId;
+            }
             
             return Ok(response);
         }
@@ -120,6 +129,80 @@ namespace RoyalApps.Areas.api.Controllers
                 
 
             return Ok(paymentIntent.data);
+        }
+
+        /// <summary>
+        /// Begin a paid service promotion. Recipients (nearest potential clients) are notified via push
+        /// only after Stripe confirms the payment through the <see cref="StripeWebhook"/> endpoint.
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        [HttpPost]
+        [Multilanguage]
+        [ApiAuthorize(AccountType.ServiceProvider)]
+        [SwaggerResponse(HttpStatusCode.OK, null, typeof(PaymentIntentResponse))]
+        [SwaggerResponse(HttpStatusCode.BadRequest, null, typeof(API.Models.ErrorMessage))]
+        [SwaggerResponse(HttpStatusCode.Unauthorized, null, typeof(API.Models.ErrorMessage))]
+        [Route("create-promotion-payment-intent")]
+        public IHttpActionResult CreatePromotionPaymentIntent(SendServicePromotionRequest request)
+        {
+            var validationError = SendServicePromotionRequest.IsValid(request);
+            if (!string.IsNullOrEmpty(validationError))
+                return BadRequest(validationError);
+
+            var userDetails = homeApiRepository.LoggedUserDetails(UserId);
+            if (userDetails == null)
+                return BadRequestApiResponse(CommonConsts.E515);
+
+            var ephemeralKey = paymentRepository.GetEphemeralKey(userDetails.StripeCustomerId).data;
+
+            var paymentResult = paymentRepository.CreatePromotionPaymentIntent(userDetails.StripeCustomerId, new Guid(userDetails.useridcrm), request);
+            if (paymentResult.status == CommonConsts.ERROR || paymentResult.data == null)
+                return BadRequest(paymentResult.message ?? "Unable to create promotion payment intent.");
+
+            var paymentData = paymentResult.data as PromotionPaymentIntentData;
+            if (paymentData?.PaymentIntent == null)
+                return BadRequest("Unable to create promotion payment intent.");
+
+            var response = new PaymentIntentResponse()
+            {
+                ClientSecret = paymentData.PaymentIntent.ClientSecret,
+                EphemeralKey = ephemeralKey.ToString(),
+                CustomerId = userDetails.StripeCustomerId,
+                Amount = paymentData.Amount,
+                Currency = paymentData.Currency,
+                ProductId = paymentData.ProductId,
+                PriceId = paymentData.PriceId,
+            };
+
+            return Ok(new { response, recipientsCount = paymentData.RecipientsCount, validUntil = paymentData.ValidUntil });
+        }
+
+        /// <summary>
+        /// Stripe webhook endpoint. Verifies the event signature and, for confirmed service promotion payments,
+        /// triggers the "ServicePromotion" push notification to the nearest potential clients.
+        /// </summary>
+        [HttpPost]
+        [AllowAnonymous]
+        [Route("webhook")]
+        public IHttpActionResult StripeWebhook()
+        {
+            var json = Request.Content.ReadAsStringAsync().Result;
+            IEnumerable<string> signatureValues;
+            var signatureHeader = Request.Headers.TryGetValues("Stripe-Signature", out signatureValues)
+                ? signatureValues.FirstOrDefault()
+                : null;
+
+            try
+            {
+                paymentRepository.HandleStripeWebhookEvent(json, signatureHeader);
+            }
+            catch (StripeException ex)
+            {
+                return BadRequest(ex.Message);
+            }
+
+            return Ok();
         }
 
         /// <summary>
