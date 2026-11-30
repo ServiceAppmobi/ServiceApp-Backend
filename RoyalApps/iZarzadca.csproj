@@ -724,6 +724,8 @@
     <Compile Include="Areas\api\Models\PaymentModel\PaymentDetails.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\BraintreeTransactionSuccess.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\PaymentIntentResponse.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\StripePaymentIntentData.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\PromotionPaymentIntentData.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\PaymentMethodRequest.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\StripePriceInfo.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\SubscriptionRequest.cs" />
