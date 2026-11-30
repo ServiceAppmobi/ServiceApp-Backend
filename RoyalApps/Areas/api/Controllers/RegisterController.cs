@@ -246,7 +246,7 @@ namespace RoyalApps.Areas.API
             if (!SmsVerificationRateLimiter.TryReserve(request.Phone, DateTime.UtcNow, out retryAfter))
             {
                 var retryMinutes = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalMinutes));
-                var response = Request.CreateResponse(HttpStatusCode.TooManyRequests, new ErrorMessage
+                var response = Request.CreateResponse((HttpStatusCode)429, new ErrorMessage
                 {
                     Code = "SMS_RATE_LIMITED",
                     Message = $"Too many verification code requests. Try again in {retryMinutes} minute(s)."
