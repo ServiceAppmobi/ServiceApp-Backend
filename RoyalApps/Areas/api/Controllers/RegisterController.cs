@@ -130,6 +130,8 @@ namespace RoyalApps.Areas.API
                 return BadRequestApiResponse(result.code);
             }
 
+            await ServiceAppNewRelic.RecordAsync("sign_up", ServiceAppNewRelic.ReadCampaignAttributes(Request));
+
             var response = await GetTokenResponse(new TokenRequest { UserName = request.login, Password = request.password });
             string resultJSON = response.Content.ReadAsStringAsync().Result;
             var responseResult = JsonConvert.DeserializeObject<TokenResponse>(resultJSON);
@@ -216,6 +218,8 @@ namespace RoyalApps.Areas.API
             {
                 return BadRequestApiResponse(result.code);
             }
+
+            await ServiceAppNewRelic.RecordAsync("provider_registered", ServiceAppNewRelic.ReadCampaignAttributes(Request));
 
             var response = await GetTokenResponse(new TokenRequest { UserName = request.login, Password = request.password });
             string resultJSON = response.Content.ReadAsStringAsync().Result;
