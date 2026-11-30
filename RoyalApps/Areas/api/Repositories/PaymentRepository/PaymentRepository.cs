@@ -596,7 +596,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
             return null;
         }
 
-        private Product GetConfiguredAcceptanceProduct(string productId)
+        private Stripe.Product GetConfiguredAcceptanceProduct(string productId)
         {
             var productService = new ProductService();
             var product = productService.Get(productId);
