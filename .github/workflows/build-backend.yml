@@ -65,19 +65,6 @@ jobs:
           }
           $config.Save($configPath)
 
-      - name: Prepare runtime files
-        shell: pwsh
-        env:
-          FIREBASE_CONFIG: ${{ secrets.FIREBASE_CONFIG }}
-        run: |
-          $contentPath = Join-Path $env:GITHUB_WORKSPACE 'RoyalApps\Content'
-          New-Item -ItemType Directory -Force -Path $contentPath | Out-Null
-          if ([string]::IsNullOrWhiteSpace($env:FIREBASE_CONFIG)) {
-            throw 'FIREBASE_CONFIG GitHub Secret is missing.'
-          }
-          Set-Content -Path (Join-Path $contentPath 'service-firebase.json') -Value $env:FIREBASE_CONFIG -Encoding UTF8
-          New-Item -ItemType File -Force -Path (Join-Path $contentPath 'push-cert-Prop2022.p12') | Out-Null
-
       - name: Build solution
         run: msbuild iZarzadca.sln /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=false
 

@@ -22,6 +22,7 @@ using RoyalApps.Areas.api.Adapters;
 using RoyalApps.Areas.api.Models.NotificationsModel;
 using RoyalApps.Areas.api.Models.ServiceModel;
 using RoyalApps.Areas.api.Repositories.INotificationsRepository;
+using NotificationsRepositoryContract = RoyalApps.Areas.api.Repositories.INotificationsRepository.INotificationsRepository;
 
 namespace RoyalApps.Areas.api.Repositories.PaymentRepository
 {
@@ -52,11 +53,11 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         private readonly ISession _session;
         private readonly IHomeApiRepository _homeApiRepository;
         private readonly IServiceApiRepository _serviceApiRepository;
-        private readonly INotificationsRepository _notificationsRepository;
+        private readonly NotificationsRepositoryContract _notificationsRepository;
         private readonly IPushNotificationAdapter _pushNotificationAdapter;
       
         public PaymentRepository(ISession session, IHomeApiRepository homeApiRepository, IServiceApiRepository serviceApiRepository,
-            INotificationsRepository notificationsRepository, IPushNotificationAdapter pushNotificationAdapter)
+            NotificationsRepositoryContract notificationsRepository, IPushNotificationAdapter pushNotificationAdapter)
         {
             _session = session;
             _homeApiRepository = homeApiRepository;
@@ -418,7 +419,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
             }
         }
 
-        private Product GetPromotionProduct(string countryName)
+        private Stripe.Product GetPromotionProduct(string countryName)
         {
             var options = new ProductListOptions { Limit = 100 };
             var service = new ProductService();
@@ -529,7 +530,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
             return price;
         }
 
-        private Product GetAcceptanceProduct(string countryName)
+        private Stripe.Product GetAcceptanceProduct(string countryName)
         {
             if (string.Equals(countryName, "Brazil", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(countryName, "Brasil", StringComparison.OrdinalIgnoreCase))
@@ -595,7 +596,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
             return null;
         }
 
-        private Product GetConfiguredAcceptanceProduct(string productId)
+        private Stripe.Product GetConfiguredAcceptanceProduct(string productId)
         {
             var productService = new ProductService();
             var product = productService.Get(productId);

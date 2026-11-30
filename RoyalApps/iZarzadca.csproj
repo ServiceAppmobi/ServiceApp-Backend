@@ -724,9 +724,12 @@
     <Compile Include="Areas\api\Models\PaymentModel\PaymentDetails.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\BraintreeTransactionSuccess.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\PaymentIntentResponse.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\StripePaymentIntentData.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\PromotionPaymentIntentData.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\PaymentMethodRequest.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\StripePriceInfo.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\SubscriptionRequest.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\SendServicePromotionRequest.cs" />
     <Compile Include="Areas\api\Models\RealEstateModel\RealEstateModel.cs" />
     <Compile Include="Areas\api\Models\CounterModel\CounterModel.cs" />
     <Compile Include="Areas\api\Models\ContactModel\ContactModel.cs" />
@@ -1262,10 +1265,10 @@
     <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\HelpPageApiModel.cshtml" />
     <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\ApiGroup.cshtml" />
     <Content Include="Areas\HelpPage\Views\Help\Api.cshtml" />
-    <Content Include="Content\push-cert-Prop2022.p12">
+    <Content Include="Content\push-cert-Prop2022.p12" Condition="Exists('Content\push-cert-Prop2022.p12')">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
-    <Content Include="Content\service-firebase.json">
+    <Content Include="Content\service-firebase.json" Condition="Exists('Content\service-firebase.json')">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
     <None Include="packages.config" />

@@ -3,6 +3,7 @@ using LinqKit;
 using Microsoft.Xrm.Client;
 using Microsoft.Xrm.Client.Services;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Query;
 using Microsoft.Xrm.Tooling.Connector;
 using RoyalApps.Areas.api.Consts;
 using RoyalApps.Areas.api.Models.AccountModel;
