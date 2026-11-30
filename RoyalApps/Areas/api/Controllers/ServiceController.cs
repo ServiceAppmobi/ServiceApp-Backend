@@ -15,6 +15,7 @@ using RoyalApps.Areas.api.Filters;
 using System.Net;
 using Swashbuckle.Swagger.Annotations;
 using RoyalApps.Areas.api.Adapters;
+using RoyalApps.Areas.api.Helpers;
 using RoyalApps.Areas.api.Repositories.INotificationsRepository;
 using RoyalApps.Areas.api.Models.OrderModel;
 using AutoMapper;
