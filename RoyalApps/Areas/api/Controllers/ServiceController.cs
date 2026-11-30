@@ -25,6 +25,7 @@ using System.Net.Http.Headers;
 using System.Threading;
 using System.Web.Hosting;
 using System.Configuration;
+using System.Threading.Tasks;
 
 namespace RoyalApps.Areas.API
 {
@@ -81,7 +82,7 @@ namespace RoyalApps.Areas.API
         /// <returns>RegisterResponseMessage</returns>
         [HttpPost]
         [SwaggerResponse(HttpStatusCode.OK, null, typeof(OrderRequestBase))]
-        public IHttpActionResult RegisterServiceRequest(RegisterServiceModel request)
+        public async Task<IHttpActionResult> RegisterServiceRequest(RegisterServiceModel request)
         {
             logger.Trace("Service API Language: " + Culture != null ? Culture.DisplayName : "N/A");
             string errorCode = RegisterServiceModel.IsValid(request);
@@ -161,6 +162,8 @@ namespace RoyalApps.Areas.API
 
             Aspnetuserdetails userDetail = homeApiRepository.LoggedUserDetails(UserId);
             var result = serviceApiRepository.RegisterService(request, new Guid(userDetail.useridcrm));
+
+            await ServiceAppNewRelic.RecordAsync("request_created", ServiceAppNewRelic.ReadCampaignAttributes(Request));
 
             SavePhotos(request.photos, result);
 
