@@ -727,6 +727,7 @@
     <Compile Include="Areas\api\Models\PaymentModel\PaymentMethodRequest.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\StripePriceInfo.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\SubscriptionRequest.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\SendServicePromotionRequest.cs" />
     <Compile Include="Areas\api\Models\RealEstateModel\RealEstateModel.cs" />
     <Compile Include="Areas\api\Models\CounterModel\CounterModel.cs" />
     <Compile Include="Areas\api\Models\ContactModel\ContactModel.cs" />
