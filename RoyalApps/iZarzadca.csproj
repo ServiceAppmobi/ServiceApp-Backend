@@ -1262,10 +1262,10 @@
     <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\HelpPageApiModel.cshtml" />
     <Content Include="Areas\HelpPage\Views\Help\DisplayTemplates\ApiGroup.cshtml" />
     <Content Include="Areas\HelpPage\Views\Help\Api.cshtml" />
-    <Content Include="Content\push-cert-Prop2022.p12">
+    <Content Include="Content\push-cert-Prop2022.p12" Condition="Exists('Content\push-cert-Prop2022.p12')">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
-    <Content Include="Content\service-firebase.json">
+    <Content Include="Content\service-firebase.json" Condition="Exists('Content\service-firebase.json')">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
     <None Include="packages.config" />
