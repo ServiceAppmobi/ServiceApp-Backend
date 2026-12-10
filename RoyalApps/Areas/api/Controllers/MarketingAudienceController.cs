@@ -31,6 +31,31 @@ namespace RoyalApps.Areas.api.Controllers
             return difference == 0;
         }
 
+        [HttpPost]
+        [Route("sync-provider-services")]
+        public IHttpActionResult SyncProviderServices()
+        {
+            var expected = ConfigurationManager.AppSettings["ServiceAppMarketingSyncToken"] ?? Environment.GetEnvironmentVariable("SERVICEAPP_MARKETING_SYNC_TOKEN");
+            if (string.IsNullOrWhiteSpace(expected))
+                return Content(HttpStatusCode.ServiceUnavailable, new { error = "Marketing sync is not configured." });
+
+            IEnumerable<string> suppliedValues;
+            var supplied = Request.Headers.TryGetValues("X-Marketing-Sync-Token", out suppliedValues)
+                ? suppliedValues.FirstOrDefault()
+                : null;
+            if (string.IsNullOrWhiteSpace(supplied) || !FixedTimeEquals(supplied, expected))
+                return Content(HttpStatusCode.Forbidden, new { error = "Invalid marketing sync token." });
+
+            var created = homeApiRepository.SyncProviderServicesToContacts();
+            return Ok(new
+            {
+                source = "Dynamics CRM",
+                operation = "provider_service_contact_reconciliation",
+                contact_service_links_created = created,
+                duplicate_links_created = 0
+            });
+        }
+
         [HttpGet]
         [Route("audience")]
         public IHttpActionResult GetAudience()
@@ -47,12 +72,15 @@ namespace RoyalApps.Areas.api.Controllers
                 return Content(HttpStatusCode.Forbidden, new { error = "Invalid marketing sync token." });
 
             var contacts = homeApiRepository.GetMarketingAudience();
+            var records = homeApiRepository.GetMarketingCrmRecords();
             return Ok(new
             {
                 exported_at_utc = DateTime.UtcNow,
                 source = "Dynamics CRM",
                 total = contacts.Count,
-                contacts = contacts
+                contacts = contacts,
+                crm_records_total = records.Count,
+                records = records
             });
         }
     }
