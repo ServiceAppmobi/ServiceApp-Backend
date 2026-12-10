@@ -12,6 +12,8 @@ using RoyalApps.Areas.api.Repositories;
 using System.Collections.Generic;
 using RoyalApps.Areas.api.Models.ServiceModel;
 using RoyalApps.Areas.API.Models;
+using RoyalApps.Areas.api.Models.MarketingModel;
+using RoyalApps.Areas.api.Helpers;
 using System.Globalization;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Tooling.Connector;
@@ -32,6 +34,52 @@ namespace RoyalApps.Areas.API.Repostories
         public HomeApiRepository(ISession session)
         {
             this.session = session;
+        }
+
+        public IList<MarketingAudienceContact> GetMarketingAudience()
+        {
+            CrmServiceClient connection = Connection;
+            using (OrganizationService proxy = new OrganizationService(connection))
+            using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
+            {
+                // Export only ServiceApp customer/provider contacts. Other CRM contacts
+                // (property managers, tenants, board members, etc.) are not campaign leads.
+                var contacts = svcContext.ContactSet
+                    .Where(x => x.new_Stanowisko != null &&
+                        (x.new_Stanowisko.Value == 100000009 || x.new_Stanowisko.Value == 100000006))
+                    .ToList();
+
+                return contacts.Select(contact =>
+                {
+                    var country = contact.new_Kraj;
+                    var prefix = country != null && country.new_Prefix != null
+                        ? country.new_Prefix.Name : string.Empty;
+                    var normalizedPhone = string.Empty;
+                    try
+                    {
+                        if (!string.IsNullOrWhiteSpace(contact.MobilePhone) && !string.IsNullOrWhiteSpace(prefix))
+                            normalizedPhone = PhoneNumberHelper.Normalize(contact.MobilePhone, prefix);
+                    }
+                    catch
+                    {
+                        // Invalid/missing phone numbers are excluded from WhatsApp sync.
+                    }
+
+                    return new MarketingAudienceContact
+                    {
+                        contact_id = contact.Id.ToString(),
+                        phone = normalizedPhone,
+                        first_name = contact.FirstName ?? string.Empty,
+                        role = contact.new_Stanowisko.Value == 100000006 ? "provider" : "customer",
+                        country = country != null ? country.Name : string.Empty,
+                        city = contact.new_Miejscowosc != null ? contact.new_Miejscowosc.Name : string.Empty,
+                        app_installed = false, // Current installation state is not exposed by CRM.
+                        app_registered = true
+                    };
+                })
+                .Where(x => !string.IsNullOrWhiteSpace(x.phone))
+                .ToList();
+            }
         }
 
         public Contact GetContactByAppId(string username)
