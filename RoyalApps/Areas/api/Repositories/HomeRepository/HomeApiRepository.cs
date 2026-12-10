@@ -146,7 +146,6 @@ namespace RoyalApps.Areas.API.Repostories
                     .ToList()
                     .Where(x => providerIds.Contains(x.PrimaryContactId.Id))
                     .ToList();
-                var accountIds = new HashSet<Guid>(accounts.Select(x => x.Id));
                 var links = svcContext.new_swiadczona_usugaSet
                     .Where(x => x.new_Klient != null && x.new_swiadczona_usluga != null)
                     .ToList();
@@ -272,7 +271,8 @@ namespace RoyalApps.Areas.API.Repostories
                         device_platforms = platforms,
                         provided_services = englishServices,
                         provided_service_ids = serviceIds.Select(x => x.ToString()).ToList(),
-                        app_registered = platforms.Count > 0
+                        app_registered = contact.new_Stanowisko != null &&
+                            (contact.new_Stanowisko.Value == 100000009 || contact.new_Stanowisko.Value == 100000006)
                     });
                 }
 
