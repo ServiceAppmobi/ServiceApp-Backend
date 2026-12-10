@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNet.Identity;
 using Microsoft.AspNet.Identity.EntityFramework;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Client;
 using Microsoft.Xrm.Client.Services;
 using Microsoft.Xrm.Sdk;
@@ -16,6 +17,7 @@ using RoyalApps.Model;
 using RoyalApps.Models;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Net;
@@ -327,7 +329,10 @@ namespace RoyalApps.Areas.API.Repostories
                                     };                                   
                                     _session.Save(userDetail);                                   
                                     tran.Commit();
-                                     
+
+                                    // A successful mobile registration qualifies one unambiguous matching CRM Lead.
+                                    TryQualifyRegisteredLead(proxy, registerModel.Email, registerModel.phone, registerModel.city, country.new_name);
+
                                     return ResponseHelper.CreateResponseModel(CommonConsts.OK, string.Empty, rm.GetString("UserHasRegistered"), user.Id.ToString());
                                 }
                                 else
@@ -573,6 +578,9 @@ namespace RoyalApps.Areas.API.Repostories
 
                                     _session.Save(userDetail);
                                     tran.Commit();
+
+                                    // A successful mobile registration qualifies one unambiguous matching CRM Lead.
+                                    TryQualifyRegisteredLead(proxy, registerModel.Email, registerModel.phone, registerModel.city, country.new_name);
 
                                     return ResponseHelper.CreateResponseModel(CommonConsts.OK, string.Empty, rm.GetString("UserHasRegistered"), user.Id.ToString());
                                 }
@@ -1161,5 +1169,69 @@ namespace RoyalApps.Areas.API.Repostories
                 });
             }
         }
+        /// <summary>
+        /// Updates and qualifies an existing CRM Lead after the mobile registration has
+        /// completed successfully. Ambiguous matches are deliberately left open.
+        /// </summary>
+        private void TryQualifyRegisteredLead(OrganizationService service, string email, string phone, string city, string country)
+        {
+            try
+            {
+                var filter = new FilterExpression(LogicalOperator.Or);
+                if (!string.IsNullOrWhiteSpace(email))
+                    filter.AddCondition("emailaddress1", ConditionOperator.Equal, email.Trim());
+                if (!string.IsNullOrWhiteSpace(phone))
+                {
+                    filter.AddCondition("mobilephone", ConditionOperator.Equal, phone.Trim());
+                    filter.AddCondition("telephone1", ConditionOperator.Equal, phone.Trim());
+                }
+
+                if (filter.Conditions.Count == 0)
+                    return;
+
+                var query = new QueryExpression("lead")
+                {
+                    ColumnSet = new ColumnSet("leadid", "statecode", "statuscode"),
+                    TopCount = 2
+                };
+                query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+                query.Criteria.AddFilter(filter);
+
+                var matches = service.RetrieveMultiple(query).Entities;
+                if (matches.Count != 1)
+                {
+                    if (matches.Count > 1)
+                        Trace.TraceWarning("Mobile registration matched multiple open CRM Leads; none were qualified.");
+                    return;
+                }
+
+                var lead = matches[0];
+                if (!string.IsNullOrWhiteSpace(city))
+                    lead["address1_city"] = city.Trim();
+                if (!string.IsNullOrWhiteSpace(country))
+                    lead["address1_country"] = country.Trim();
+                if (!string.IsNullOrWhiteSpace(phone))
+                {
+                    lead["mobilephone"] = phone.Trim();
+                    lead["telephone1"] = phone.Trim();
+                }
+
+                service.Update(lead);
+                service.Execute(new QualifyLeadRequest
+                {
+                    LeadId = lead.Id,
+                    Status = new OptionSetValue(3), // Standard Dynamics CRM Lead status reason: Qualified.
+                    CreateAccount = false,
+                    CreateContact = false,
+                    CreateOpportunity = false
+                });
+            }
+            catch (Exception ex)
+            {
+                // Do not undo a completed app registration if CRM Lead qualification fails.
+                Trace.TraceError("CRM Lead qualification after mobile registration failed: " + ex.Message);
+            }
+        }
+
     }
 }
