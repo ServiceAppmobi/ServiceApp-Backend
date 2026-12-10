@@ -21,6 +21,16 @@ namespace RoyalApps.Areas.api.Controllers
             this.homeApiRepository = homeApiRepository;
         }
 
+        private static bool FixedTimeEquals(string left, string right)
+        {
+            if (left == null || right == null || left.Length != right.Length)
+                return false;
+            var difference = 0;
+            for (var i = 0; i < left.Length; i++)
+                difference |= left[i] ^ right[i];
+            return difference == 0;
+        }
+
         [HttpGet]
         [Route("audience")]
         public IHttpActionResult GetAudience()
@@ -33,7 +43,7 @@ namespace RoyalApps.Areas.api.Controllers
             var supplied = Request.Headers.TryGetValues("X-Marketing-Sync-Token", out suppliedValues)
                 ? suppliedValues.FirstOrDefault()
                 : null;
-            if (string.IsNullOrWhiteSpace(supplied) || !string.Equals(supplied, expected, StringComparison.Ordinal))
+            if (string.IsNullOrWhiteSpace(supplied) || !FixedTimeEquals(supplied, expected))
                 return Content(HttpStatusCode.Forbidden, new { error = "Invalid marketing sync token." });
 
             var contacts = homeApiRepository.GetMarketingAudience();
