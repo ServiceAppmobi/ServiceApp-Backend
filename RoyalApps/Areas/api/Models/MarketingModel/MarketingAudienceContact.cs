@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace RoyalApps.Areas.api.Models.MarketingModel
 {
@@ -12,6 +13,21 @@ namespace RoyalApps.Areas.api.Models.MarketingModel
         public string country { get; set; }
         public string city { get; set; }
         public bool app_installed { get; set; }
+        public bool app_registered { get; set; }
+    }
+    public class MarketingCrmRecord
+    {
+        public string entity_name { get; set; }
+        public string record_id { get; set; }
+        public string phone { get; set; }
+        public string first_name { get; set; }
+        public string last_name { get; set; }
+        public string email { get; set; }
+        public string country { get; set; }
+        public string city { get; set; }
+        public string device_platform { get; set; }
+        public List<string> device_platforms { get; set; }
+        public List<string> provided_services { get; set; }
         public bool app_registered { get; set; }
     }
 }
