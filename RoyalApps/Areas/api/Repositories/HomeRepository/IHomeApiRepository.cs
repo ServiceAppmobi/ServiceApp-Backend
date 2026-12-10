@@ -17,6 +17,8 @@ namespace RoyalApps.Areas.API.Repostories
     {
         Contact GetContactByAppId(string username);
         IList<MarketingAudienceContact> GetMarketingAudience();
+        IList<MarketingCrmRecord> GetMarketingCrmRecords();
+        int SyncProviderServicesToContacts();
         /// <summary>
         /// Get CRM contact details
         /// </summary>
