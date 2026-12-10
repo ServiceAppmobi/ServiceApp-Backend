@@ -548,7 +548,11 @@ namespace RoyalApps.Areas.API.Repostories
                                     svcContext.SaveChanges();
 
 
-                                    registerModel.ProvidedServices.ToList().ForEach(ps =>
+                                    registerModel.ProvidedServices
+                                        .GroupBy(ps => ps.serviceId)
+                                        .Select(group => group.First())
+                                        .ToList()
+                                        .ForEach(ps =>
                                     {
 
                                         var newProvidedService = new new_swiadczona_usuga
