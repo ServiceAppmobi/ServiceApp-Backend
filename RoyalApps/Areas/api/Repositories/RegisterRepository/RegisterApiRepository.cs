@@ -1219,7 +1219,7 @@ namespace RoyalApps.Areas.API.Repostories
                 service.Update(lead);
                 service.Execute(new QualifyLeadRequest
                 {
-                    LeadId = lead.Id,
+                    LeadId = new EntityReference("lead", lead.Id),
                     Status = new OptionSetValue(3), // Standard Dynamics CRM Lead status reason: Qualified.
                     CreateAccount = false,
                     CreateContact = false,
