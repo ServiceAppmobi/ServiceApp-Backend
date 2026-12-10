@@ -42,18 +42,34 @@ namespace RoyalApps.Areas.API.Repostories
             using (OrganizationService proxy = new OrganizationService(connection))
             using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
             {
-                // Export only ServiceApp customer/provider contacts. Other CRM contacts
+                // Export only active ServiceApp customer/provider contacts. Other CRM contacts
                 // (property managers, tenants, board members, etc.) are not campaign leads.
                 var contacts = svcContext.ContactSet
                     .Where(x => x.StatusCode.Equals("1") && x.new_Stanowisko != null &&
                         (x.new_Stanowisko.Value == 100000009 || x.new_Stanowisko.Value == 100000006))
                     .ToList();
 
+                var countryIds = contacts
+                    .Where(x => x.new_Kraj != null)
+                    .Select(x => x.new_Kraj.Id)
+                    .Distinct()
+                    .ToList();
+                var countries = svcContext.new_panstwoSet
+                    .Where(x => countryIds.Contains(x.Id))
+                    .Select(x => new
+                    {
+                        x.Id,
+                        Name = x.new_name,
+                        Prefix = x.new_Prefix == null ? string.Empty : x.new_Prefix.Name
+                    })
+                    .ToList();
+
                 return contacts.Select(contact =>
                 {
-                    var country = contact.new_Kraj;
-                    var prefix = country != null && country.new_Prefix != null
-                        ? country.new_Prefix.Name : string.Empty;
+                    var country = contact.new_Kraj == null
+                        ? null
+                        : countries.FirstOrDefault(x => x.Id == contact.new_Kraj.Id);
+                    var prefix = country != null ? country.Prefix : string.Empty;
                     var normalizedPhone = string.Empty;
                     try
                     {
