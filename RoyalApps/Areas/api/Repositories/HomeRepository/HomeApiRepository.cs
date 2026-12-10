@@ -101,7 +101,7 @@ namespace RoyalApps.Areas.API.Repostories
                         if (!string.IsNullOrWhiteSpace(contact.MobilePhone) && (!string.IsNullOrWhiteSpace(prefix) || contact.MobilePhone.TrimStart().StartsWith("+", StringComparison.Ordinal) || contact.MobilePhone.TrimStart().StartsWith("00", StringComparison.Ordinal)))
                         {
                             var candidate = PhoneNumberHelper.Normalize(contact.MobilePhone, prefix);
-                            if (System.Text.RegularExpressions.Regex.IsMatch(candidate ?? string.Empty, @"^\\+[1-9]\\d{7,14}$"))
+                            if (System.Text.RegularExpressions.Regex.IsMatch(candidate ?? string.Empty, @"^\+[1-9]\d{7,14}$"))
                                 normalizedPhone = candidate;
                         }
                     }
