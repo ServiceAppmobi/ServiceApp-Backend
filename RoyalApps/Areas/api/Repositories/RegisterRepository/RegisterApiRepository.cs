@@ -548,38 +548,50 @@ namespace RoyalApps.Areas.API.Repostories
                                     svcContext.SaveChanges();
 
 
-                                    registerModel.ProvidedServices
-                                        .GroupBy(ps => ps.serviceId)
-                                        .Select(group => group.First())
-                                        .ToList()
-                                        .ForEach(ps =>
-                                    {
+                                    var providedServiceIds = registerModel.ProvidedServices
+                                        .Select(ps => ps.serviceId)
+                                        .Distinct()
+                                        .ToList();
 
-                                        var newProvidedService = new new_swiadczona_usuga
+                                    // Persist the authoritative Account service links first.
+                                    foreach (var serviceId in providedServiceIds)
+                                    {
+                                        var accountProvidedService = new new_swiadczona_usuga
                                         {
                                             new_Klient = new EntityReference(Account.EntityLogicalName, account.Id),
-                                            new_swiadczona_usluga = new EntityReference(Subject.EntityLogicalName, ps.serviceId)
+                                            new_swiadczona_usluga = new EntityReference(Subject.EntityLogicalName, serviceId)
                                         };
-
-                                        svcContext.AddObject(newProvidedService);
-
-                                        // Keep the provider's services directly linked to the Contact as well as its Account.
-                                        // Check first so registration retries or later syncs cannot create duplicate service links.
-                                        var existingContactService = svcContext.new_swiadczona_usugaSet.FirstOrDefault(x =>
-                                            x.new_Klient != null && x.new_Klient.Id == contact.Id &&
-                                            x.new_swiadczona_usluga.Id == ps.serviceId);
-                                        if (existingContactService == null)
-                                        {
-                                            var contactProvidedService = new new_swiadczona_usuga
-                                            {
-                                                new_Klient = new EntityReference(Contact.EntityLogicalName, contact.Id),
-                                                new_swiadczona_usluga = new EntityReference(Subject.EntityLogicalName, ps.serviceId)
-                                            };
-                                            svcContext.AddObject(contactProvidedService);
-                                        }
-                                    });
-
+                                        svcContext.AddObject(accountProvidedService);
+                                    }
                                     svcContext.SaveChanges();
+
+                                    // Contact links are a CRM mirror. A failure here must not strand
+                                    // a verified user after the Account and Contact have been created;
+                                    // the authenticated reconciliation endpoint can repair the mirror.
+                                    try
+                                    {
+                                        foreach (var serviceId in providedServiceIds)
+                                        {
+                                            var existingContactService = svcContext.new_swiadczona_usugaSet.FirstOrDefault(x =>
+                                                x.new_Klient != null && x.new_Klient.LogicalName == Contact.EntityLogicalName &&
+                                                x.new_Klient.Id == contact.Id && x.new_swiadczona_usluga != null &&
+                                                x.new_swiadczona_usluga.Id == serviceId);
+                                            if (existingContactService == null)
+                                            {
+                                                var contactProvidedService = new new_swiadczona_usuga
+                                                {
+                                                    new_Klient = new EntityReference(Contact.EntityLogicalName, contact.Id),
+                                                    new_swiadczona_usluga = new EntityReference(Subject.EntityLogicalName, serviceId)
+                                                };
+                                                svcContext.AddObject(contactProvidedService);
+                                            }
+                                        }
+                                        svcContext.SaveChanges();
+                                    }
+                                    catch (Exception serviceMirrorException)
+                                    {
+                                        Trace.TraceError("Provider Contact service mirror failed after successful Account service save: " + serviceMirrorException.Message);
+                                    }
 
                                     // pobranie id użytkownika z MD
                                     Contact userMD = svcContext.ContactSet.Where(x => x.Id == contact.Id).FirstOrDefault();
