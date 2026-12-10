@@ -28,6 +28,7 @@ namespace RoyalApps.Areas.api.Models.MarketingModel
         public string device_platform { get; set; }
         public List<string> device_platforms { get; set; }
         public List<string> provided_services { get; set; }
+        public List<string> provided_service_ids { get; set; }
         public bool app_registered { get; set; }
     }
 }
