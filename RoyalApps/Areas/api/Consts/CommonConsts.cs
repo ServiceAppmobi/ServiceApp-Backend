@@ -19,7 +19,7 @@ namespace RoyalApps.Areas.api.Consts
         public const string NumberPatter = @"^[0-9]+$";
         public const string NonNumberPatter = @"^[^0-9]+$";
     
-        public const string PhonePatter = @"^\++[0-9]+$";
+        public const string PhonePatter = @"^\+?[0-9]+$";
         public const string BuildingNumberPattern = @"^[a-zA-Z0-9]+([.|\/]{1}[a-zA-Z0-9]+)?$";
       
         public const string E004 = "004";
