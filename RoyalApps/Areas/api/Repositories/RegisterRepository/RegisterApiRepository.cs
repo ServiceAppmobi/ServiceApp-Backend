@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNet.Identity;
 using Microsoft.AspNet.Identity.EntityFramework;
+using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Client;
 using Microsoft.Xrm.Client.Services;
 using Microsoft.Xrm.Sdk;
@@ -16,6 +17,7 @@ using RoyalApps.Model;
 using RoyalApps.Models;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Net;
@@ -185,10 +187,6 @@ namespace RoyalApps.Areas.API.Repostories
         /// <returns>ResponseModel</returns>
         public ResponseModel RegisterCustomer(RegisterModel registerModel)
         {
-            var phoneAlreadyExist = _session.Query<Aspnetuserdetails>().Where(x => x.userphone == registerModel.phone).FirstOrDefault();
-            if (phoneAlreadyExist != null)
-                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, null, "User with this phone number already exists", string.Empty);
-
             CrmServiceClient connection = Connection;
             using (OrganizationService proxy = new OrganizationService(connection))
             {
@@ -230,6 +228,14 @@ namespace RoyalApps.Areas.API.Repostories
                                     {
                                         return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E083, string.Empty, string.Empty);
                                     }
+
+                                    if (country.new_Prefix == null || string.IsNullOrWhiteSpace(country.new_Prefix.Name))
+                                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E083, "Country dialing prefix is not configured.", string.Empty);
+
+                                    registerModel.phone = PhoneNumberHelper.Normalize(registerModel.phone, country.new_Prefix.Name);
+                                    var phoneAlreadyExist = _session.Query<Aspnetuserdetails>().Any(x => x.userphone == registerModel.phone);
+                                    if (phoneAlreadyExist)
+                                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, null, "User with this phone number already exists", string.Empty);
 
                                     // sprawdzamy czy istnieje taka miejscowość
                                     Guid cityId = new Guid();
@@ -323,7 +329,10 @@ namespace RoyalApps.Areas.API.Repostories
                                     };                                   
                                     _session.Save(userDetail);                                   
                                     tran.Commit();
-                                     
+
+                                    // A successful mobile registration qualifies one unambiguous matching CRM Lead.
+                                    TryQualifyRegisteredLead(proxy, registerModel.Email, registerModel.phone, registerModel.city, country.new_name);
+
                                     return ResponseHelper.CreateResponseModel(CommonConsts.OK, string.Empty, rm.GetString("UserHasRegistered"), user.Id.ToString());
                                 }
                                 else
@@ -349,10 +358,6 @@ namespace RoyalApps.Areas.API.Repostories
 
         public ResponseModel RegisterServiceProvider(RegisterServiceProviderModel registerModel)
         {
-            var phoneAlreadyExist = _session.Query<Aspnetuserdetails>().Where(x => x.userphone == registerModel.phone).FirstOrDefault();
-            if (phoneAlreadyExist != null)
-                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, null, "User with this phone number already exists", string.Empty);
-
             CrmServiceClient connection = Connection;
             using (OrganizationService proxy = new OrganizationService(connection))
             {
@@ -413,6 +418,16 @@ namespace RoyalApps.Areas.API.Repostories
                                     {
                                         return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E164, string.Empty, string.Empty);
                                     }
+
+                                    // Re-fetch the full CRM record after prefix-based country detection.
+                                    country = svcContext.new_panstwoSet.FirstOrDefault(x => x.Id == country.Id);
+                                    if (country == null || country.new_Prefix == null || string.IsNullOrWhiteSpace(country.new_Prefix.Name))
+                                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E164, "Country dialing prefix is not configured.", string.Empty);
+
+                                    registerModel.phone = PhoneNumberHelper.Normalize(registerModel.phone, country.new_Prefix.Name);
+                                    var phoneAlreadyExist = _session.Query<Aspnetuserdetails>().Any(x => x.userphone == registerModel.phone);
+                                    if (phoneAlreadyExist)
+                                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, null, "User with this phone number already exists", string.Empty);
 
                                     // jeśli nie istnieje dodajmey użytkownika w azure
                                     if (string.IsNullOrEmpty(registerModel.password))
@@ -563,6 +578,9 @@ namespace RoyalApps.Areas.API.Repostories
 
                                     _session.Save(userDetail);
                                     tran.Commit();
+
+                                    // A successful mobile registration qualifies one unambiguous matching CRM Lead.
+                                    TryQualifyRegisteredLead(proxy, registerModel.Email, registerModel.phone, registerModel.city, country.new_name);
 
                                     return ResponseHelper.CreateResponseModel(CommonConsts.OK, string.Empty, rm.GetString("UserHasRegistered"), user.Id.ToString());
                                 }
@@ -889,7 +907,7 @@ namespace RoyalApps.Areas.API.Repostories
                 XrmServiceContext svcContext = new XrmServiceContext(proxy);
 
                 var counteries = svcContext.new_panstwoSet.Where(x => x.new_Udostepnij == true)
-                    .Select(x => new { x.Id, x.new_name, numerKierunkowy = x.new_Prefix }).ToList();
+                    .Select(x => new { x.Id, x.new_name, x.new_KodPanstwa, numerKierunkowy = x.new_Prefix }).ToList();
 
                 foreach (var item in counteries)
                 {
@@ -897,6 +915,7 @@ namespace RoyalApps.Areas.API.Repostories
                     {
                         id = item.Id,
                         name = item.new_name,
+                        countryCode = item.new_KodPanstwa,
                         areaCode = item.numerKierunkowy != null ? item.numerKierunkowy.Name : string.Empty,
                     };
 
@@ -1150,5 +1169,69 @@ namespace RoyalApps.Areas.API.Repostories
                 });
             }
         }
+        /// <summary>
+        /// Updates and qualifies an existing CRM Lead after the mobile registration has
+        /// completed successfully. Ambiguous matches are deliberately left open.
+        /// </summary>
+        private void TryQualifyRegisteredLead(OrganizationService service, string email, string phone, string city, string country)
+        {
+            try
+            {
+                var filter = new FilterExpression(LogicalOperator.Or);
+                if (!string.IsNullOrWhiteSpace(email))
+                    filter.AddCondition("emailaddress1", ConditionOperator.Equal, email.Trim());
+                if (!string.IsNullOrWhiteSpace(phone))
+                {
+                    filter.AddCondition("mobilephone", ConditionOperator.Equal, phone.Trim());
+                    filter.AddCondition("telephone1", ConditionOperator.Equal, phone.Trim());
+                }
+
+                if (filter.Conditions.Count == 0)
+                    return;
+
+                var query = new QueryExpression("lead")
+                {
+                    ColumnSet = new ColumnSet("leadid", "statecode", "statuscode"),
+                    TopCount = 2
+                };
+                query.Criteria.AddCondition("statecode", ConditionOperator.Equal, 0);
+                query.Criteria.AddFilter(filter);
+
+                var matches = service.RetrieveMultiple(query).Entities;
+                if (matches.Count != 1)
+                {
+                    if (matches.Count > 1)
+                        Trace.TraceWarning("Mobile registration matched multiple open CRM Leads; none were qualified.");
+                    return;
+                }
+
+                var lead = matches[0];
+                if (!string.IsNullOrWhiteSpace(city))
+                    lead["address1_city"] = city.Trim();
+                if (!string.IsNullOrWhiteSpace(country))
+                    lead["address1_country"] = country.Trim();
+                if (!string.IsNullOrWhiteSpace(phone))
+                {
+                    lead["mobilephone"] = phone.Trim();
+                    lead["telephone1"] = phone.Trim();
+                }
+
+                service.Update(lead);
+                service.Execute(new QualifyLeadRequest
+                {
+                    LeadId = new EntityReference("lead", lead.Id),
+                    Status = new OptionSetValue(3), // Standard Dynamics CRM Lead status reason: Qualified.
+                    CreateAccount = false,
+                    CreateContact = false,
+                    CreateOpportunity = false
+                });
+            }
+            catch (Exception ex)
+            {
+                // Do not undo a completed app registration if CRM Lead qualification fails.
+                Trace.TraceError("CRM Lead qualification after mobile registration failed: " + ex.Message);
+            }
+        }
+
     }
 }

@@ -27,6 +27,7 @@ using System.Threading.Tasks;
 using Facebook;
 using System.IdentityModel.Tokens.Jwt;
 using RoyalApps.Areas.api.Models.ResponseModel;
+using RoyalApps.Areas.api.Helpers;
 
 namespace RoyalApps.Areas.api.Controllers
 {
@@ -243,12 +244,6 @@ namespace RoyalApps.Areas.api.Controllers
             {
                 return BadRequestApiResponse(CommonConsts.E269);
             }
-            var phoneExist = session.Query<Aspnetuserdetails>().Any(x => x.userphone == userProfile.Phone && x.userid != userDetail.userid);
-            if (phoneExist)
-            {
-                return BadRequestApiResponse("Phone already exists");
-            }
-
             double lat = 0,lng = 0;
 
             var serviceCoordinates = GetCoordinates(userProfile.City, userProfile.Street, userProfile.PostalCode);
@@ -259,11 +254,22 @@ namespace RoyalApps.Areas.api.Controllers
                 var countryCode = serviceCoordinates.results[0].address_components.Where(x => x.types.Contains("country"))
                  .Select(x => x.short_name).FirstOrDefault();
                 userProfile.Culture = countryCode;
+
+                var country = registerApiRepository.GetCountries()
+                    .FirstOrDefault(x => string.Equals(x.countryCode, countryCode, StringComparison.OrdinalIgnoreCase));
+                if (country == null || string.IsNullOrWhiteSpace(country.areaCode))
+                    return BadRequestApiResponse(CommonConsts.E083);
+
+                userProfile.Phone = PhoneNumberHelper.Normalize(userProfile.Phone, country.areaCode);
             }
             else
             {
                 return BadRequestApiResponse(CommonConsts.E167);
             }
+
+            var phoneExist = session.Query<Aspnetuserdetails>().Any(x => x.userphone == userProfile.Phone && x.userid != userDetail.userid);
+            if (phoneExist)
+                return BadRequestApiResponse("Phone already exists");
 
             var result = accountRepository.UpdateUserData(userProfile, new Guid(userDetail.useridcrm), Culture, lat, lng);
 
