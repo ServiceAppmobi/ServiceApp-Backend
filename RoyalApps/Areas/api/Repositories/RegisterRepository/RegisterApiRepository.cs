@@ -414,7 +414,9 @@ namespace RoyalApps.Areas.API.Repostories
                                         return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E164, string.Empty, string.Empty);
                                     }
 
-                                    if (country.new_Prefix == null || string.IsNullOrWhiteSpace(country.new_Prefix.Name))
+                                    // Re-fetch the full CRM record after prefix-based country detection.
+                                    country = svcContext.new_panstwoSet.FirstOrDefault(x => x.Id == country.Id);
+                                    if (country == null || country.new_Prefix == null || string.IsNullOrWhiteSpace(country.new_Prefix.Name))
                                         return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E164, "Country dialing prefix is not configured.", string.Empty);
 
                                     registerModel.phone = PhoneNumberHelper.Normalize(registerModel.phone, country.new_Prefix.Name);
