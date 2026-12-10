@@ -25,7 +25,7 @@ namespace RoyalApps.Areas.api.Controllers
         [Route("audience")]
         public IHttpActionResult GetAudience()
         {
-            var expected = ConfigurationManager.AppSettings["ServiceAppMarketingSyncToken"];
+            var expected = ConfigurationManager.AppSettings["ServiceAppMarketingSyncToken"] ?? Environment.GetEnvironmentVariable("SERVICEAPP_MARKETING_SYNC_TOKEN");
             if (string.IsNullOrWhiteSpace(expected))
                 return ResponseMessage(Request.CreateResponse(HttpStatusCode.ServiceUnavailable, new { error = "Marketing sync is not configured." }));
 
