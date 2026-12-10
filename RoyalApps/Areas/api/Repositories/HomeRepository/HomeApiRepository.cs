@@ -115,7 +115,7 @@ namespace RoyalApps.Areas.API.Repostories
                         role = contact.new_Stanowisko.Value == 100000006 ? "provider" : "customer",
                         country = country != null ? country.Name : string.Empty,
                         city = contact.new_Miejscowosc != null ? contact.new_Miejscowosc.Name : string.Empty,
-                        app_installed = platforms.Count > 0,
+                        app_installed = true,
                         app_registered = true,
                         device_platform = platforms.Count == 0 ? "Unknown" : string.Join(",", platforms),
                         device_platforms = platforms,
@@ -202,6 +202,8 @@ namespace RoyalApps.Areas.API.Repostories
                     .Select(x => new { ContactId = x.new_Kontakt.Id, Platform = x.new_Systemoperacyjny.Value })
                     .ToList();
 
+                var registeredContactIds = new HashSet<Guid>(contacts.Where(x => x.new_Stanowisko != null &&
+                    (x.new_Stanowisko.Value == 100000009 || x.new_Stanowisko.Value == 100000006)).Select(x => x.Id));
                 var platformsByContact = deviceRows
                     .GroupBy(x => x.ContactId)
                     .ToDictionary(g => g.Key, g => g.Select(x => PlatformName(x.Platform)).Where(x => x != "Unknown").Distinct().ToList());
@@ -219,10 +221,6 @@ namespace RoyalApps.Areas.API.Repostories
                 var subjectIds = new HashSet<Guid>(links
                     .Where(x => x.new_Klient.LogicalName == Contact.EntityLogicalName)
                     .Select(x => x.new_swiadczona_usluga.Id));
-                var subjects = svcContext.SubjectSet
-                    .Where(x => subjectIds.Contains(x.Id))
-                    .Select(x => new { x.Id, x.Title })
-                    .ToList();
                 const int englishLanguage = 100000001;
                 var translations = svcContext.new_tematy_tlumaczeniaSet
                     .Where(x => x.new_Jezyk.Value == englishLanguage && x.new_Temat != null)
@@ -315,7 +313,7 @@ namespace RoyalApps.Areas.API.Repostories
                             device_platforms = platforms,
                             provided_services = new List<string>(),
                             provided_service_ids = new List<string>(),
-                            app_registered = platforms.Count > 0
+                            app_registered = linkedContactId != Guid.Empty && registeredContactIds.Contains(linkedContactId)
                         });
                     }
                     if (leadPage.MoreRecords)
