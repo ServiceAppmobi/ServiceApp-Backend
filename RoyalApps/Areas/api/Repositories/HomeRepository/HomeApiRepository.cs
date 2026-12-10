@@ -45,7 +45,7 @@ namespace RoyalApps.Areas.API.Repostories
                 // Export only ServiceApp customer/provider contacts. Other CRM contacts
                 // (property managers, tenants, board members, etc.) are not campaign leads.
                 var contacts = svcContext.ContactSet
-                    .Where(x => x.new_Stanowisko != null &&
+                    .Where(x => x.StatusCode.Equals("1") && x.new_Stanowisko != null &&
                         (x.new_Stanowisko.Value == 100000009 || x.new_Stanowisko.Value == 100000006))
                     .ToList();
 
