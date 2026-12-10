@@ -154,6 +154,7 @@ namespace RoyalApps.Areas.API.Repostories
                     .Where(x => x.new_Klient != null && x.new_swiadczona_usluga != null)
                     .ToList();
                 int created = 0;
+                int deleted = 0;
 
                 foreach (var account in accounts)
                 {
@@ -169,7 +170,10 @@ namespace RoyalApps.Areas.API.Repostories
                     // Account is the authoritative provider selection. Remove stale Contact
                     // associations when a provider removes a service from their profile.
                     foreach (var staleLink in contactLinks.Where(x => !accountServiceIds.Contains(x.new_swiadczona_usluga.Id)))
+                    {
                         svcContext.DeleteObject(staleLink);
+                        deleted++;
+                    }
 
                     foreach (var serviceId in accountServiceIds)
                     {
@@ -186,7 +190,7 @@ namespace RoyalApps.Areas.API.Repostories
                     }
                 }
 
-                if (created > 0 || links.Any(x => x.EntityState == EntityState.Deleted))
+                if (created > 0 || deleted > 0)
                     svcContext.SaveChanges();
                 return created;
             }
