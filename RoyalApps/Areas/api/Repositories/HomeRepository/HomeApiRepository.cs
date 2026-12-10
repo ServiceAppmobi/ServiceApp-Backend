@@ -16,6 +16,7 @@ using RoyalApps.Areas.api.Models.MarketingModel;
 using RoyalApps.Areas.api.Helpers;
 using System.Globalization;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Query;
 using Microsoft.Xrm.Tooling.Connector;
 
 namespace RoyalApps.Areas.API.Repostories
@@ -97,6 +98,222 @@ namespace RoyalApps.Areas.API.Repostories
                 .Where(x => !string.IsNullOrWhiteSpace(x.phone))
                 .ToList();
             }
+        }
+
+        /// <summary>
+        /// Copy each provider's existing Account service catalogue links onto the matching Contact.
+        /// The Contact link is the canonical association requested by the ServiceApp CRM workflow.
+        /// </summary>
+        public int SyncProviderServicesToContacts()
+        {
+            using (OrganizationService proxy = new OrganizationService(Connection))
+            using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
+            {
+                var providers = svcContext.ContactSet
+                    .Where(x => x.new_Stanowisko != null && x.new_Stanowisko.Value == 100000006)
+                    .ToList();
+                var providerIds = new HashSet<Guid>(providers.Select(x => x.Id));
+                var accounts = svcContext.AccountSet
+                    .Where(x => x.PrimaryContactId != null)
+                    .ToList()
+                    .Where(x => providerIds.Contains(x.PrimaryContactId.Id))
+                    .ToList();
+                var accountIds = new HashSet<Guid>(accounts.Select(x => x.Id));
+                var links = svcContext.new_swiadczona_usugaSet
+                    .Where(x => x.new_Klient != null && x.new_swiadczona_usluga != null)
+                    .ToList();
+                var existing = new HashSet<string>(links
+                    .Where(x => x.new_Klient.LogicalName == Contact.EntityLogicalName)
+                    .Select(x => x.new_Klient.Id.ToString() + ":" + x.new_swiadczona_usluga.Id.ToString()));
+                int created = 0;
+
+                foreach (var account in accounts)
+                {
+                    var contactId = account.PrimaryContactId.Id;
+                    var serviceIds = links
+                        .Where(x => x.new_Klient.LogicalName == Account.EntityLogicalName && x.new_Klient.Id == account.Id)
+                        .Select(x => x.new_swiadczona_usluga.Id)
+                        .Distinct()
+                        .ToList();
+
+                    foreach (var serviceId in serviceIds)
+                    {
+                        var key = contactId.ToString() + ":" + serviceId.ToString();
+                        if (existing.Contains(key))
+                            continue;
+
+                        var contactService = new new_swiadczona_usuga
+                        {
+                            new_Klient = new EntityReference(Contact.EntityLogicalName, contactId),
+                            new_swiadczona_usluga = new EntityReference(Subject.EntityLogicalName, serviceId)
+                        };
+                        svcContext.AddObject(contactService);
+                        existing.Add(key);
+                        created++;
+                    }
+                }
+
+                if (created > 0)
+                    svcContext.SaveChanges();
+                return created;
+            }
+        }
+
+        /// <summary>
+        /// Export all CRM Contacts and Leads with device platform information from the
+        /// existing new_urzadzenia registrations. Leads inherit a platform only when linked
+        /// to a Contact or matched by the same normalized phone number.
+        /// </summary>
+        public IList<MarketingCrmRecord> GetMarketingCrmRecords()
+        {
+            using (OrganizationService proxy = new OrganizationService(Connection))
+            using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
+            {
+                var contacts = svcContext.ContactSet.ToList();
+                var deviceRows = svcContext.CreateQuery<new_urzadzenia>()
+                    .Where(x => x.statuscode.Value == 1 && x.new_Kontakt != null && x.new_Systemoperacyjny != null)
+                    .Select(x => new { ContactId = x.new_Kontakt.Id, Platform = x.new_Systemoperacyjny.Value })
+                    .ToList();
+
+                var platformsByContact = deviceRows
+                    .GroupBy(x => x.ContactId)
+                    .ToDictionary(g => g.Key, g => g.Select(x => PlatformName(x.Platform)).Where(x => x != "Unknown").Distinct().ToList());
+                var contactIdByPhone = new Dictionary<string, Guid>();
+                foreach (var contact in contacts)
+                {
+                    var key = DigitsOnly(contact.MobilePhone);
+                    if (key.Length >= 8 && !contactIdByPhone.ContainsKey(key))
+                        contactIdByPhone.Add(key, contact.Id);
+                }
+
+                var links = svcContext.new_swiadczona_usugaSet
+                    .Where(x => x.new_Klient != null && x.new_swiadczona_usluga != null)
+                    .ToList();
+                var subjectIds = new HashSet<Guid>(links
+                    .Where(x => x.new_Klient.LogicalName == Contact.EntityLogicalName)
+                    .Select(x => x.new_swiadczona_usluga.Id));
+                var subjects = svcContext.SubjectSet
+                    .Where(x => subjectIds.Contains(x.Id))
+                    .Select(x => new { x.Id, x.Title })
+                    .ToList();
+                const int englishLanguage = 100000001;
+                var translations = svcContext.new_tematy_tlumaczeniaSet
+                    .Where(x => x.new_Jezyk.Value == englishLanguage && x.new_Temat != null)
+                    .Select(x => new { Id = x.new_Temat.Id, Name = x.new_Tlumaczenie })
+                    .ToList();
+
+                var serviceNamesById = translations
+                    .Where(x => !string.IsNullOrWhiteSpace(x.Name))
+                    .GroupBy(x => x.Id)
+                    .ToDictionary(g => g.Key, g => g.First().Name);
+                var contactServices = new Dictionary<Guid, List<Guid>>();
+                foreach (var link in links.Where(x => x.new_Klient.LogicalName == Contact.EntityLogicalName))
+                {
+                    if (!contactServices.ContainsKey(link.new_Klient.Id))
+                        contactServices[link.new_Klient.Id] = new List<Guid>();
+                    if (!contactServices[link.new_Klient.Id].Contains(link.new_swiadczona_usluga.Id))
+                        contactServices[link.new_Klient.Id].Add(link.new_swiadczona_usluga.Id);
+                }
+
+                var records = new List<MarketingCrmRecord>();
+                foreach (var contact in contacts)
+                {
+                    var platforms = platformsByContact.ContainsKey(contact.Id)
+                        ? platformsByContact[contact.Id]
+                        : new List<string>();
+                    var serviceIds = contactServices.ContainsKey(contact.Id)
+                        ? contactServices[contact.Id]
+                        : new List<Guid>();
+                    var englishServices = serviceIds
+                        .Where(id => serviceNamesById.ContainsKey(id))
+                        .Select(id => serviceNamesById[id])
+                        .Distinct()
+                        .ToList();
+
+                    records.Add(new MarketingCrmRecord
+                    {
+                        entity_name = "contact",
+                        record_id = contact.Id.ToString(),
+                        phone = contact.MobilePhone ?? string.Empty,
+                        first_name = contact.FirstName ?? string.Empty,
+                        last_name = contact.LastName ?? string.Empty,
+                        email = contact.EMailAddress1 ?? string.Empty,
+                        country = contact.new_Kraj != null ? contact.new_Kraj.Name : string.Empty,
+                        city = contact.new_Miejscowosc != null ? contact.new_Miejscowosc.Name : string.Empty,
+                        device_platform = platforms.Count == 0 ? "Unknown" : string.Join(",", platforms),
+                        device_platforms = platforms,
+                        provided_services = englishServices,
+                        provided_service_ids = serviceIds.Select(x => x.ToString()).ToList(),
+                        app_registered = platforms.Count > 0
+                    });
+                }
+
+                var leadQuery = new QueryExpression("lead")
+                {
+                    ColumnSet = new ColumnSet("leadid", "firstname", "lastname", "mobilephone", "emailaddress1",
+                        "address1_country", "address1_city", "parentcontactid"),
+                    PageInfo = new PagingInfo { Count = 5000, PageNumber = 1 }
+                };
+                EntityCollection leadPage;
+                do
+                {
+                    leadPage = proxy.RetrieveMultiple(leadQuery);
+                    foreach (var lead in leadPage.Entities)
+                    {
+                        var phone = lead.Contains("mobilephone") ? lead.GetAttributeValue<string>("mobilephone") : string.Empty;
+                        Guid linkedContactId = Guid.Empty;
+                        if (lead.Contains("parentcontactid"))
+                            linkedContactId = lead.GetAttributeValue<EntityReference>("parentcontactid").Id;
+                        else
+                        {
+                            var phoneKey = DigitsOnly(phone);
+                            if (phoneKey.Length >= 8 && contactIdByPhone.ContainsKey(phoneKey))
+                                linkedContactId = contactIdByPhone[phoneKey];
+                        }
+                        var platforms = linkedContactId != Guid.Empty && platformsByContact.ContainsKey(linkedContactId)
+                            ? platformsByContact[linkedContactId]
+                            : new List<string>();
+                        records.Add(new MarketingCrmRecord
+                        {
+                            entity_name = "lead",
+                            record_id = lead.Id.ToString(),
+                            phone = phone,
+                            first_name = lead.Contains("firstname") ? lead.GetAttributeValue<string>("firstname") : string.Empty,
+                            last_name = lead.Contains("lastname") ? lead.GetAttributeValue<string>("lastname") : string.Empty,
+                            email = lead.Contains("emailaddress1") ? lead.GetAttributeValue<string>("emailaddress1") : string.Empty,
+                            country = lead.Contains("address1_country") ? lead.GetAttributeValue<string>("address1_country") : string.Empty,
+                            city = lead.Contains("address1_city") ? lead.GetAttributeValue<string>("address1_city") : string.Empty,
+                            device_platform = platforms.Count == 0 ? "Unknown" : string.Join(",", platforms),
+                            device_platforms = platforms,
+                            provided_services = new List<string>(),
+                            provided_service_ids = new List<string>(),
+                            app_registered = platforms.Count > 0
+                        });
+                    }
+                    if (leadPage.MoreRecords)
+                    {
+                        leadQuery.PageInfo.PageNumber++;
+                        leadQuery.PageInfo.PagingCookie = leadPage.PagingCookie;
+                    }
+                } while (leadPage.MoreRecords);
+
+                return records;
+            }
+        }
+
+        private static string PlatformName(int value)
+        {
+            if (value == 100000001) return "Android";
+            if (value == 100000000) return "iOS";
+            if (value == 1000000002) return "Windows";
+            return "Unknown";
+        }
+
+        private static string DigitsOnly(string value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                ? string.Empty
+                : System.Text.RegularExpressions.Regex.Replace(value, @"\\D", string.Empty);
         }
 
         public Contact GetContactByAppId(string username)
