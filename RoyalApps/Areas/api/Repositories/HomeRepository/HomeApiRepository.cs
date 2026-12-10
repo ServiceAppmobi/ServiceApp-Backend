@@ -313,7 +313,7 @@ namespace RoyalApps.Areas.API.Repostories
         {
             return string.IsNullOrWhiteSpace(value)
                 ? string.Empty
-                : System.Text.RegularExpressions.Regex.Replace(value, @"\\D", string.Empty);
+                : System.Text.RegularExpressions.Regex.Replace(value, @"\D", string.Empty);
         }
 
         public Contact GetContactByAppId(string username)
