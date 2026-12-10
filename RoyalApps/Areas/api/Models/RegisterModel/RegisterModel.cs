@@ -544,6 +544,7 @@ namespace RoyalApps.Areas.API.Models
     {
         public Guid id { get; set; }
         public string name { get; set; }
+        public string countryCode { get; set; }
         public string areaCode { get; set; }
     }
 
