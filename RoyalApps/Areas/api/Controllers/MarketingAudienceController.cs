@@ -12,6 +12,7 @@ namespace RoyalApps.Areas.api.Controllers
     /// Private service-to-service export of existing ServiceApp CRM contacts for consent-gated marketing.
     /// </summary>
     [RoutePrefix("api/internal/marketing")]
+    [AllowAnonymous]
     public class MarketingAudienceController : ApiController
     {
         private readonly IHomeApiRepository homeApiRepository;
