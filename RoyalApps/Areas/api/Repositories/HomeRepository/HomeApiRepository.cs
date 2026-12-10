@@ -65,6 +65,27 @@ namespace RoyalApps.Areas.API.Repostories
                     })
                     .ToList();
 
+                var deviceRows = svcContext.CreateQuery<new_urzadzenia>()
+                    .Where(x => x.statuscode.Value == 1 && x.new_Kontakt != null && x.new_Systemoperacyjny != null)
+                    .Select(x => new { ContactId = x.new_Kontakt.Id, Platform = x.new_Systemoperacyjny.Value })
+                    .ToList();
+                var platformsByContact = deviceRows.GroupBy(x => x.ContactId)
+                    .ToDictionary(g => g.Key, g => g.Select(x => PlatformName(x.Platform)).Where(x => x != "Unknown").Distinct().ToList());
+                var contactServices = svcContext.new_swiadczona_usugaSet
+                    .Where(x => x.new_Klient != null && x.new_swiadczona_usluga != null)
+                    .ToList()
+                    .Where(x => x.new_Klient.LogicalName == Contact.EntityLogicalName)
+                    .GroupBy(x => x.new_Klient.Id)
+                    .ToDictionary(g => g.Key, g => g.Select(x => x.new_swiadczona_usluga.Id).Distinct().ToList());
+                var serviceIds = new HashSet<Guid>(contactServices.Values.SelectMany(x => x));
+                const int englishLanguage = 100000001;
+                var englishServiceNames = svcContext.new_tematy_tlumaczeniaSet
+                    .Where(x => x.new_Jezyk.Value == englishLanguage && x.new_Temat != null)
+                    .Select(x => new { Id = x.new_Temat.Id, Name = x.new_Tlumaczenie })
+                    .ToList()
+                    .Where(x => serviceIds.Contains(x.Id) && !string.IsNullOrWhiteSpace(x.Name))
+                    .GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().Name);
+
                 return contacts.Select(contact =>
                 {
                     var country = contact.new_Kraj == null
@@ -72,6 +93,9 @@ namespace RoyalApps.Areas.API.Repostories
                         : countries.FirstOrDefault(x => x.Id == contact.new_Kraj.Id);
                     var prefix = country != null ? country.Prefix : string.Empty;
                     var normalizedPhone = string.Empty;
+                    var platforms = platformsByContact.ContainsKey(contact.Id) ? platformsByContact[contact.Id] : new List<string>();
+                    var providedServiceIds = contactServices.ContainsKey(contact.Id) ? contactServices[contact.Id] : new List<Guid>();
+                    var providedServices = providedServiceIds.Where(id => englishServiceNames.ContainsKey(id)).Select(id => englishServiceNames[id]).Distinct().ToList();
                     try
                     {
                         if (!string.IsNullOrWhiteSpace(contact.MobilePhone) && (!string.IsNullOrWhiteSpace(prefix) || contact.MobilePhone.TrimStart().StartsWith("+", StringComparison.Ordinal) || contact.MobilePhone.TrimStart().StartsWith("00", StringComparison.Ordinal)))
@@ -91,8 +115,12 @@ namespace RoyalApps.Areas.API.Repostories
                         role = contact.new_Stanowisko.Value == 100000006 ? "provider" : "customer",
                         country = country != null ? country.Name : string.Empty,
                         city = contact.new_Miejscowosc != null ? contact.new_Miejscowosc.Name : string.Empty,
-                        app_installed = true, // A registered app user necessarily installed the app at least once.
-                        app_registered = true
+                        app_installed = platforms.Count > 0,
+                        app_registered = true,
+                        device_platform = platforms.Count == 0 ? "Unknown" : string.Join(",", platforms),
+                        device_platforms = platforms,
+                        provided_services = providedServices,
+                        provided_service_ids = providedServiceIds.Select(x => x.ToString()).ToList()
                     };
                 })
                 .Where(x => !string.IsNullOrWhiteSpace(x.phone))
