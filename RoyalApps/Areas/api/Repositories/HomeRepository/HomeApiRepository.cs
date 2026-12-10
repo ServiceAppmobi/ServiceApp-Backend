@@ -90,7 +90,7 @@ namespace RoyalApps.Areas.API.Repostories
                         role = contact.new_Stanowisko.Value == 100000006 ? "provider" : "customer",
                         country = country != null ? country.Name : string.Empty,
                         city = contact.new_Miejscowosc != null ? contact.new_Miejscowosc.Name : string.Empty,
-                        app_installed = false, // Current installation state is not exposed by CRM.
+                        app_installed = true, // A registered app user necessarily installed the app at least once.
                         app_registered = true
                     };
                 })
