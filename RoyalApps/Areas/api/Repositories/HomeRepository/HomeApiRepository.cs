@@ -69,7 +69,7 @@ namespace RoyalApps.Areas.API.Repostories
                     {
                         contact_id = contact.Id.ToString(),
                         phone = normalizedPhone,
-                        phone_country_code = string.IsNullOrWhiteSpace(prefix) ? string.Empty : "+" + System.Text.RegularExpressions.Regex.Replace(prefix, @"\\D", string.Empty),
+                        phone_country_code = string.IsNullOrWhiteSpace(prefix) ? string.Empty : "+" + System.Text.RegularExpressions.Regex.Replace(prefix, @"\D", string.Empty),
                         first_name = contact.FirstName ?? string.Empty,
                         role = contact.new_Stanowisko.Value == 100000006 ? "provider" : "customer",
                         country = country != null ? country.Name : string.Empty,
