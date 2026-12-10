@@ -5,12 +5,13 @@ The private endpoint `GET /api/internal/marketing/audience` exports existing Dyn
 Exported fields: CRM contact ID, E.164 mobile number, exact country calling prefix, first name, role, country, city, `app_registered=true` and `app_installed=true` (installed at least once, inferred from successful app registration). CRM does not expose whether the app remains installed on the device today.
 
 Security:
-- Supply `X-Marketing-Sync-Token`.
-- Configure the same secret in `ServiceAppMarketingSyncToken` (appSettings) or the AWS environment variable `SERVICEAPP_MARKETING_SYNC_TOKEN`.
-- Never commit the token to source control.
-- The Lead Agent consumes this endpoint using `MARKETING_CRM_AUDIENCE_URL` and `MARKETING_CRM_SYNC_TOKEN`.
+- The private controller bypasses the legacy global API-key filter only because each action enforces a dedicated token using a constant-time comparison. Do not remove the action-level token checks.
+- For `GET /api/internal/marketing/audience`, supply `X-Marketing-Sync-Token` and configure `ServiceAppMarketingSyncToken` (appSettings) or `SERVICEAPP_MARKETING_SYNC_TOKEN` (environment).
+- For `POST /api/internal/marketing/sync-provider-services`, supply the separate `X-Provider-Service-Sync-Token` and configure `ServiceAppProviderServiceSyncToken` (appSettings) or `SERVICEAPP_PROVIDER_SERVICE_SYNC_TOKEN` (environment). The read token must not authorize CRM writes.
+- Never commit either token to source control.
+- The Lead Agent consumes the export using `MARKETING_CRM_AUDIENCE_URL` and `MARKETING_CRM_SYNC_TOKEN`; its provider reconciliation call additionally requires `MARKETING_CRM_PROVIDER_SYNC_TOKEN`.
 
-This export is read-only. It does not create CRM attributes, update contacts, or imply WhatsApp marketing consent. Consent is stored separately in the marketing audience service and must be captured explicitly. A CRM phone number is not an opt-in.
+The audience GET export is read-only. The separate provider-service reconciliation POST updates only existing Contact-to-Subject service links to match the provider's authoritative Account selections. Neither operation creates CRM attributes or implies WhatsApp marketing consent. Consent is stored separately in the marketing audience service and must be captured explicitly. A CRM phone number is not an opt-in.
 
 
 ## Device platform and provider service synchronization
