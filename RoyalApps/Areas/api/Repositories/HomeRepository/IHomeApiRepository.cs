@@ -1,6 +1,7 @@
 ﻿using Microsoft.Xrm.Sdk.Metadata;
 using RoyalApps.Areas.api.Models.ServiceModel;
 using RoyalApps.Areas.API.Models;
+using RoyalApps.Areas.api.Models.MarketingModel;
 using RoyalApps.Model;
 using System;
 using System.Collections.Generic;
@@ -15,6 +16,9 @@ namespace RoyalApps.Areas.API.Repostories
     public interface IHomeApiRepository
     {
         Contact GetContactByAppId(string username);
+        IList<MarketingAudienceContact> GetMarketingAudience();
+        IList<MarketingCrmRecord> GetMarketingCrmRecords();
+        int SyncProviderServicesToContacts();
         /// <summary>
         /// Get CRM contact details
         /// </summary>

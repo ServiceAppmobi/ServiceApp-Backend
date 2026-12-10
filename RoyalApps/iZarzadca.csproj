@@ -664,6 +664,7 @@
     <Compile Include="Areas\api\Controllers\RealEstateController.cs" />
     <Compile Include="Areas\api\Controllers\FinanceController.cs" />
     <Compile Include="Areas\api\Controllers\AccountController.cs" />
+    <Compile Include="Areas\api\Controllers\MarketingAudienceController.cs" />
     <Compile Include="Areas\api\Controllers\ServiceController.cs" />
     <Compile Include="Areas\api\Filters\ApiAuthorizeAttribute.cs" />
     <Compile Include="Areas\api\Filters\ApiKeyAuthorizeAttribute.cs" />
@@ -733,6 +734,7 @@
     <Compile Include="Areas\api\Models\PaymentModel\SendServicePromotionRequest.cs" />
     <Compile Include="Areas\api\Models\RealEstateModel\RealEstateModel.cs" />
     <Compile Include="Areas\api\Models\CounterModel\CounterModel.cs" />
+    <Compile Include="Areas\api\Models\MarketingModel\MarketingAudienceContact.cs" />
     <Compile Include="Areas\api\Models\ContactModel\ContactModel.cs" />
     <Compile Include="Areas\api\Models\LoginModel\LoginModel.cs" />
     <Compile Include="Areas\api\Models\RegisterModel\CultureModel.cs" />
