@@ -185,10 +185,6 @@ namespace RoyalApps.Areas.API.Repostories
         /// <returns>ResponseModel</returns>
         public ResponseModel RegisterCustomer(RegisterModel registerModel)
         {
-            var phoneAlreadyExist = _session.Query<Aspnetuserdetails>().Where(x => x.userphone == registerModel.phone).FirstOrDefault();
-            if (phoneAlreadyExist != null)
-                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, null, "User with this phone number already exists", string.Empty);
-
             CrmServiceClient connection = Connection;
             using (OrganizationService proxy = new OrganizationService(connection))
             {
@@ -230,6 +226,14 @@ namespace RoyalApps.Areas.API.Repostories
                                     {
                                         return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E083, string.Empty, string.Empty);
                                     }
+
+                                    if (country.new_Prefix == null || string.IsNullOrWhiteSpace(country.new_Prefix.Name))
+                                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E083, "Country dialing prefix is not configured.", string.Empty);
+
+                                    registerModel.phone = PhoneNumberHelper.Normalize(registerModel.phone, country.new_Prefix.Name);
+                                    var phoneAlreadyExist = _session.Query<Aspnetuserdetails>().Any(x => x.userphone == registerModel.phone);
+                                    if (phoneAlreadyExist)
+                                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, null, "User with this phone number already exists", string.Empty);
 
                                     // sprawdzamy czy istnieje taka miejscowość
                                     Guid cityId = new Guid();
@@ -349,10 +353,6 @@ namespace RoyalApps.Areas.API.Repostories
 
         public ResponseModel RegisterServiceProvider(RegisterServiceProviderModel registerModel)
         {
-            var phoneAlreadyExist = _session.Query<Aspnetuserdetails>().Where(x => x.userphone == registerModel.phone).FirstOrDefault();
-            if (phoneAlreadyExist != null)
-                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, null, "User with this phone number already exists", string.Empty);
-
             CrmServiceClient connection = Connection;
             using (OrganizationService proxy = new OrganizationService(connection))
             {
@@ -413,6 +413,14 @@ namespace RoyalApps.Areas.API.Repostories
                                     {
                                         return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E164, string.Empty, string.Empty);
                                     }
+
+                                    if (country.new_Prefix == null || string.IsNullOrWhiteSpace(country.new_Prefix.Name))
+                                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E164, "Country dialing prefix is not configured.", string.Empty);
+
+                                    registerModel.phone = PhoneNumberHelper.Normalize(registerModel.phone, country.new_Prefix.Name);
+                                    var phoneAlreadyExist = _session.Query<Aspnetuserdetails>().Any(x => x.userphone == registerModel.phone);
+                                    if (phoneAlreadyExist)
+                                        return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, null, "User with this phone number already exists", string.Empty);
 
                                     // jeśli nie istnieje dodajmey użytkownika w azure
                                     if (string.IsNullOrEmpty(registerModel.password))
@@ -889,7 +897,7 @@ namespace RoyalApps.Areas.API.Repostories
                 XrmServiceContext svcContext = new XrmServiceContext(proxy);
 
                 var counteries = svcContext.new_panstwoSet.Where(x => x.new_Udostepnij == true)
-                    .Select(x => new { x.Id, x.new_name, numerKierunkowy = x.new_Prefix }).ToList();
+                    .Select(x => new { x.Id, x.new_name, x.new_KodPanstwa, numerKierunkowy = x.new_Prefix }).ToList();
 
                 foreach (var item in counteries)
                 {
@@ -897,6 +905,7 @@ namespace RoyalApps.Areas.API.Repostories
                     {
                         id = item.Id,
                         name = item.new_name,
+                        countryCode = item.new_KodPanstwa,
                         areaCode = item.numerKierunkowy != null ? item.numerKierunkowy.Name : string.Empty,
                     };
 
