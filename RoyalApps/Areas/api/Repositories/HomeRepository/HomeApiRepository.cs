@@ -153,36 +153,48 @@ namespace RoyalApps.Areas.API.Repostories
                 var links = svcContext.new_swiadczona_usugaSet
                     .Where(x => x.new_Klient != null && x.new_swiadczona_usluga != null)
                     .ToList();
+
+                // A Contact can be linked to more than one Account. Merge all Account
+                // selections first so one Account cannot remove another Account's services.
+                var expectedServicesByContact = accounts
+                    .GroupBy(account => account.PrimaryContactId.Id)
+                    .ToDictionary(
+                        group => group.Key,
+                        group => new HashSet<Guid>(links
+                            .Where(link => link.new_Klient.LogicalName == Account.EntityLogicalName &&
+                                group.Any(account => account.Id == link.new_Klient.Id))
+                            .Select(link => link.new_swiadczona_usluga.Id)));
+
                 int created = 0;
                 int deleted = 0;
 
-                foreach (var account in accounts)
+                foreach (var provider in providers)
                 {
-                    var contactId = account.PrimaryContactId.Id;
-                    var accountServiceIds = new HashSet<Guid>(links
-                        .Where(x => x.new_Klient.LogicalName == Account.EntityLogicalName && x.new_Klient.Id == account.Id)
-                        .Select(x => x.new_swiadczona_usluga.Id));
+                    if (!expectedServicesByContact.ContainsKey(provider.Id))
+                        continue;
+
+                    var expectedServiceIds = expectedServicesByContact[provider.Id];
                     var contactLinks = links
-                        .Where(x => x.new_Klient.LogicalName == Contact.EntityLogicalName && x.new_Klient.Id == contactId)
+                        .Where(x => x.new_Klient.LogicalName == Contact.EntityLogicalName && x.new_Klient.Id == provider.Id)
                         .ToList();
                     var existingContactServiceIds = new HashSet<Guid>(contactLinks.Select(x => x.new_swiadczona_usluga.Id));
 
-                    // Account is the authoritative provider selection. Remove stale Contact
-                    // associations when a provider removes a service from their profile.
-                    foreach (var staleLink in contactLinks.Where(x => !accountServiceIds.Contains(x.new_swiadczona_usluga.Id)))
+                    // Account selections are authoritative. Remove stale Contact associations
+                    // when a provider removes a service from their profile.
+                    foreach (var staleLink in contactLinks.Where(x => !expectedServiceIds.Contains(x.new_swiadczona_usluga.Id)))
                     {
                         svcContext.DeleteObject(staleLink);
                         deleted++;
                     }
 
-                    foreach (var serviceId in accountServiceIds)
+                    foreach (var serviceId in expectedServiceIds)
                     {
                         if (existingContactServiceIds.Contains(serviceId))
                             continue;
 
                         var contactService = new new_swiadczona_usuga
                         {
-                            new_Klient = new EntityReference(Contact.EntityLogicalName, contactId),
+                            new_Klient = new EntityReference(Contact.EntityLogicalName, provider.Id),
                             new_swiadczona_usluga = new EntityReference(Subject.EntityLogicalName, serviceId)
                         };
                         svcContext.AddObject(contactService);
