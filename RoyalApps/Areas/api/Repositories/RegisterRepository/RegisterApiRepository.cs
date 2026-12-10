@@ -554,10 +554,25 @@ namespace RoyalApps.Areas.API.Repostories
                                         var newProvidedService = new new_swiadczona_usuga
                                         {
                                             new_Klient = new EntityReference(Account.EntityLogicalName, account.Id),
-                                            new_swiadczona_usluga = new EntityReference(new_swiadczona_usuga.EntityLogicalName, ps.serviceId)
+                                            new_swiadczona_usluga = new EntityReference(Subject.EntityLogicalName, ps.serviceId)
                                         };
 
                                         svcContext.AddObject(newProvidedService);
+
+                                        // Keep the provider's services directly linked to the Contact as well as its Account.
+                                        // Check first so registration retries or later syncs cannot create duplicate service links.
+                                        var existingContactService = svcContext.new_swiadczona_usugaSet.FirstOrDefault(x =>
+                                            x.new_Klient.Id == contact.Id &&
+                                            x.new_swiadczona_usluga.Id == ps.serviceId);
+                                        if (existingContactService == null)
+                                        {
+                                            var contactProvidedService = new new_swiadczona_usuga
+                                            {
+                                                new_Klient = new EntityReference(Contact.EntityLogicalName, contact.Id),
+                                                new_swiadczona_usluga = new EntityReference(Subject.EntityLogicalName, ps.serviceId)
+                                            };
+                                            svcContext.AddObject(contactProvidedService);
+                                        }
                                     });
 
                                     svcContext.SaveChanges();
