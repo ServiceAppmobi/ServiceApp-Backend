@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace RoyalApps.Areas.api.Helpers
@@ -15,8 +14,8 @@ namespace RoyalApps.Areas.api.Helpers
             if (string.IsNullOrWhiteSpace(phone))
                 throw new ArgumentException("A mobile phone number is required.", nameof(phone));
 
-            var digits = Regex.Replace(phone, @"\\D", string.Empty);
-            var prefixDigits = Regex.Replace(countryPrefix ?? string.Empty, @"\\D", string.Empty);
+            var digits = Regex.Replace(phone, @"\D", string.Empty);
+            var prefixDigits = Regex.Replace(countryPrefix ?? string.Empty, @"\D", string.Empty);
 
             if (digits.Length == 0)
                 throw new ArgumentException("The mobile phone number is invalid.", nameof(phone));
