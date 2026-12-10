@@ -55,7 +55,7 @@ namespace RoyalApps.Areas.API.Models
             if (string.IsNullOrEmpty(model.phone))
                 return CommonConsts.E077;
             model.phone = model.phone.Trim();
-            if (Regex.Matches(model.phone, CommonConsts.PhonePatter).Count == 0)
+            if (Regex.Matches(model.phone, @"^\+?[0-9]+$").Count == 0)
                 return CommonConsts.E078;
 
             if (model.phone.Length < 9 || model.phone.Length > 30)
@@ -274,7 +274,7 @@ namespace RoyalApps.Areas.API.Models
             if (string.IsNullOrEmpty(model.phone))
                 return CommonConsts.E119;
             model.phone = model.phone.Trim();
-            if (Regex.Matches(model.phone, CommonConsts.PhonePatter).Count == 0)
+            if (Regex.Matches(model.phone, @"^\+?[0-9]+$").Count == 0)
                 return CommonConsts.E120;
 
             if (model.phone.Length < 9 || model.phone.Length > 30)
