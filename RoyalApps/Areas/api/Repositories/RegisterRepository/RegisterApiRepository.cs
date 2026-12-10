@@ -562,7 +562,7 @@ namespace RoyalApps.Areas.API.Repostories
                                         // Keep the provider's services directly linked to the Contact as well as its Account.
                                         // Check first so registration retries or later syncs cannot create duplicate service links.
                                         var existingContactService = svcContext.new_swiadczona_usugaSet.FirstOrDefault(x =>
-                                            x.new_Klient.Id == contact.Id &&
+                                            x.new_Klient != null && x.new_Klient.Id == contact.Id &&
                                             x.new_swiadczona_usluga.Id == ps.serviceId);
                                         if (existingContactService == null)
                                         {
