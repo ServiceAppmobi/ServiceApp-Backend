@@ -6,6 +6,7 @@ namespace RoyalApps.Areas.api.Models.MarketingModel
     {
         public string contact_id { get; set; }
         public string phone { get; set; }
+        public string phone_country_code { get; set; }
         public string first_name { get; set; }
         public string role { get; set; }
         public string country { get; set; }
