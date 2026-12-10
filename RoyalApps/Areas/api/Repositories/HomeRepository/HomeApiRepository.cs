@@ -73,7 +73,7 @@ namespace RoyalApps.Areas.API.Repostories
                     var normalizedPhone = string.Empty;
                     try
                     {
-                        if (!string.IsNullOrWhiteSpace(contact.MobilePhone) && !string.IsNullOrWhiteSpace(prefix))
+                        if (!string.IsNullOrWhiteSpace(contact.MobilePhone) && (!string.IsNullOrWhiteSpace(prefix) || contact.MobilePhone.TrimStart().StartsWith("+", StringComparison.Ordinal) || contact.MobilePhone.TrimStart().StartsWith("00", StringComparison.Ordinal)))
                             normalizedPhone = PhoneNumberHelper.Normalize(contact.MobilePhone, prefix);
                     }
                     catch
