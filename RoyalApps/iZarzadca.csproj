@@ -654,6 +654,7 @@
     <Compile Include="Areas\api\Controllers\CheckoutController.cs" />
     <Compile Include="Areas\api\Controllers\ClientController.cs" />
     <Compile Include="Areas\api\Controllers\ApiControllerBase.cs" />
+    <Compile Include="Areas\api\Helpers\ServiceAppNewRelic.cs" />
     <Compile Include="Areas\api\Controllers\AuthenticationController.cs" />
     <Compile Include="Areas\api\Controllers\NotificationsController.cs" />
     <Compile Include="Areas\api\Controllers\DictionariesController.cs" />
