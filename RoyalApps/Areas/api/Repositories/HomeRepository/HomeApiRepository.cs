@@ -153,24 +153,27 @@ namespace RoyalApps.Areas.API.Repostories
                 var links = svcContext.new_swiadczona_usugaSet
                     .Where(x => x.new_Klient != null && x.new_swiadczona_usluga != null)
                     .ToList();
-                var existing = new HashSet<string>(links
-                    .Where(x => x.new_Klient.LogicalName == Contact.EntityLogicalName)
-                    .Select(x => x.new_Klient.Id.ToString() + ":" + x.new_swiadczona_usluga.Id.ToString()));
                 int created = 0;
 
                 foreach (var account in accounts)
                 {
                     var contactId = account.PrimaryContactId.Id;
-                    var serviceIds = links
+                    var accountServiceIds = new HashSet<Guid>(links
                         .Where(x => x.new_Klient.LogicalName == Account.EntityLogicalName && x.new_Klient.Id == account.Id)
-                        .Select(x => x.new_swiadczona_usluga.Id)
-                        .Distinct()
+                        .Select(x => x.new_swiadczona_usluga.Id));
+                    var contactLinks = links
+                        .Where(x => x.new_Klient.LogicalName == Contact.EntityLogicalName && x.new_Klient.Id == contactId)
                         .ToList();
+                    var existingContactServiceIds = new HashSet<Guid>(contactLinks.Select(x => x.new_swiadczona_usluga.Id));
 
-                    foreach (var serviceId in serviceIds)
+                    // Account is the authoritative provider selection. Remove stale Contact
+                    // associations when a provider removes a service from their profile.
+                    foreach (var staleLink in contactLinks.Where(x => !accountServiceIds.Contains(x.new_swiadczona_usluga.Id)))
+                        svcContext.DeleteObject(staleLink);
+
+                    foreach (var serviceId in accountServiceIds)
                     {
-                        var key = contactId.ToString() + ":" + serviceId.ToString();
-                        if (existing.Contains(key))
+                        if (existingContactServiceIds.Contains(serviceId))
                             continue;
 
                         var contactService = new new_swiadczona_usuga
@@ -179,12 +182,11 @@ namespace RoyalApps.Areas.API.Repostories
                             new_swiadczona_usluga = new EntityReference(Subject.EntityLogicalName, serviceId)
                         };
                         svcContext.AddObject(contactService);
-                        existing.Add(key);
                         created++;
                     }
                 }
 
-                if (created > 0)
+                if (created > 0 || links.Any(x => x.EntityState == EntityState.Deleted))
                     svcContext.SaveChanges();
                 return created;
             }
