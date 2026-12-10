@@ -35,16 +35,18 @@ namespace RoyalApps.Areas.api.Controllers
         [Route("sync-provider-services")]
         public IHttpActionResult SyncProviderServices()
         {
-            var expected = ConfigurationManager.AppSettings["ServiceAppMarketingSyncToken"] ?? Environment.GetEnvironmentVariable("SERVICEAPP_MARKETING_SYNC_TOKEN");
+            // This endpoint mutates CRM links and therefore uses a distinct credential
+            // from the read-only audience export.
+            var expected = ConfigurationManager.AppSettings["ServiceAppProviderServiceSyncToken"] ?? Environment.GetEnvironmentVariable("SERVICEAPP_PROVIDER_SERVICE_SYNC_TOKEN");
             if (string.IsNullOrWhiteSpace(expected))
-                return Content(HttpStatusCode.ServiceUnavailable, new { error = "Marketing sync is not configured." });
+                return Content(HttpStatusCode.ServiceUnavailable, new { error = "Provider service sync is not configured." });
 
             IEnumerable<string> suppliedValues;
-            var supplied = Request.Headers.TryGetValues("X-Marketing-Sync-Token", out suppliedValues)
+            var supplied = Request.Headers.TryGetValues("X-Provider-Service-Sync-Token", out suppliedValues)
                 ? suppliedValues.FirstOrDefault()
                 : null;
             if (string.IsNullOrWhiteSpace(supplied) || !FixedTimeEquals(supplied, expected))
-                return Content(HttpStatusCode.Forbidden, new { error = "Invalid marketing sync token." });
+                return Content(HttpStatusCode.Forbidden, new { error = "Invalid provider service sync token." });
 
             var created = homeApiRepository.SyncProviderServicesToContacts();
             return Ok(new
