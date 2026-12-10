@@ -99,7 +99,11 @@ namespace RoyalApps.Areas.API.Repostories
                     try
                     {
                         if (!string.IsNullOrWhiteSpace(contact.MobilePhone) && (!string.IsNullOrWhiteSpace(prefix) || contact.MobilePhone.TrimStart().StartsWith("+", StringComparison.Ordinal) || contact.MobilePhone.TrimStart().StartsWith("00", StringComparison.Ordinal)))
-                            normalizedPhone = PhoneNumberHelper.Normalize(contact.MobilePhone, prefix);
+                        {
+                            var candidate = PhoneNumberHelper.Normalize(contact.MobilePhone, prefix);
+                            if (System.Text.RegularExpressions.Regex.IsMatch(candidate ?? string.Empty, @"^\\+[1-9]\\d{7,14}$"))
+                                normalizedPhone = candidate;
+                        }
                     }
                     catch
                     {
@@ -207,13 +211,14 @@ namespace RoyalApps.Areas.API.Repostories
                 var platformsByContact = deviceRows
                     .GroupBy(x => x.ContactId)
                     .ToDictionary(g => g.Key, g => g.Select(x => PlatformName(x.Platform)).Where(x => x != "Unknown").Distinct().ToList());
-                var contactIdByPhone = new Dictionary<string, Guid>();
-                foreach (var contact in contacts)
-                {
-                    var key = DigitsOnly(contact.MobilePhone);
-                    if (key.Length >= 8 && !contactIdByPhone.ContainsKey(key))
-                        contactIdByPhone.Add(key, contact.Id);
-                }
+                // A Lead may inherit Contact device data by phone only when exactly one
+                // Contact has those digits. Ambiguous phone numbers remain unmatched.
+                var contactIdByPhone = contacts
+                    .Select(contact => new { Contact = contact, Key = DigitsOnly(contact.MobilePhone) })
+                    .Where(x => x.Key.Length >= 8)
+                    .GroupBy(x => x.Key)
+                    .Where(group => group.Count() == 1)
+                    .ToDictionary(group => group.Key, group => group.First().Contact.Id);
 
                 var links = svcContext.new_swiadczona_usugaSet
                     .Where(x => x.new_Klient != null && x.new_swiadczona_usluga != null)
