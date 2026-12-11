@@ -435,7 +435,10 @@ namespace RoyalApps.Areas.api.Controllers
                         }
                     }
                 });
-                return Ok(new { url = session.Url });
+                var checkoutUrl = session.RawJObject != null && session.RawJObject["url"] != null
+                    ? session.RawJObject["url"].ToString()
+                    : ("https://checkout.stripe.com/pay/" + session.Id);
+                return Ok(new { url = checkoutUrl });
             }
             catch (Exception ex)
             {
