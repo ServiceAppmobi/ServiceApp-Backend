@@ -249,7 +249,8 @@ END";
         public ReceptionistTenantRecord FindTenantByPhoneNumber(string phoneNumber)
         {
             EnsureSchema();
-            var normalized = NormalizeDigits(phoneNumber);
+            var raw = (phoneNumber ?? "").Trim();
+            var normalized = NormalizeDigits(raw);
 
             if (!_sqlAvailable)
             {
@@ -262,22 +263,53 @@ END";
             using (var conn = new SqlConnection(GetConnectionString()))
             {
                 conn.Open();
-                using (var cmd = new SqlCommand("SELECT * FROM dbo.ReceptionistTenants ORDER BY UpdatedAtUtc DESC", conn))
-                using (var r = cmd.ExecuteReader())
+                // Fast indexed lookup by TwilioNumber (avoids full-table scan and JSON deserialization)
+                if (!string.IsNullOrEmpty(raw))
                 {
-                    ReceptionistTenantRecord fallback = null;
-                    while (r.Read())
+                    using (var cmd = new SqlCommand(
+                        "SELECT TOP 1 * FROM dbo.ReceptionistTenants WHERE TwilioNumber = @raw OR TwilioNumber = @plus ORDER BY UpdatedAtUtc DESC", conn))
                     {
-                        var t = ReadTenant(r);
-                        if (fallback == null) fallback = t;
-                        if (!string.IsNullOrEmpty(normalized))
+                        cmd.Parameters.AddWithValue("@raw", raw);
+                        cmd.Parameters.AddWithValue("@plus", "+" + normalized);
+                        using (var r = cmd.ExecuteReader())
                         {
-                            if (NormalizeDigits(t.TwilioNumber) == normalized) return t;
-                            if (t.Config != null && NormalizeDigits(t.Config.TransferNumber) == normalized) return t;
+                            if (r.Read()) return ReadTenant(r);
                         }
                     }
-                    return fallback;
                 }
+
+                // Fallback: most recently updated tenant
+                using (var fallbackCmd = new SqlCommand("SELECT TOP 1 * FROM dbo.ReceptionistTenants ORDER BY UpdatedAtUtc DESC", conn))
+                using (var r = fallbackCmd.ExecuteReader())
+                {
+                    return r.Read() ? ReadTenant(r) : null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Prunes call transcripts older than retentionDays to keep SQL Express (izarzadcaprod2) well within its 10 GB limit.
+        /// </summary>
+        public int PruneOldCalls(int retentionDays = 90)
+        {
+            EnsureSchema();
+            if (!_sqlAvailable || retentionDays < 7) return 0;
+            try
+            {
+                using (var conn = new SqlConnection(GetConnectionString()))
+                {
+                    conn.Open();
+                    using (var cmd = new SqlCommand("DELETE FROM dbo.ReceptionistCalls WHERE StartedAtUtc < DATEADD(day, -@days, SYSUTCDATETIME())", conn))
+                    {
+                        cmd.Parameters.AddWithValue("@days", retentionDays);
+                        return cmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn(ex, "ReceptionistStore: PruneOldCalls failed.");
+                return 0;
             }
         }
 
