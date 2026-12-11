@@ -34,6 +34,7 @@ jobs:
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
           GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           EMAIL_SENDER_PASSWORD: ${{ secrets.EMAIL_SENDER_PASSWORD }}
           EMAIL_SENDER_PASSWORD_LEGACY: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY }}
           EMAIL_SENDER_PASSWORD_LEGACY2: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY2 }}
@@ -54,6 +55,7 @@ jobs:
             'Stripe_Webhook_Secret' = $env:STRIPE_WEBHOOK_SECRET
             'GoogleAPIkey' = $env:GOOGLE_MAPS_KEY
             'TwilioAuthToken' = $env:TWILIO_AUTH_TOKEN
+            'GeminiApiKey' = $env:GEMINI_API_KEY
             'EmailSenderPassword' = $env:EMAIL_SENDER_PASSWORD
             'EmailSenderPasswordLegacy' = $env:EMAIL_SENDER_PASSWORD_LEGACY
             'EmailSenderPasswordLegacy2' = $env:EMAIL_SENDER_PASSWORD_LEGACY2

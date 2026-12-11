@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -665,6 +665,11 @@
     <Compile Include="Areas\api\Controllers\FinanceController.cs" />
     <Compile Include="Areas\api\Controllers\AccountController.cs" />
     <Compile Include="Areas\api\Controllers\ServiceController.cs" />
+    <Compile Include="Areas\api\Controllers\ReceptionistController.cs" />
+    <Compile Include="Areas\api\Receptionist\ReceptionistModels.cs" />
+    <Compile Include="Areas\api\Receptionist\ReceptionistStore.cs" />
+    <Compile Include="Areas\api\Receptionist\GeminiLiveHelper.cs" />
+    <Compile Include="Areas\api\Receptionist\GeminiTwilioBridge.cs" />
     <Compile Include="Areas\api\Filters\ApiAuthorizeAttribute.cs" />
     <Compile Include="Areas\api\Filters\ApiKeyAuthorizeAttribute.cs" />
     <Compile Include="Areas\api\Filters\ControllerCultureHelper.cs" />
@@ -1252,6 +1257,7 @@
     <Content Include="fonts\glyphicons-halflings-regular.woff2" />
     <Content Include="Content\apns-dev-cert-2018.p12" />
     <Content Include="Global.asax" />
+    <Content Include="Areas\api\Receptionist\TwilioMediaStreamHandler.ashx" />
     <Content Include="NLog.config">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
