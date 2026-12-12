@@ -1,4 +1,4 @@
-﻿using FluentSecurity;
+using FluentSecurity;
 using Microsoft.ApplicationInsights.Extensibility;
 using RoyalApps.Controllers;
 using RoyalApps.Extensions;
@@ -20,6 +20,7 @@ namespace RoyalApps
     {
         protected void Application_Start()
         {
+            System.Net.ServicePointManager.SecurityProtocol |= System.Net.SecurityProtocolType.Tls12;
             AreaRegistration.RegisterAllAreas();
             GlobalConfiguration.Configure(WebApiConfig.Register);
             //GlobalFilters.Filters.Add(new RequireHttpsAttribute());
