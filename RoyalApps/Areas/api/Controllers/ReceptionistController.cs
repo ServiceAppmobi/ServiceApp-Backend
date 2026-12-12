@@ -32,6 +32,13 @@ namespace RoyalApps.Areas.api.Controllers
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
         }
 
+        private static string GetStripeKey()
+        {
+            return ConfigurationManager.AppSettings["Stripe_Account"]
+                ?? Environment.GetEnvironmentVariable("Stripe_Account")
+                ?? string.Empty;
+        }
+
         private bool IsAppApiKeyValid()
         {
             var expected = ConfigurationManager.AppSettings["Api-Key"];
@@ -359,7 +366,7 @@ namespace RoyalApps.Areas.api.Controllers
 
             try
             {
-                StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+                StripeConfiguration.ApiKey = GetStripeKey();
                 var customerId = EnsureStripeCustomer(tenant, req != null ? req.Email : null);
 
                 var ekService = new EphemeralKeyService();
@@ -413,7 +420,7 @@ namespace RoyalApps.Areas.api.Controllers
 
             try
             {
-                StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+                StripeConfiguration.ApiKey = GetStripeKey();
                 var customerId = EnsureStripeCustomer(tenant, req != null ? req.Email : null);
                 var sessionService = new SessionService();
                 var session = sessionService.Create(new SessionCreateOptions
@@ -462,7 +469,7 @@ namespace RoyalApps.Areas.api.Controllers
 
             try
             {
-                StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+                StripeConfiguration.ApiKey = GetStripeKey();
                 var customerId = EnsureStripeCustomer(tenant, req != null ? req.PayerEmail : null);
                 var piService = new PaymentIntentService();
                 var pixOpts = new PaymentIntentCreateOptions
@@ -529,7 +536,7 @@ namespace RoyalApps.Areas.api.Controllers
 
             try
             {
-                StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+                StripeConfiguration.ApiKey = GetStripeKey();
                 var piService = new PaymentIntentService();
                 var pi = piService.Get(piId);
                 if (string.Equals(pi.Status, "succeeded", StringComparison.OrdinalIgnoreCase))
