@@ -12,7 +12,6 @@ using System.Web;
 using System.Web.Http;
 using Newtonsoft.Json.Linq;
 using NLog;
-using RoyalApps.Areas.api.Helpers;
 using RoyalApps.Areas.api.Receptionist;
 using Stripe;
 using Stripe.Checkout;
@@ -27,6 +26,11 @@ namespace RoyalApps.Areas.api.Controllers
     public class ReceptionistController : ApiController
     {
         private static readonly Logger Log = LogManager.GetCurrentClassLogger();
+
+        static ReceptionistController()
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+        }
 
         private bool IsAppApiKeyValid()
         {
