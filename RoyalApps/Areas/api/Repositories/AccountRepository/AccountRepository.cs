@@ -6,6 +6,7 @@ using System.Linq;
 using RoyalApps.Areas.API.Models;
 using System.Globalization;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Query;
 using RoyalApps.Areas.api.Consts;
 using iZarzadca.Libs.Extensions;
 using RoyalApps.Areas.api.Models.ServiceModel;
@@ -134,6 +135,26 @@ namespace RoyalApps.Areas.api.Repositories.INotificationsRepository
                         CardType = contact.CreditCard.Type.ToString()
                     }
                 };
+
+                // AI Receptionist is shown only when the user's country has
+                // new_aireceptionist = Yes on the Dynamics Country (new_panstwo) entity.
+                profile.AiReceptionist = false;
+                if (contact.new_Kraj != null)
+                {
+                    try
+                    {
+                        var countryEntity = proxy.Retrieve(
+                            "new_panstwo",
+                            contact.new_Kraj.Id,
+                            new ColumnSet("new_aireceptionist"));
+                        profile.AiReceptionist = countryEntity.GetAttributeValue<bool?>("new_aireceptionist") == true;
+                    }
+                    catch
+                    {
+                        // Field not created in Dynamics yet -> feature stays hidden.
+                        profile.AiReceptionist = false;
+                    }
+                }
 
                 if (profile?.AccountType != null)
                 {

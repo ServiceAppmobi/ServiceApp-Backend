@@ -749,6 +749,24 @@ namespace RoyalApps.Areas.API.Repostories
         /// Get countries
         /// </summary>
         /// <returns></returns>
+                // AI Receptionist per country: Dynamics Country (new_panstwo) field
+        // new_aireceptionist must be Yes; missing field/value means hidden.
+        private bool IsAiReceptionistEnabled(OrganizationService proxy, Guid countryId)
+        {
+            try
+            {
+                var countryEntity = proxy.Retrieve(
+                    "new_panstwo",
+                    countryId,
+                    new ColumnSet("new_aireceptionist"));
+                return countryEntity.GetAttributeValue<bool?>("new_aireceptionist") == true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         public List<CountryModel> GetCountries()
         {
             CrmConnection connection = new CrmConnection(CRMConnectionString);
@@ -767,6 +785,7 @@ namespace RoyalApps.Areas.API.Repostories
                         id = item.Id,
                         name = item.new_name,
                         areaCode = item.numerKierunkowy != null ? item.numerKierunkowy.Name : string.Empty,
+                        aiReceptionist = IsAiReceptionistEnabled(proxy, item.Id),
                     };
 
                     countryList.Add(countryModel);

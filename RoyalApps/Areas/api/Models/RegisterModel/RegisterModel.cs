@@ -546,6 +546,8 @@ namespace RoyalApps.Areas.API.Models
         public string name { get; set; }
         public string countryCode { get; set; }
         public string areaCode { get; set; }
+        /// <summary>AI Receptionist enabled for this country (Dynamics new_panstwo.new_aireceptionist = Yes)</summary>
+        public bool aiReceptionist { get; set; }
     }
 
     /// <summary>
