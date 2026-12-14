@@ -98,6 +98,9 @@ namespace RoyalApps.Areas.api.Models.AccountModel
         /// </summary>
         public string CountryId { get; set; }
 
+        /// <summary>AI Receptionist enabled for the user's country (Dynamics new_panstwo.new_aireceptionist = Yes). False when not set.</summary>
+        public bool AiReceptionist { get; set; }
+
         /// <summary>
         /// Phone
         /// </summary>
