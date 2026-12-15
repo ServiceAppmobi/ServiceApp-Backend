@@ -84,11 +84,11 @@ namespace RoyalApps.Areas.api.Receptionist
                 HoursText = "Mon-Fri 09:00-18:00",
                 FactsText = "",
                 TransferNumber = "",
-                BookingEnabled = true,
+                BookingEnabled = false,
                 VoiceName = "Aoede",
                 VoiceLanguage = "pt-BR",
                 SpeakingStyle = "warm_natural",
-                Mode = "auto",
+                Mode = "manual",
                 RingDelaySeconds = 15,
                 VisitDurationMinutes = 60,
                 AcceptedLanguages = "pt,es,en",
@@ -402,6 +402,7 @@ namespace RoyalApps.Areas.api.Receptionist
         public string ApnsToken { get; set; }
         public string FcmToken { get; set; }
         public DateTime CreatedAtUtc { get; set; }
+        public DateTime? PaidUntilUtc { get; set; }
         public ReceptionistConfigDto Config { get; set; }
     }
 }
