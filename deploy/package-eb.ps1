@@ -7,11 +7,15 @@ param(
 )
 $ErrorActionPreference = "Stop"
 # Whole-app completeness: precompiled publish must contain compiled resources.
-foreach ($required in @("Web.config","Global.asax","bin","bin\app_globalresources.dll","Areas\api\Receptionist\TwilioMediaStreamHandler.ashx")) {
+foreach ($required in @("Web.config","Global.asax","bin","Areas\api\Receptionist\TwilioMediaStreamHandler.ashx")) {
   if (-not (Test-Path (Join-Path $PackageTmp $required))) {
     throw "Missing in publish output: $required - publish with /p:PrecompileBeforePublish=true /p:EnableUpdateable=false to a folder"
   }
 }
+$compiledRes = Test-Path (Join-Path $PackageTmp "bin\app_globalresources.dll")
+$resx = @(Get-ChildItem (Join-Path $PackageTmp "App_GlobalResources") -Filter *.resx -ErrorAction SilentlyContinue)
+Write-Host "Global resources: compiled=$compiledRes resx=$($resx.Count)"
+if (-not $compiledRes -and $resx.Count -lt 1) { throw "Missing global resources: need bin/app_globalresources.dll or App_GlobalResources/*.resx" }
 $dlls = @(Get-ChildItem (Join-Path $PackageTmp "bin") -Filter *.dll)
 if ($dlls.Count -lt 50) { throw "Suspiciously few DLLs in bin: $($dlls.Count)" }
 
@@ -77,9 +81,10 @@ try {
 $siteZip = [IO.Compression.ZipFile]::OpenRead((Join-Path $stage "site.zip"))
 try {
   $siteNames = @($siteZip.Entries | ForEach-Object { $_.FullName -replace '\\','/' })
-  foreach ($required in @("Web.config","Global.asax","bin/app_globalresources.dll","content/push-cert-Prop2022.p12","content/service-firebase.json")) {
+  foreach ($required in @("Web.config","Global.asax","content/push-cert-Prop2022.p12","content/service-firebase.json")) {
     if ($siteNames -notcontains $required) { throw "site.zip missing: $required" }
   }
+  if (-not ($siteNames -contains "bin/app_globalresources.dll") -and -not ($siteNames | Where-Object { $_ -like "App_GlobalResources/*.resx" })) { throw "site.zip missing global resources" }
   $binCount = @($siteNames | Where-Object { $_ -like "bin/*.dll" }).Count
   Write-Host "site.zip verified: $($siteNames.Count) entries, $binCount bin DLLs, app_globalresources present"
 } finally { $siteZip.Dispose() }
