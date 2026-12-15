@@ -66,8 +66,24 @@ jobs:
       - name: Build solution
         run: msbuild iZarzadca.sln /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=false
 
+      - name: Diagnose Visual Studio MSBuild folders
+        shell: pwsh
+        run: |
+          Write-Host "Visual Studio 2022 editions:"
+          Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          Write-Host "MSBuild Microsoft VisualStudio folders:"
+          Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\*\MSBuild\Microsoft\VisualStudio" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+          Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\*\MSBuild\Microsoft\VisualStudio\*" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
+
       - name: Publish mobile API
         run: msbuild RoyalApps/iZarzadca.csproj /m /p:Configuration=Release /p:Platform=AnyCPU /p:VSToolsPath="C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0" /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps" /p:DeleteExistingFiles=true /p:UseMerge=false
+
+      - name: List artifact folder
+        if: always()
+        shell: pwsh
+        run: |
+          Write-Host "artifact folder:"
+          if (Test-Path artifact) { Get-ChildItem artifact -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName } else { Write-Host "artifact folder does not exist" }
 
       - name: Package EB bundle
         run: pwsh deploy/package-eb.ps1 -PackageTmp artifact/RoyalApps -Out serviceapp-eb.zip
