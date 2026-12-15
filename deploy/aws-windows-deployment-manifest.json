@@ -1,0 +1,16 @@
+{
+  "manifestVersion": 1,
+  "deployments": {
+    "msDeploy": [
+      {
+        "name": "ServiceAppBackend",
+        "description": "ServiceApp backend (RoyalApps, .NET Framework) at IIS root",
+        "parameters": {
+          "appBundle": "site.zip",
+          "iisWebSite": "Default Web Site",
+          "iisPath": "/"
+        }
+      }
+    ]
+  }
+}
