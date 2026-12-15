@@ -67,34 +67,39 @@ $compilation = if ($null -ne $systemWeb) { @($systemWeb.compilation)[0] } else {
 if ($null -ne $compilation) { $compilation.SetAttribute("debug", "false") }
 $config.Save($webConfigPath)
 
-Compress-Archive -Path (Join-Path $site "*") -DestinationPath (Join-Path $stage "site.zip")
+# Plain EB Windows bundle: site files at zip root + .ebextensions.
+# NO aws-windows-deployment-manifest.json / site.zip: msDeploy manifest
+# requires site.zip to be an MSDeploy package with parameter
+# "IIS Web Application Name", which a plain publish folder is not.
+# Without a manifest, EB deploys zip-root files to the IIS site root.
 $scriptRoot = if ($PSScriptRoot) { $PSScriptRoot } else { (Get-Location).Path }
-Copy-Item (Join-Path $scriptRoot "aws-windows-deployment-manifest.json") $stage
 $ebext = Join-Path $scriptRoot ".ebextensions"
-if (Test-Path $ebext) { Copy-Item $ebext $stage -Recurse }
-Compress-Archive -Path (Join-Path $stage "site.zip"),(Join-Path $stage "aws-windows-deployment-manifest.json"),(Join-Path $stage ".ebextensions") -DestinationPath $Out -Force
+if (Test-Path $ebext) { Copy-Item $ebext $site -Recurse -Force }
+foreach ($bad in @("aws-windows-deployment-manifest.json","site.zip")) {
+  $badPath = Join-Path $site $bad
+  if (Test-Path $badPath) { Remove-Item $badPath -Force }
+}
+if (Test-Path $Out) { Remove-Item $Out -Force }
+$items = @(Get-ChildItem $site -Force | ForEach-Object { $_.FullName })
+Compress-Archive -Path $items -DestinationPath $Out -Force
 
-# Verify bundle contents before anyone deploys it.
+# Verify bundle structure before anyone deploys it.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $bundle = $null
 $bundle = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $Out))
 try {
   $names = @($bundle.Entries | ForEach-Object { $_.FullName -replace '\\','/' })
-  foreach ($required in @("aws-windows-deployment-manifest.json","site.zip")) {
-    if ($names -notcontains $required) { throw "Bundle missing: $required" }
+  foreach ($required in @("Web.config","Global.asax","content/push-cert-Prop2022.p12","content/service-firebase.json")) {
+    if ($names -notcontains $required) { throw "Bundle missing at root: $required" }
   }
   if (-not ($names | Where-Object { $_ -like ".ebextensions/*" })) { throw "Bundle missing .ebextensions" }
-  Write-Host "Bundle entries:"; $names | ForEach-Object { Write-Host "  $_" }
-} finally { if ($null -ne $bundle) { $bundle.Dispose() } }
-$siteZip = $null
-$siteZip = [IO.Compression.ZipFile]::OpenRead((Join-Path $stage "site.zip"))
-try {
-  $siteNames = @($siteZip.Entries | ForEach-Object { $_.FullName -replace '\\','/' })
-  foreach ($required in @("Web.config","Global.asax","content/push-cert-Prop2022.p12","content/service-firebase.json")) {
-    if ($siteNames -notcontains $required) { throw "site.zip missing: $required" }
+  foreach ($bad in @("aws-windows-deployment-manifest.json","site.zip")) {
+    if ($names -contains $bad) { throw "Bundle must not contain msDeploy artefact: $bad" }
   }
-  if (-not ($siteNames -contains "bin/app_globalresources.dll") -and -not ($siteNames | Where-Object { $_ -like "App_GlobalResources/*.resx" })) { throw "site.zip missing global resources" }
-  $binCount = @($siteNames | Where-Object { $_ -like "bin/*.dll" }).Count
-  Write-Host "site.zip verified: $($siteNames.Count) entries, $binCount bin DLLs, app_globalresources present"
-} finally { if ($null -ne $siteZip) { $siteZip.Dispose() } }
+  if (-not ($names -contains "bin/app_globalresources.dll") -and -not ($names | Where-Object { $_ -like "App_GlobalResources/*.resx" })) { throw "Bundle missing global resources" }
+  $binCount = @($names | Where-Object { $_ -like "bin/*.dll" }).Count
+  if ($binCount -lt 50) { throw "Bundle bin DLL count too low: $binCount" }
+  Write-Host "Bundle verified: $($names.Count) entries at root, $binCount bin DLLs, .ebextensions present, no manifest/site.zip"
+  $names | Select-Object -First 20 | ForEach-Object { Write-Host "  $_" }
+} finally { if ($null -ne $bundle) { $bundle.Dispose() } }
 Write-Host "EB bundle ready and verified: $Out"
