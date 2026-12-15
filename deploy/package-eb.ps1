@@ -1,32 +1,86 @@
-# Build an Elastic Beanstalk Windows source bundle from the build-backend.yml artifact.
-# Usage: .\package-eb.ps1 -PackageTmp <path-to-extracted-artifact> [-Out serviceapp-eb.zip]
+# Build a complete Elastic Beanstalk Windows source bundle from the
+# precompiled FileSystem publish output (artifact/RoyalApps), NOT PackageTmp.
+# Usage: .\package-eb.ps1 -PackageTmp <publish-folder> [-Out serviceapp-eb.zip]
 param(
   [Parameter(Mandatory=$true)][string]$PackageTmp,
   [string]$Out = "serviceapp-eb.zip"
 )
 $ErrorActionPreference = "Stop"
-foreach ($required in @("Web.config","Global.asax","bin","Areas\api\Receptionist\TwilioMediaStreamHandler.ashx")) {
-  if (-not (Test-Path (Join-Path $PackageTmp $required))) { throw "Missing in PackageTmp: $required" }
+# Whole-app completeness: precompiled publish must contain compiled resources.
+foreach ($required in @("Web.config","Global.asax","bin","bin\app_globalresources.dll","Areas\api\Receptionist\TwilioMediaStreamHandler.ashx")) {
+  if (-not (Test-Path (Join-Path $PackageTmp $required))) {
+    throw "Missing in publish output: $required - publish with /p:PrecompileBeforePublish=true /p:EnableUpdateable=false to a folder"
+  }
 }
-$webConfigPath = Join-Path $PackageTmp "Web.config"
+$dlls = @(Get-ChildItem (Join-Path $PackageTmp "bin") -Filter *.dll)
+if ($dlls.Count -lt 50) { throw "Suspiciously few DLLs in bin: $($dlls.Count)" }
+
+# Stage a copy so transforms never touch the publish folder.
+$stage = Join-Path $env:TEMP ("eb-stage-" + [guid]::NewGuid())
+$site = Join-Path $stage "site"
+New-Item -ItemType Directory $site | Out-Null
+Copy-Item (Join-Path $PackageTmp "*") $site -Recurse -Force
+
+# Content placeholders: real cert/Firebase files are restored from live backup
+# before deploy; placeholders keep bundle structure complete and API bootable.
+$content = Join-Path $site "content"
+New-Item -ItemType Directory $content -Force | Out-Null
+foreach ($f in @("push-cert-Prop2022.p12","service-firebase.json")) {
+  $p = Join-Path $content $f
+  if (-not (Test-Path $p)) {
+    Set-Content $p "PLACEHOLDER - replace with live file before deploy"
+    Write-Warning "Placeholder created: content/$f"
+  }
+}
+
+$webConfigPath = Join-Path $site "Web.config"
 $webConfig = Get-Content $webConfigPath -Raw
-if ($webConfig -match "__[A-Z_]+__") { throw "Web.config still contains placeholders - secrets were not injected by the build" }
-# MSBuild PackageTmp tokenizes connection strings as $(..._Web.config Connection String_0).
-# A plain-zip deploy leaves those tokens literal, which breaks SQL/CRM at runtime.
-if ($webConfig -match '\$\([^)]*Web\.config[^)]*\)') { throw "Web.config contains MSDeploy parameterization tokens - publish to a folder and package that output, not PackageTmp" }
+if ($webConfig -match "__[A-Z_]+__") { throw "Web.config still contains placeholders - secrets were not injected" }
+if ($webConfig -match '\$\([^)]*Web\.config[^)]*\)') { throw "Web.config contains MSDeploy tokens - package publish folder, not PackageTmp" }
+
 [xml]$config = Get-Content $webConfigPath
 foreach ($item in $config.configuration.connectionStrings.add) {
-  if ([string]::IsNullOrWhiteSpace($item.connectionString)) { throw "Empty connection string in Web.config: $($item.name)" }
+  if ([string]::IsNullOrWhiteSpace($item.connectionString)) { throw "Empty connection string: $($item.name)" }
+}
+# All keys constructors / features require must exist; secrets must be non-empty.
+foreach ($key in @("Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey","EmailSenderPassword","googleSenderAuthToken","googleSenderId","apnsEnviroment","apnsCertyficateFilePath","apnsCertyficatePassword","firebaseAppFilePath")) {
+  $setting = $config.configuration.appSettings.add | Where-Object { $_.key -eq $key }
+  if ($null -eq $setting) { throw "Missing appSetting in Web.config: $key" }
 }
 foreach ($key in @("Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey","EmailSenderPassword")) {
   $setting = $config.configuration.appSettings.add | Where-Object { $_.key -eq $key }
-  if ($null -eq $setting -or [string]::IsNullOrWhiteSpace($setting.value)) { throw "Missing or empty appSetting in Web.config: $key - GitHub secret was not injected" }
+  if ([string]::IsNullOrWhiteSpace($setting.value)) { throw "Empty appSetting: $key - GitHub secret not injected" }
 }
-$stage = Join-Path $env:TEMP ("eb-stage-" + [guid]::NewGuid())
-New-Item -ItemType Directory $stage | Out-Null
-Compress-Archive -Path (Join-Path $PackageTmp "*") -DestinationPath (Join-Path $stage "site.zip")
+# EU production values in bundle regardless of repo CA/dev variant.
+($config.configuration.appSettings.add | Where-Object { $_.key -eq "apnsEnviroment" }).value = "Production"
+$compilation = $config.configuration.'system.web'.compilation
+if ($compilation) { $compilation.debug = "false" }
+$config.Save($webConfigPath)
+
+Compress-Archive -Path (Join-Path $site "*") -DestinationPath (Join-Path $stage "site.zip")
 Copy-Item (Join-Path $PSScriptRoot "aws-windows-deployment-manifest.json") $stage
 $ebext = Join-Path $PSScriptRoot ".ebextensions"
 if (Test-Path $ebext) { Copy-Item $ebext $stage -Recurse }
-Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $Out -Force
-Write-Host "EB bundle ready: $Out (manifest + site.zip + .ebextensions)"
+Compress-Archive -Path (Join-Path $stage "site.zip"),(Join-Path $stage "aws-windows-deployment-manifest.json"),(Join-Path $stage ".ebextensions") -DestinationPath $Out -Force
+
+# Verify bundle contents before anyone deploys it.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$bundle = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $Out))
+try {
+  $names = @($bundle.Entries | ForEach-Object { $_.FullName -replace '\\','/' })
+  foreach ($required in @("aws-windows-deployment-manifest.json","site.zip")) {
+    if ($names -notcontains $required) { throw "Bundle missing: $required" }
+  }
+  if (-not ($names | Where-Object { $_ -like ".ebextensions/*" })) { throw "Bundle missing .ebextensions" }
+  Write-Host "Bundle entries:"; $names | ForEach-Object { Write-Host "  $_" }
+} finally { $bundle.Dispose() }
+$siteZip = [IO.Compression.ZipFile]::OpenRead((Join-Path $stage "site.zip"))
+try {
+  $siteNames = @($siteZip.Entries | ForEach-Object { $_.FullName -replace '\\','/' })
+  foreach ($required in @("Web.config","Global.asax","bin/app_globalresources.dll","content/push-cert-Prop2022.p12","content/service-firebase.json")) {
+    if ($siteNames -notcontains $required) { throw "site.zip missing: $required" }
+  }
+  $binCount = @($siteNames | Where-Object { $_ -like "bin/*.dll" }).Count
+  Write-Host "site.zip verified: $($siteNames.Count) entries, $binCount bin DLLs, app_globalresources present"
+} finally { $siteZip.Dispose() }
+Write-Host "EB bundle ready and verified: $Out"
