@@ -85,6 +85,11 @@ jobs:
           $content = Get-Content $path -Raw
           $count = ([regex]::Matches($content, '__[A-Za-z0-9_]+__')).Count
           $content = $content -replace '__[A-Za-z0-9_]+__', 'REPLACE_ON_SERVER'
+          $tokens = [regex]::Matches($content, '\$\(([^)]+)\)') | ForEach-Object { $_.Groups[1].Value }
+          Write-Host "MSDeploy token names: $($tokens -join ', ')"
+          $content = $content -replace '\$\([^)]+\)', 'REPLACE_ON_SERVER'
+          $remaining = [regex]::Matches($content, '__([A-Za-z0-9_]+)__|\$\(([^)]+)\)') | ForEach-Object { if ($_.Groups[1].Value) { $_.Groups[1].Value } else { $_.Groups[2].Value } }
+          Write-Host "Remaining token names: $($remaining -join ', ')"
           Set-Content $path $content -NoNewline
           Write-Host "Replaced $count placeholder(s) in $path"
 
