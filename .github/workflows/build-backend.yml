@@ -76,7 +76,7 @@ jobs:
           Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\*\MSBuild\Microsoft\VisualStudio\*" -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
 
       - name: Publish mobile API
-        run: msbuild RoyalApps/iZarzadca.csproj /m /p:Configuration=Release /p:Platform=AnyCPU /p:VSToolsPath="C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0" /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps" /p:DeleteExistingFiles=true /p:UseMerge=false
+        run: msbuild RoyalApps/iZarzadca.csproj /m "/t:Build;WebPublish" /p:Configuration=Release /p:Platform=AnyCPU /p:VSToolsPath="C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0" /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps" /p:DeleteExistingFiles=true /p:UseMerge=false
 
       - name: List artifact folder
         if: always()
