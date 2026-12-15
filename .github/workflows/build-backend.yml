@@ -91,6 +91,14 @@ jobs:
           $remaining = [regex]::Matches($content, '__([A-Za-z0-9_]+)__|\$\(([^)]+)\)') | ForEach-Object { if ($_.Groups[1].Value) { $_.Groups[1].Value } else { $_.Groups[2].Value } }
           Write-Host "Remaining token names: $($remaining -join ', ')"
           Set-Content $path $content -NoNewline
+          $xml = New-Object System.Xml.XmlDocument
+          $xml.PreserveWhitespace = $true
+          $xml.Load((Resolve-Path $path).Path)
+          $keys = @('Stripe_Account', 'Stripe_Webhook_Secret', 'GoogleAPIkey', 'TwilioAuthToken', 'GeminiApiKey')
+          $set = @()
+          foreach ($node in $xml.SelectNodes('/configuration/appSettings/add')) { if (($keys -contains $node.key -or $node.key -like 'EmailSenderPassword*') -and [string]::IsNullOrEmpty($node.value)) { $node.SetAttribute('value', 'REPLACE_ON_SERVER'); $set += $node.key } }
+          $xml.Save((Resolve-Path $path).Path)
+          Write-Host "Set empty appSettings to REPLACE_ON_SERVER: $($set -join ', ')"
           Write-Host "Replaced $count placeholder(s) in $path"
 
       - name: List artifact folder
