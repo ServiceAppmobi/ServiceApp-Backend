@@ -102,12 +102,16 @@ BEGIN
         ApnsToken NVARCHAR(256) NULL,
         FcmToken NVARCHAR(256) NULL,
         ConfigJson NVARCHAR(MAX) NULL,
+        PaidUntilUtc DATETIME2 NULL,
         CreatedAtUtc DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         UpdatedAtUtc DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
     );
     CREATE INDEX IX_ReceptionistTenants_Owner ON dbo.ReceptionistTenants(OwnerUserId);
     CREATE INDEX IX_ReceptionistTenants_Twilio ON dbo.ReceptionistTenants(TwilioNumber);
 END
+
+IF COL_LENGTH('dbo.ReceptionistTenants', 'PaidUntilUtc') IS NULL
+    ALTER TABLE dbo.ReceptionistTenants ADD PaidUntilUtc DATETIME2 NULL;
 
 IF OBJECT_ID('dbo.ReceptionistCalls', 'U') IS NULL
 BEGIN
@@ -347,10 +351,11 @@ WHEN MATCHED THEN
         ApnsToken = @ApnsToken,
         FcmToken = @FcmToken,
         ConfigJson = @ConfigJson,
+        PaidUntilUtc = @PaidUntilUtc,
         UpdatedAtUtc = SYSUTCDATETIME()
 WHEN NOT MATCHED THEN
-    INSERT (TenantId, OwnerUserId, ApiKey, TwilioNumber, PlanId, MinutesUsed, MinutesLimit, StripeCustomerId, StripeSubscriptionId, PaymentFailed, ApnsToken, FcmToken, ConfigJson)
-    VALUES (@TenantId, @OwnerUserId, @ApiKey, @TwilioNumber, @PlanId, @MinutesUsed, @MinutesLimit, @StripeCustomerId, @StripeSubscriptionId, @PaymentFailed, @ApnsToken, @FcmToken, @ConfigJson);";
+    INSERT (TenantId, OwnerUserId, ApiKey, TwilioNumber, PlanId, MinutesUsed, MinutesLimit, StripeCustomerId, StripeSubscriptionId, PaymentFailed, ApnsToken, FcmToken, ConfigJson, PaidUntilUtc)
+    VALUES (@TenantId, @OwnerUserId, @ApiKey, @TwilioNumber, @PlanId, @MinutesUsed, @MinutesLimit, @StripeCustomerId, @StripeSubscriptionId, @PaymentFailed, @ApnsToken, @FcmToken, @ConfigJson, @PaidUntilUtc);";
                 using (var cmd = new SqlCommand(sql, conn))
                 {
                     cmd.Parameters.AddWithValue("@TenantId", tenant.TenantId);
@@ -366,6 +371,7 @@ WHEN NOT MATCHED THEN
                     cmd.Parameters.AddWithValue("@ApnsToken", (object)tenant.ApnsToken ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@FcmToken", (object)tenant.FcmToken ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@ConfigJson", configJson);
+                    cmd.Parameters.AddWithValue("@PaidUntilUtc", (object)tenant.PaidUntilUtc ?? DBNull.Value);
                     cmd.ExecuteNonQuery();
                 }
             }
@@ -667,6 +673,7 @@ VALUES (@BookingId, @TenantId, @CallerName, @CallerPhone, @CallerEmail, @StartsA
                 ApnsToken = r["ApnsToken"] as string,
                 FcmToken = r["FcmToken"] as string,
                 CreatedAtUtc = Convert.ToDateTime(r["CreatedAtUtc"]),
+                PaidUntilUtc = r["PaidUntilUtc"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["PaidUntilUtc"]),
                 Config = cfg ?? ReceptionistConfigDto.CreateDefault()
             };
         }

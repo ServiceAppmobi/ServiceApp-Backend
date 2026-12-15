@@ -39,6 +39,16 @@ namespace RoyalApps.Areas.api.Controllers
                 ?? string.Empty;
         }
 
+        private static bool HasPaidSubscription(ReceptionistTenantRecord tenant)
+        {
+            if (tenant == null || string.IsNullOrWhiteSpace(tenant.PlanId)) return false;
+            if (string.Equals(tenant.PlanId, "free", StringComparison.OrdinalIgnoreCase)) return false;
+            if (tenant.PaymentFailed) return false;
+            // Legacy paid tenants have no PaidUntilUtc yet; new payments set it (+1 month).
+            if (tenant.PaidUntilUtc.HasValue && tenant.PaidUntilUtc.Value <= DateTime.UtcNow) return false;
+            return tenant.MinutesUsed < tenant.MinutesLimit;
+        }
+
         private bool IsAppApiKeyValid()
         {
             var expected = ConfigurationManager.AppSettings["Api-Key"];
@@ -145,7 +155,21 @@ namespace RoyalApps.Areas.api.Controllers
             {
                 config.Mode = tenant.Config != null && !string.IsNullOrWhiteSpace(tenant.Config.Mode)
                     ? tenant.Config.Mode
-                    : "auto";
+                    : "manual";
+            }
+
+            config.Mode = config.Mode.Trim().ToLowerInvariant();
+            if (config.Mode != "manual" && config.Mode != "auto" && config.Mode != "calendar")
+                return BadRequest("Invalid mode.");
+            // Paid gate: Auto / Auto Calendar require a paid subscription.
+            if (config.Mode != "manual" && !HasPaidSubscription(tenant))
+            {
+                return Content((HttpStatusCode)402, new
+                {
+                    error = "payment_required",
+                    message = "A paid AI Receptionist subscription is required to enable Auto or Auto Calendar mode.",
+                    plan = tenant.PlanId ?? "free"
+                });
             }
 
             tenant.Config = config;
@@ -342,11 +366,11 @@ namespace RoyalApps.Areas.api.Controllers
             var tenant = AuthorizeTenant(tenantId);
             if (tenant == null) return Unauthorized();
             var left = Math.Max(0, tenant.MinutesLimit - tenant.MinutesUsed);
-            var isPaid = !string.Equals(tenant.PlanId, "free", StringComparison.OrdinalIgnoreCase);
+            var isPaid = HasPaidSubscription(tenant);
             return Ok(new ReceptionistUsageDto
             {
-                Allowed = !tenant.PaymentFailed && left > 0,
-                Reason = tenant.PaymentFailed ? "payment_failed" : (left <= 0 ? "minutes_exhausted" : null),
+                Allowed = isPaid,
+                Reason = isPaid ? null : (tenant.PaymentFailed ? "payment_failed" : (left <= 0 && !string.Equals(tenant.PlanId, "free", StringComparison.OrdinalIgnoreCase) ? "minutes_exhausted" : "payment_required")),
                 Plan = tenant.PlanId ?? "free",
                 MinutesUsed = tenant.MinutesUsed,
                 MinutesLeft = left,
@@ -427,6 +451,21 @@ namespace RoyalApps.Areas.api.Controllers
                 {
                     Customer = customerId,
                     Mode = "payment",
+                    Metadata = new Dictionary<string, string>
+                    {
+                        { "tenant_id", tenant.TenantId },
+                        { "plan_id", plan.Id },
+                        { "product", "ai_receptionist" }
+                    },
+                    PaymentIntentData = new SessionPaymentIntentDataOptions
+                    {
+                        Metadata = new Dictionary<string, string>
+                        {
+                            { "tenant_id", tenant.TenantId },
+                            { "plan_id", plan.Id },
+                            { "product", "ai_receptionist" }
+                        }
+                    },
                     SuccessUrl = "serviceapp://billing-success?plan=" + Uri.EscapeDataString(plan.Id),
                     CancelUrl = "serviceapp://receptionist",
                     LineItems = new List<SessionLineItemOptions>
@@ -483,6 +522,7 @@ namespace RoyalApps.Areas.api.Controllers
                     {
                         { "tenant_id", tenant.TenantId },
                         { "plan_id", plan.Id },
+                        { "product", "ai_receptionist" },
                         { "tax_id", req != null ? (req.TaxId ?? "") : "" }
                     }
                 };
@@ -539,11 +579,21 @@ namespace RoyalApps.Areas.api.Controllers
                 StripeConfiguration.ApiKey = GetStripeKey();
                 var piService = new PaymentIntentService();
                 var pi = piService.Get(piId);
-                if (string.Equals(pi.Status, "succeeded", StringComparison.OrdinalIgnoreCase))
+                var metaTenant = pi.Metadata != null && pi.Metadata.ContainsKey("tenant_id") ? pi.Metadata["tenant_id"] : null;
+                var metaPlan = pi.Metadata != null && pi.Metadata.ContainsKey("plan_id") ? pi.Metadata["plan_id"] : null;
+                var metaProduct = pi.Metadata != null && pi.Metadata.ContainsKey("product") ? pi.Metadata["product"] : null;
+                if (string.Equals(pi.Status, "succeeded", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(metaTenant, tenant.TenantId, StringComparison.Ordinal)
+                    && string.Equals(metaPlan, plan.Id, StringComparison.OrdinalIgnoreCase)
+                    && (metaProduct == null || string.Equals(metaProduct, "ai_receptionist", StringComparison.OrdinalIgnoreCase))
+                    && pi.Amount == plan.PriceBrl * 100L
+                    && string.Equals(pi.Currency, "brl", StringComparison.OrdinalIgnoreCase))
                 {
                     tenant.PlanId = plan.Id;
                     tenant.MinutesLimit = plan.Minutes;
+                    tenant.MinutesUsed = 0;
                     tenant.PaymentFailed = false;
+                    tenant.PaidUntilUtc = DateTime.UtcNow.AddMonths(1);
                     tenant.StripeSubscriptionId = pi.Id;
                     ReceptionistStore.Instance.SaveTenant(tenant);
                     return Ok(new { status = "active", plan = plan.Id });
@@ -565,9 +615,60 @@ namespace RoyalApps.Areas.api.Controllers
             if (tenant == null) return Unauthorized();
             tenant.PlanId = "free";
             tenant.MinutesLimit = 15;
+            tenant.PaidUntilUtc = null;
             tenant.StripeSubscriptionId = null;
+            if (tenant.Config != null) tenant.Config.Mode = "manual";
             ReceptionistStore.Instance.SaveTenant(tenant);
             return Ok(new { cancelled = true });
+        }
+
+
+        [HttpPost]
+        [AllowAnonymous]
+        [Route("api/billing/stripe-webhook")]
+        public IHttpActionResult StripeWebhook()
+        {
+            var secret = ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
+            if (string.IsNullOrWhiteSpace(secret) || secret.StartsWith("__"))
+                return Content(HttpStatusCode.ServiceUnavailable, new { error = "webhook_secret_not_configured" });
+            var json = Request.Content.ReadAsStringAsync().Result;
+            IEnumerable<string> sigVals;
+            var signature = Request.Headers.TryGetValues("Stripe-Signature", out sigVals) ? sigVals.FirstOrDefault() : null;
+            try
+            {
+                var stripeEvent = EventUtility.ConstructEvent(json, signature, secret);
+                var pi = stripeEvent.Data.Object as PaymentIntent;
+                if (pi != null && pi.Metadata != null && pi.Metadata.ContainsKey("tenant_id")
+                    && pi.Metadata.ContainsKey("plan_id"))
+                {
+                    var tenant = ReceptionistStore.Instance.GetTenant(pi.Metadata["tenant_id"]);
+                    var plan = FindPlan(pi.Metadata["plan_id"]);
+                    if (tenant != null && plan != null && pi.Amount == plan.PriceBrl * 100L)
+                    {
+                        if (stripeEvent.Type == Events.PaymentIntentSucceeded)
+                        {
+                            tenant.PlanId = plan.Id;
+                            tenant.MinutesLimit = plan.Minutes;
+                            tenant.MinutesUsed = 0;
+                            tenant.PaymentFailed = false;
+                            tenant.PaidUntilUtc = DateTime.UtcNow.AddMonths(1);
+                            tenant.StripeSubscriptionId = pi.Id;
+                            ReceptionistStore.Instance.SaveTenant(tenant);
+                        }
+                        else if (stripeEvent.Type == Events.PaymentIntentPaymentFailed)
+                        {
+                            tenant.PaymentFailed = true;
+                            if (tenant.Config != null) tenant.Config.Mode = "manual";
+                            ReceptionistStore.Instance.SaveTenant(tenant);
+                        }
+                    }
+                }
+                return Ok();
+            }
+            catch (StripeException ex)
+            {
+                return BadRequest(ex.Message);
+            }
         }
 
         // =========================================================================
@@ -598,15 +699,19 @@ namespace RoyalApps.Areas.api.Controllers
                 tenant = ReceptionistStore.Instance.ProvisionOrGetByOwner("default-twilio", "ServiceApp", "", toNumber, "pt-BR");
             }
 
-            // If owner paused AI (manual mode) and has a transfer number, dial owner directly
-            if (tenant.Config != null &&
-                string.Equals(tenant.Config.Mode, "manual", StringComparison.OrdinalIgnoreCase) &&
-                !string.IsNullOrWhiteSpace(tenant.Config.TransferNumber))
+            // Paid gate + manual mode: AI answers only in Auto/Auto Calendar with a paid subscription.
+            var aiAllowed = HasPaidSubscription(tenant) && tenant.Config != null &&
+                !string.Equals(tenant.Config.Mode, "manual", StringComparison.OrdinalIgnoreCase);
+            if (!aiAllowed)
             {
-                var dialTwiml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Dial>"
-                    + SecurityElement.Escape(tenant.Config.TransferNumber)
-                    + "</Dial></Response>";
-                return XmlResponse(dialTwiml);
+                if (tenant.Config != null && !string.IsNullOrWhiteSpace(tenant.Config.TransferNumber))
+                {
+                    var dialTwiml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Dial>"
+                        + SecurityElement.Escape(tenant.Config.TransferNumber)
+                        + "</Dial></Response>";
+                    return XmlResponse(dialTwiml);
+                }
+                return XmlResponse("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup/></Response>");
             }
 
             var host = Request.RequestUri.Authority;
