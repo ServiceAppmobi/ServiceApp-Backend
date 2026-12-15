@@ -73,5 +73,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: serviceapp-backend-${{ github.sha }}
-          path: artifact/RoyalApps
+          path: RoyalApps/obj/Release/Package
           if-no-files-found: error
