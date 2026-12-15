@@ -67,7 +67,7 @@ jobs:
         run: msbuild iZarzadca.sln /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=false
 
       - name: Publish mobile API
-        run: msbuild RoyalApps/iZarzadca.csproj /m /p:Configuration=Release /p:Platform=AnyCPU /p:VSToolsPath="C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0" /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps" /p:DeleteExistingFiles=true /p:PrecompileBeforePublish=true /p:EnableUpdateable=false /p:UseMerge=false
+        run: msbuild RoyalApps/iZarzadca.csproj /m /p:Configuration=Release /p:Platform=AnyCPU /p:VSToolsPath="C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0" /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps" /p:DeleteExistingFiles=true /p:UseMerge=false
 
       - name: Package EB bundle
         run: pwsh deploy/package-eb.ps1 -PackageTmp artifact/RoyalApps -Out serviceapp-eb.zip
