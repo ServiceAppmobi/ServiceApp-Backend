@@ -58,7 +58,7 @@ foreach ($key in @("Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","Twil
 # EU production values in bundle regardless of repo CA/dev variant.
 ($config.configuration.appSettings.add | Where-Object { $_.key -eq "apnsEnviroment" }).value = "Production"
 $compilation = $config.configuration.'system.web'.compilation
-if ($compilation) { $compilation.debug = "false" }
+if ($compilation) { $compilation.SetAttribute("debug", "false") }
 $config.Save($webConfigPath)
 
 Compress-Archive -Path (Join-Path $site "*") -DestinationPath (Join-Path $stage "site.zip")
