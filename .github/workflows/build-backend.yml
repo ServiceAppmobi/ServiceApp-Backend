@@ -67,11 +67,21 @@ jobs:
         run: msbuild iZarzadca.sln /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=false
 
       - name: Publish mobile API
-        run: msbuild RoyalApps/iZarzadca.csproj /m /p:Configuration=Release /p:Platform=AnyCPU /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps"
+        run: msbuild RoyalApps/iZarzadca.csproj /m /p:Configuration=Release /p:Platform=AnyCPU /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps" /p:PrecompileBeforePublish=true /p:EnableUpdateable=false
+
+      - name: Package EB bundle
+        run: pwsh deploy/package-eb.ps1 -PackageTmp artifact/RoyalApps -Out serviceapp-eb.zip
 
       - name: Upload publish artifact
         uses: actions/upload-artifact@v4
         with:
           name: serviceapp-backend-${{ github.sha }}
-          path: RoyalApps/obj/Release/Package
+          path: artifact/RoyalApps
+          if-no-files-found: error
+
+      - name: Upload EB package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: serviceapp-eb
+          path: serviceapp-eb.zip
           if-no-files-found: error
