@@ -78,6 +78,16 @@ jobs:
       - name: Publish mobile API
         run: msbuild RoyalApps/iZarzadca.csproj /m "/t:Build;WebPublish" /p:Configuration=Release /p:Platform=AnyCPU /p:VSToolsPath="C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Microsoft\VisualStudio\v17.0" /p:DeployOnBuild=true /p:WebPublishMethod=FileSystem /p:PublishUrl="${{ github.workspace }}\artifact\RoyalApps" /p:DeleteExistingFiles=true /p:UseMerge=false
 
+      - name: Replace Web.config placeholders
+        shell: pwsh
+        run: |
+          $path = "artifact/RoyalApps/Web.config"
+          $content = Get-Content $path -Raw
+          $count = ([regex]::Matches($content, '__[A-Za-z0-9_]+__')).Count
+          $content = $content -replace '__[A-Za-z0-9_]+__', 'REPLACE_ON_SERVER'
+          Set-Content $path $content -NoNewline
+          Write-Host "Replaced $count placeholder(s) in $path"
+
       - name: List artifact folder
         if: always()
         shell: pwsh
