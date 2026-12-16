@@ -148,6 +148,9 @@ namespace RoyalApps.Areas.api.Receptionist
 
         [JsonProperty("language")]
         public string Language { get; set; }
+
+        [JsonProperty("country")]
+        public string Country { get; set; }
     }
 
     public class ReceptionistTranscriptLineDto
@@ -262,6 +265,49 @@ namespace RoyalApps.Areas.api.Receptionist
 
         [JsonProperty("minutes")]
         public int Minutes { get; set; }
+
+        // Existing live Stripe recurring Price (non-secret). Monthly interval.
+        [JsonProperty("stripe_price_id")]
+        public string StripePriceId { get; set; }
+
+        [JsonProperty("interval")]
+        public string Interval { get; set; }
+
+        // Country/currency-aware catalog (all Receptionist countries).
+        // Country is the requested ISO country; Region is the pricing region it maps to.
+        [JsonProperty("country")]
+        public string Country { get; set; }
+
+        [JsonProperty("region")]
+        public string Region { get; set; }
+
+        // Stripe tier name: "starter" | "pro" | "scale" (Id "business" == tier "scale").
+        [JsonProperty("tier")]
+        public string Tier { get; set; }
+
+        [JsonProperty("currency")]
+        public string Currency { get; set; }
+
+        // Major units charged monthly (e.g. 97 for R$97, 24900 for CLP 24,900).
+        [JsonProperty("amount")]
+        public decimal Amount { get; set; }
+
+        // Minor units charged by Stripe for this price (CLP is zero-decimal:
+        // AmountMinor == Amount there; elsewhere AmountMinor == Amount * 100).
+        [JsonProperty("amount_minor")]
+        public long AmountMinor { get; set; }
+
+        // Alias of StripePriceId under the name newer clients expect.
+        [JsonProperty("priceId")]
+        public string PriceId
+        {
+            get { return StripePriceId; }
+            set { StripePriceId = value; }
+        }
+
+        // Receptionist language options offered in this region (ISO 639-1).
+        [JsonProperty("languages")]
+        public List<string> Languages { get; set; }
     }
 
     public class ReceptionistUsageDto
@@ -286,6 +332,21 @@ namespace RoyalApps.Areas.api.Receptionist
 
         [JsonProperty("payment_failed")]
         public bool PaymentFailed { get; set; }
+
+        [JsonProperty("subscription_status")]
+        public string SubscriptionStatus { get; set; }
+
+        [JsonProperty("paid_until_utc")]
+        public DateTime? PaidUntilUtc { get; set; }
+
+        [JsonProperty("cancel_at_period_end")]
+        public bool CancelAtPeriodEnd { get; set; }
+
+        [JsonProperty("country")]
+        public string Country { get; set; }
+
+        [JsonProperty("region")]
+        public string Region { get; set; }
     }
 
     public class ReceptionistVoiceOptionDto
@@ -356,6 +417,9 @@ namespace RoyalApps.Areas.api.Receptionist
         [JsonProperty("plan")]
         public string Plan { get; set; }
 
+        [JsonProperty("country")]
+        public string Country { get; set; }
+
         [JsonProperty("email")]
         public string Email { get; set; }
     }
@@ -385,6 +449,9 @@ namespace RoyalApps.Areas.api.Receptionist
 
         [JsonProperty("plan")]
         public string Plan { get; set; }
+
+        [JsonProperty("country")]
+        public string Country { get; set; }
     }
 
     public class ReceptionistTenantRecord
@@ -398,6 +465,12 @@ namespace RoyalApps.Areas.api.Receptionist
         public int MinutesLimit { get; set; }
         public string StripeCustomerId { get; set; }
         public string StripeSubscriptionId { get; set; }
+        public string StripePriceId { get; set; }
+        public string Country { get; set; }
+        public string Region { get; set; }
+        public string SubscriptionStatus { get; set; }
+        public DateTime? CurrentPeriodEndUtc { get; set; }
+        public bool CancelAtPeriodEnd { get; set; }
         public bool PaymentFailed { get; set; }
         public string ApnsToken { get; set; }
         public string FcmToken { get; set; }

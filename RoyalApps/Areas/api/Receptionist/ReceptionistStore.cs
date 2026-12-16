@@ -32,22 +32,184 @@ namespace RoyalApps.Areas.api.Receptionist
         private readonly ConcurrentDictionary<string, List<ReceptionistBookingDto>> _memBookings =
             new ConcurrentDictionary<string, List<ReceptionistBookingDto>>(StringComparer.OrdinalIgnoreCase);
 
+        // Authoritative catalog: the 42 EXISTING live Stripe monthly Prices
+        // (14 regions x starter/pro/scale, 100/300/800 minutes), embedded as
+        // constants. Price IDs are not secret. App plan Id "business" is the
+        // Stripe "Scale" tier. LATAM_USD prices are the Stripe products named
+        // "Central America & Caribbean" and are also used, in USD, for the
+        // South-American countries without their own price (AR BO EC PY VE).
+        private static ReceptionistPlanDto Plan(string region, string tier, string name, int minutes,
+            string priceId, string currency, long amountMinor, decimal amount)
+        {
+            return new ReceptionistPlanDto
+            {
+                Id = tier == "scale" ? "business" : tier,
+                Name = name,
+                Tier = tier,
+                // Legacy field: only meaningful for BR; 0 elsewhere so old
+                // clients never display a foreign amount as BRL.
+                PriceBrl = region == "BR" ? (int)amount : 0,
+                Minutes = minutes,
+                StripePriceId = priceId,
+                Interval = "month",
+                Country = region.Length == 2 ? region : null,
+                Region = region,
+                Currency = currency,
+                Amount = amount,
+                AmountMinor = amountMinor,
+                Languages = LanguagesForRegion(region)
+            };
+        }
+
         public static readonly List<ReceptionistPlanDto> Plans = new List<ReceptionistPlanDto>
         {
-            new ReceptionistPlanDto { Id = "starter", Name = "Starter", PriceBrl = 99, Minutes = 120 },
-            new ReceptionistPlanDto { Id = "pro", Name = "Pro", PriceBrl = 199, Minutes = 400 },
-            new ReceptionistPlanDto { Id = "business", Name = "Business", PriceBrl = 399, Minutes = 1200 }
+            Plan("BR", "starter", "Starter", 100, "price_1UjolIJfsGTuLiItSPrghggm", "brl", 9700L, 97m),
+            Plan("BR", "pro", "Pro", 300, "price_1UjolJJfsGTuLiItEd0EgcGK", "brl", 19700L, 197m),
+            Plan("BR", "scale", "Business", 800, "price_1UjolKJfsGTuLiIttHNspO5l", "brl", 39700L, 397m),
+            Plan("CA", "starter", "Starter", 100, "price_1UkZ2oJfsGTuLiItgpsbOJz7", "cad", 6900L, 69m),
+            Plan("CA", "pro", "Pro", 300, "price_1UkZ2oJfsGTuLiIthLoWMpGZ", "cad", 13900L, 139m),
+            Plan("CA", "scale", "Business", 800, "price_1UkZ2pJfsGTuLiItj40hWWd2", "cad", 26900L, 269m),
+            Plan("CL", "starter", "Starter", 100, "price_1UkZ3zJfsGTuLiIt1PTBfohc", "clp", 24900L, 24900m),
+            Plan("CL", "pro", "Pro", 300, "price_1UkZ40JfsGTuLiItaluliUAX", "clp", 49900L, 49900m),
+            Plan("CL", "scale", "Business", 800, "price_1UkZ41JfsGTuLiIttD5GBJgn", "clp", 99900L, 99900m),
+            Plan("CO", "starter", "Starter", 100, "price_1UkZ43JfsGTuLiIth2wsmYJ1", "cop", 7990000L, 79900m),
+            Plan("CO", "pro", "Pro", 300, "price_1UkZ44JfsGTuLiIt28x1ct1p", "cop", 15990000L, 159900m),
+            Plan("CO", "scale", "Business", 800, "price_1UkZ44JfsGTuLiItpmXY1z55", "cop", 31990000L, 319900m),
+            Plan("EU_EAST", "starter", "Starter", 100, "price_1UkZ5JJfsGTuLiItOtKbWgN9", "eur", 1900L, 19m),
+            Plan("EU_EAST", "pro", "Pro", 300, "price_1UkZ5JJfsGTuLiItcjmbBH5a", "eur", 3900L, 39m),
+            Plan("EU_EAST", "scale", "Business", 800, "price_1UkZ5KJfsGTuLiIt1JBNzYQr", "eur", 7900L, 79m),
+            Plan("EU_WEST", "starter", "Starter", 100, "price_1UkZ49JfsGTuLiItALDaj4cb", "eur", 2900L, 29m),
+            Plan("EU_WEST", "pro", "Pro", 300, "price_1UkZ49JfsGTuLiItPqBupzPD", "eur", 5900L, 59m),
+            Plan("EU_WEST", "scale", "Business", 800, "price_1UkZ4AJfsGTuLiItH1VWzToV", "eur", 11900L, 119m),
+            Plan("GB", "starter", "Starter", 100, "price_1UkZ4BJfsGTuLiIt2E6Evhkk", "gbp", 2900L, 29m),
+            Plan("GB", "pro", "Pro", 300, "price_1UkZ5IJfsGTuLiIt8uUYlRoy", "gbp", 5900L, 59m),
+            Plan("GB", "scale", "Business", 800, "price_1UkZ5IJfsGTuLiItwtte07WJ", "gbp", 11900L, 119m),
+            Plan("LATAM_USD", "starter", "Starter", 100, "price_1UkZ3xJfsGTuLiItE77sT8xt", "usd", 2900L, 29m),
+            Plan("LATAM_USD", "pro", "Pro", 300, "price_1UkZ3yJfsGTuLiItEaAopHnH", "usd", 5900L, 59m),
+            Plan("LATAM_USD", "scale", "Business", 800, "price_1UkZ3zJfsGTuLiItm0yKapEH", "usd", 11900L, 119m),
+            Plan("MX", "starter", "Starter", 100, "price_1UkZ2qJfsGTuLiIt5bsiMhIf", "mxn", 49900L, 499m),
+            Plan("MX", "pro", "Pro", 300, "price_1UkZ2qJfsGTuLiItBDb5C9l6", "mxn", 99900L, 999m),
+            Plan("MX", "scale", "Business", 800, "price_1UkZ2rJfsGTuLiItaApuCbSu", "mxn", 199900L, 1999m),
+            Plan("PE", "starter", "Starter", 100, "price_1UkZ45JfsGTuLiItXM47jxxy", "pen", 6900L, 69m),
+            Plan("PE", "pro", "Pro", 300, "price_1UkZ46JfsGTuLiItDjrNuJuK", "pen", 13900L, 139m),
+            Plan("PE", "scale", "Business", 800, "price_1UkZ46JfsGTuLiIt15yhx5qJ", "pen", 27900L, 279m),
+            Plan("PL", "starter", "Starter", 100, "price_1UkZ47JfsGTuLiItYql4CUPf", "pln", 9900L, 99m),
+            Plan("PL", "pro", "Pro", 300, "price_1UkZ47JfsGTuLiIttMi1QE8v", "pln", 19900L, 199m),
+            Plan("PL", "scale", "Business", 800, "price_1UkZ48JfsGTuLiItiGQ5vgmV", "pln", 39900L, 399m),
+            Plan("US", "starter", "Starter", 100, "price_1UkZ2mJfsGTuLiItq3K5gvPy", "usd", 4900L, 49m),
+            Plan("US", "pro", "Pro", 300, "price_1UkZ2nJfsGTuLiIts1Kmhckk", "usd", 9900L, 99m),
+            Plan("US", "scale", "Business", 800, "price_1UkZ2nJfsGTuLiIt5FNNmgv0", "usd", 19900L, 199m),
+            Plan("UY", "starter", "Starter", 100, "price_1UkZ41JfsGTuLiItlZXI54zz", "uyu", 99000L, 990m),
+            Plan("UY", "pro", "Pro", 300, "price_1UkZ42JfsGTuLiIt6WVUCb3L", "uyu", 199000L, 1990m),
+            Plan("UY", "scale", "Business", 800, "price_1UkZ42JfsGTuLiItMetJWPCw", "uyu", 399000L, 3990m),
+            Plan("WORLD_MID", "starter", "Starter", 100, "price_1UkZ5LJfsGTuLiItvh7ju48M", "usd", 1900L, 19m),
+            Plan("WORLD_MID", "pro", "Pro", 300, "price_1UkZ5LJfsGTuLiItY5a808az", "usd", 3900L, 39m),
+            Plan("WORLD_MID", "scale", "Business", 800, "price_1UkZ5MJfsGTuLiItb6CwaL9o", "usd", 7900L, 79m),
         };
+
+        // Country -> pricing region. Specific-country regions: BR CA CL CO GB
+        // MX PE PL US UY. PL is specific and therefore NOT in EU_EAST.
+        // LATAM_USD: Central America & Caribbean (BZ CR CU DO GT HN HT JM NI
+        // PA PR SV TT BS BB) plus AR BO EC PY VE, billed in USD because they
+        // have no own-currency Stripe price. WORLD_MID is the fallback for
+        // every other ISO country.
+        private static readonly HashSet<string> SpecificRegions = new HashSet<string>
+            { "BR", "CA", "CL", "CO", "GB", "MX", "PE", "PL", "US", "UY" };
+        private static readonly HashSet<string> EuWestCountries = new HashSet<string>
+            { "AT", "BE", "DE", "ES", "FI", "FR", "GR", "IE", "IT", "LU", "MT", "NL", "PT", "CY" };
+        private static readonly HashSet<string> EuEastCountries = new HashSet<string>
+            { "AL", "BA", "BG", "BY", "CZ", "EE", "HR", "HU", "LT", "LV", "MD", "ME", "MK", "RO", "RS", "SI", "SK", "UA" };
+        private static readonly HashSet<string> LatamUsdCountries = new HashSet<string>
+            { "BZ", "CR", "CU", "DO", "GT", "HN", "HT", "JM", "NI", "PA", "PR", "SV", "TT", "BS", "BB",
+              "AR", "BO", "EC", "PY", "VE" };
+
+        public static string NormalizeCountry(string country)
+        {
+            if (string.IsNullOrWhiteSpace(country)) return null;
+            var c = country.Trim().ToUpperInvariant();
+            return c.Length == 2 && c.All(char.IsLetter) ? c : null;
+        }
+
+        public static string RegionForCountry(string country)
+        {
+            // No country supplied: BR, for back-compat with existing clients.
+            if (string.IsNullOrWhiteSpace(country)) return "BR";
+            var c = NormalizeCountry(country);
+            if (c == null) return "WORLD_MID";
+            if (SpecificRegions.Contains(c)) return c;
+            if (EuWestCountries.Contains(c)) return "EU_WEST";
+            if (EuEastCountries.Contains(c)) return "EU_EAST";
+            if (LatamUsdCountries.Contains(c)) return "LATAM_USD";
+            return "WORLD_MID";
+        }
+
+        public static List<string> LanguagesForRegion(string region)
+        {
+            switch ((region ?? "").ToUpperInvariant())
+            {
+                case "BR": return new List<string> { "pt" };
+                case "CA": return new List<string> { "en", "fr" };
+                case "CL":
+                case "CO":
+                case "MX":
+                case "PE":
+                case "UY":
+                case "LATAM_USD": return new List<string> { "es" };
+                case "PL": return new List<string> { "pl" };
+                case "GB": return new List<string> { "en" };
+                case "US": return new List<string> { "en", "es" };
+                case "EU_WEST": return new List<string> { "en", "de", "fr", "es", "it", "nl", "pt" };
+                case "EU_EAST": return new List<string> { "en", "pl", "de" };
+                default: return new List<string> { "en" }; // WORLD_MID
+            }
+        }
+
+        private static ReceptionistPlanDto CloneForCountry(ReceptionistPlanDto p, string country)
+        {
+            return new ReceptionistPlanDto
+            {
+                Id = p.Id, Name = p.Name, Tier = p.Tier, PriceBrl = p.PriceBrl,
+                Minutes = p.Minutes, StripePriceId = p.StripePriceId, Interval = p.Interval,
+                Country = country, Region = p.Region, Currency = p.Currency,
+                Amount = p.Amount, AmountMinor = p.AmountMinor,
+                Languages = new List<string>(p.Languages)
+            };
+        }
+
+        // Plans for a country (default BR for back-compat). Returns clones so
+        // per-request Country never mutates the shared catalog.
+        public static List<ReceptionistPlanDto> PlansForCountry(string country)
+        {
+            var region = RegionForCountry(country);
+            var c = NormalizeCountry(country) ?? "BR";
+            return Plans.Where(p => p.Region == region)
+                        .Select(p => CloneForCountry(p, c)).ToList();
+        }
+
+        public static ReceptionistPlanDto FindPlan(string planId, string country)
+        {
+            if (string.IsNullOrWhiteSpace(planId)) return null;
+            var id = planId.Trim().ToLowerInvariant();
+            if (id == "scale") id = "business";
+            return PlansForCountry(country).FirstOrDefault(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public static ReceptionistPlanDto FindPlanByPriceId(string priceId)
+        {
+            if (string.IsNullOrWhiteSpace(priceId)) return null;
+            var plan = Plans.FirstOrDefault(p => string.Equals(p.StripePriceId, priceId, StringComparison.Ordinal));
+            return plan == null ? null : CloneForCountry(plan, plan.Country);
+        }
 
         public static readonly List<ReceptionistVoiceOptionDto> CuratedVoices = new List<ReceptionistVoiceOptionDto>
         {
-            new ReceptionistVoiceOptionDto { Id = "Aoede", Name = "Sofia (Aoede) — Warm & Natural", Gender = "female", Style = "warm", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "pl-PL" } },
-            new ReceptionistVoiceOptionDto { Id = "Kore", Name = "Clara (Kore) — Clear & Professional", Gender = "female", Style = "professional", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "pl-PL" } },
-            new ReceptionistVoiceOptionDto { Id = "Leda", Name = "Elena (Leda) — Friendly & Energetic", Gender = "female", Style = "friendly", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "pl-PL" } },
-            new ReceptionistVoiceOptionDto { Id = "Zephyr", Name = "Maya (Zephyr) — Calm & Empathetic", Gender = "female", Style = "calm", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "pl-PL" } },
-            new ReceptionistVoiceOptionDto { Id = "Puck", Name = "Lucas (Puck) — Upbeat & Conversational", Gender = "male", Style = "friendly", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "pl-PL" } },
-            new ReceptionistVoiceOptionDto { Id = "Charon", Name = "Mateo (Charon) — Deep & Confident", Gender = "male", Style = "professional", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "pl-PL" } },
-            new ReceptionistVoiceOptionDto { Id = "Fenrir", Name = "Rafael (Fenrir) — Direct & Steady", Gender = "male", Style = "calm", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "pl-PL" } }
+            new ReceptionistVoiceOptionDto { Id = "Aoede", Name = "Sofia (Aoede) — Warm & Natural", Gender = "female", Style = "warm", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "fr-FR", "pl-PL", "de-DE", "it-IT", "nl-NL" } },
+            new ReceptionistVoiceOptionDto { Id = "Kore", Name = "Clara (Kore) — Clear & Professional", Gender = "female", Style = "professional", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "fr-FR", "pl-PL", "de-DE", "it-IT", "nl-NL" } },
+            new ReceptionistVoiceOptionDto { Id = "Leda", Name = "Elena (Leda) — Friendly & Energetic", Gender = "female", Style = "friendly", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "fr-FR", "pl-PL", "de-DE", "it-IT", "nl-NL" } },
+            new ReceptionistVoiceOptionDto { Id = "Zephyr", Name = "Maya (Zephyr) — Calm & Empathetic", Gender = "female", Style = "calm", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "fr-FR", "pl-PL", "de-DE", "it-IT", "nl-NL" } },
+            new ReceptionistVoiceOptionDto { Id = "Puck", Name = "Lucas (Puck) — Upbeat & Conversational", Gender = "male", Style = "friendly", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "fr-FR", "pl-PL", "de-DE", "it-IT", "nl-NL" } },
+            new ReceptionistVoiceOptionDto { Id = "Charon", Name = "Mateo (Charon) — Deep & Confident", Gender = "male", Style = "professional", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "fr-FR", "pl-PL", "de-DE", "it-IT", "nl-NL" } },
+            new ReceptionistVoiceOptionDto { Id = "Fenrir", Name = "Rafael (Fenrir) — Direct & Steady", Gender = "male", Style = "calm", Languages = new List<string> { "pt-BR", "es-ES", "en-US", "fr-FR", "pl-PL", "de-DE", "it-IT", "nl-NL" } }
         };
 
         private ReceptionistStore() { }
@@ -112,6 +274,22 @@ END
 
 IF COL_LENGTH('dbo.ReceptionistTenants', 'PaidUntilUtc') IS NULL
     ALTER TABLE dbo.ReceptionistTenants ADD PaidUntilUtc DATETIME2 NULL;
+IF COL_LENGTH('dbo.ReceptionistTenants', 'StripePriceId') IS NULL
+    ALTER TABLE dbo.ReceptionistTenants ADD StripePriceId NVARCHAR(128) NULL;
+IF COL_LENGTH('dbo.ReceptionistTenants', 'SubscriptionStatus') IS NULL
+    ALTER TABLE dbo.ReceptionistTenants ADD SubscriptionStatus NVARCHAR(64) NULL;
+IF COL_LENGTH('dbo.ReceptionistTenants', 'CurrentPeriodEndUtc') IS NULL
+    ALTER TABLE dbo.ReceptionistTenants ADD CurrentPeriodEndUtc DATETIME2 NULL;
+IF COL_LENGTH('dbo.ReceptionistTenants', 'CancelAtPeriodEnd') IS NULL
+    ALTER TABLE dbo.ReceptionistTenants ADD CancelAtPeriodEnd BIT NOT NULL DEFAULT 0;
+IF COL_LENGTH('dbo.ReceptionistTenants', 'Country') IS NULL
+    ALTER TABLE dbo.ReceptionistTenants ADD Country NVARCHAR(8) NULL;
+IF COL_LENGTH('dbo.ReceptionistTenants', 'Region') IS NULL
+    ALTER TABLE dbo.ReceptionistTenants ADD Region NVARCHAR(16) NULL;
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ReceptionistTenants_StripeSubscription' AND object_id = OBJECT_ID('dbo.ReceptionistTenants'))
+    CREATE INDEX IX_ReceptionistTenants_StripeSubscription ON dbo.ReceptionistTenants(StripeSubscriptionId);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ReceptionistTenants_StripeCustomer' AND object_id = OBJECT_ID('dbo.ReceptionistTenants'))
+    CREATE INDEX IX_ReceptionistTenants_StripeCustomer ON dbo.ReceptionistTenants(StripeCustomerId);
 
 IF OBJECT_ID('dbo.ReceptionistCalls', 'U') IS NULL
 BEGIN
@@ -347,6 +525,12 @@ WHEN MATCHED THEN
         MinutesLimit = @MinutesLimit,
         StripeCustomerId = @StripeCustomerId,
         StripeSubscriptionId = @StripeSubscriptionId,
+        StripePriceId = @StripePriceId,
+        SubscriptionStatus = @SubscriptionStatus,
+        CurrentPeriodEndUtc = @CurrentPeriodEndUtc,
+        CancelAtPeriodEnd = @CancelAtPeriodEnd,
+        Country = @Country,
+        Region = @Region,
         PaymentFailed = @PaymentFailed,
         ApnsToken = @ApnsToken,
         FcmToken = @FcmToken,
@@ -354,8 +538,8 @@ WHEN MATCHED THEN
         PaidUntilUtc = @PaidUntilUtc,
         UpdatedAtUtc = SYSUTCDATETIME()
 WHEN NOT MATCHED THEN
-    INSERT (TenantId, OwnerUserId, ApiKey, TwilioNumber, PlanId, MinutesUsed, MinutesLimit, StripeCustomerId, StripeSubscriptionId, PaymentFailed, ApnsToken, FcmToken, ConfigJson, PaidUntilUtc)
-    VALUES (@TenantId, @OwnerUserId, @ApiKey, @TwilioNumber, @PlanId, @MinutesUsed, @MinutesLimit, @StripeCustomerId, @StripeSubscriptionId, @PaymentFailed, @ApnsToken, @FcmToken, @ConfigJson, @PaidUntilUtc);";
+    INSERT (TenantId, OwnerUserId, ApiKey, TwilioNumber, PlanId, MinutesUsed, MinutesLimit, StripeCustomerId, StripeSubscriptionId, StripePriceId, SubscriptionStatus, CurrentPeriodEndUtc, CancelAtPeriodEnd, Country, Region, PaymentFailed, ApnsToken, FcmToken, ConfigJson, PaidUntilUtc)
+    VALUES (@TenantId, @OwnerUserId, @ApiKey, @TwilioNumber, @PlanId, @MinutesUsed, @MinutesLimit, @StripeCustomerId, @StripeSubscriptionId, @StripePriceId, @SubscriptionStatus, @CurrentPeriodEndUtc, @CancelAtPeriodEnd, @Country, @Region, @PaymentFailed, @ApnsToken, @FcmToken, @ConfigJson, @PaidUntilUtc);";
                 using (var cmd = new SqlCommand(sql, conn))
                 {
                     cmd.Parameters.AddWithValue("@TenantId", tenant.TenantId);
@@ -367,6 +551,12 @@ WHEN NOT MATCHED THEN
                     cmd.Parameters.AddWithValue("@MinutesLimit", tenant.MinutesLimit);
                     cmd.Parameters.AddWithValue("@StripeCustomerId", (object)tenant.StripeCustomerId ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@StripeSubscriptionId", (object)tenant.StripeSubscriptionId ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@StripePriceId", (object)tenant.StripePriceId ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@SubscriptionStatus", (object)tenant.SubscriptionStatus ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@CurrentPeriodEndUtc", (object)tenant.CurrentPeriodEndUtc ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@CancelAtPeriodEnd", tenant.CancelAtPeriodEnd);
+                    cmd.Parameters.AddWithValue("@Country", (object)tenant.Country ?? DBNull.Value);
+                    cmd.Parameters.AddWithValue("@Region", (object)tenant.Region ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@PaymentFailed", tenant.PaymentFailed);
                     cmd.Parameters.AddWithValue("@ApnsToken", (object)tenant.ApnsToken ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@FcmToken", (object)tenant.FcmToken ?? DBNull.Value);
@@ -649,6 +839,47 @@ VALUES (@BookingId, @TenantId, @CallerName, @CallerPhone, @CallerEmail, @StartsA
             return result;
         }
 
+        private static bool HasColumn(IDataRecord r, string name)
+        {
+            for (var i = 0; i < r.FieldCount; i++)
+                if (string.Equals(r.GetName(i), name, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        public ReceptionistTenantRecord FindTenantByStripeSubscriptionId(string subscriptionId)
+        {
+            if (string.IsNullOrWhiteSpace(subscriptionId)) return null;
+            EnsureSchema();
+            if (!_sqlAvailable)
+                return _memTenants.Values.FirstOrDefault(t => string.Equals(t.StripeSubscriptionId, subscriptionId, StringComparison.Ordinal));
+            using (var conn = new SqlConnection(GetConnectionString()))
+            {
+                conn.Open();
+                using (var cmd = new SqlCommand("SELECT TOP 1 * FROM dbo.ReceptionistTenants WHERE StripeSubscriptionId = @id", conn))
+                {
+                    cmd.Parameters.AddWithValue("@id", subscriptionId);
+                    using (var r = cmd.ExecuteReader()) { return r.Read() ? ReadTenant(r) : null; }
+                }
+            }
+        }
+
+        public ReceptionistTenantRecord FindTenantByStripeCustomerId(string customerId)
+        {
+            if (string.IsNullOrWhiteSpace(customerId)) return null;
+            EnsureSchema();
+            if (!_sqlAvailable)
+                return _memTenants.Values.FirstOrDefault(t => string.Equals(t.StripeCustomerId, customerId, StringComparison.Ordinal));
+            using (var conn = new SqlConnection(GetConnectionString()))
+            {
+                conn.Open();
+                using (var cmd = new SqlCommand("SELECT TOP 1 * FROM dbo.ReceptionistTenants WHERE StripeCustomerId = @id", conn))
+                {
+                    cmd.Parameters.AddWithValue("@id", customerId);
+                    using (var r = cmd.ExecuteReader()) { return r.Read() ? ReadTenant(r) : null; }
+                }
+            }
+        }
+
         private static ReceptionistTenantRecord ReadTenant(IDataRecord r)
         {
             var cfgJson = r["ConfigJson"] as string;
@@ -669,6 +900,12 @@ VALUES (@BookingId, @TenantId, @CallerName, @CallerPhone, @CallerEmail, @StartsA
                 MinutesLimit = Convert.ToInt32(r["MinutesLimit"]),
                 StripeCustomerId = r["StripeCustomerId"] as string,
                 StripeSubscriptionId = r["StripeSubscriptionId"] as string,
+                StripePriceId = HasColumn(r, "StripePriceId") ? r["StripePriceId"] as string : null,
+                SubscriptionStatus = HasColumn(r, "SubscriptionStatus") ? r["SubscriptionStatus"] as string : null,
+                CurrentPeriodEndUtc = HasColumn(r, "CurrentPeriodEndUtc") && r["CurrentPeriodEndUtc"] != DBNull.Value ? Convert.ToDateTime(r["CurrentPeriodEndUtc"]) : (DateTime?)null,
+                CancelAtPeriodEnd = HasColumn(r, "CancelAtPeriodEnd") && r["CancelAtPeriodEnd"] != DBNull.Value && Convert.ToBoolean(r["CancelAtPeriodEnd"]),
+                Country = HasColumn(r, "Country") ? r["Country"] as string : null,
+                Region = HasColumn(r, "Region") ? r["Region"] as string : null,
                 PaymentFailed = Convert.ToBoolean(r["PaymentFailed"]),
                 ApnsToken = r["ApnsToken"] as string,
                 FcmToken = r["FcmToken"] as string,
@@ -690,7 +927,11 @@ VALUES (@BookingId, @TenantId, @CallerName, @CallerPhone, @CallerEmail, @StartsA
             var l = lang.Trim().ToLowerInvariant();
             if (l.StartsWith("pt")) return "pt-BR";
             if (l.StartsWith("es")) return "es-ES";
+            if (l.StartsWith("fr")) return "fr-FR";
             if (l.StartsWith("pl")) return "pl-PL";
+            if (l.StartsWith("de")) return "de-DE";
+            if (l.StartsWith("it")) return "it-IT";
+            if (l.StartsWith("nl")) return "nl-NL";
             if (l.StartsWith("en")) return "en-US";
             return lang.Trim();
         }
