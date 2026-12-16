@@ -12,10 +12,13 @@ $ErrorActionPreference = "Stop"
 
 # Keys whose values must come from live (secrets / environment-specific), never from repo/CI empties.
 $preserveAppSettings = @(
-  "Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","TwilioAccountSid",
+  "Stripe_Account","Stripe_Webhook_Secret","Stripe_Secret_Key","GoogleAPIkey","TwilioAuthToken","TwilioAccountSid",
   "TwilioPhoneNumber","GeminiApiKey","EmailSenderPassword","EmailSenderPasswordLegacy",
   "EmailSenderPasswordLegacy2","googleSenderAuthToken","googleSenderId","apnsEnviroment",
-  "apnsCertyficateFilePath","apnsCertyficatePassword","firebaseAppFilePath","HostUrl","Currency"
+  "apnsCertyficateFilePath","apnsCertyficatePassword","firebaseAppFilePath","HostUrl","Currency",
+  "Api-Key","iKey","FacebookAppId","FacebookSecret","FacebookWebAppId","FacebookWebAppSecret",
+  "GoogleAppId","GoogleAudience","AppleAudience","BraintreeEnvironment","BraintreeMerchantId",
+  "BraintreePublicKey","BraintreePrivateKey","OpenExchangeRateAppId","ValidateApiKey"
 )
 $requiredAppSettings = @(
   "Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey",
@@ -50,8 +53,15 @@ foreach ($liveItem in $live.configuration.appSettings.add) {
     $target.SetAttribute("key", $liveItem.key)
     $target.SetAttribute("value", $liveItem.value)
     $new.configuration.appSettings.AppendChild($target) | Out-Null
-  } elseif ($preserveAppSettings -contains $liveItem.key) {
-    if (-not [string]::IsNullOrWhiteSpace($liveItem.value)) {
+  } elseif (($preserveAppSettings -contains $liveItem.key) -or
+            [string]::IsNullOrWhiteSpace($target.value) -or
+            $target.value -eq "REPLACE_ON_SERVER" -or
+            $target.value -match "^__[A-Z_]+__$") {
+    # Listed keys always come from live. Additionally, a placeholder/empty
+    # value in the new (CI artifact) config must NEVER overwrite a live
+    # value, for any key - artifacts now ship placeholders only.
+    if (-not [string]::IsNullOrWhiteSpace($liveItem.value) -and
+        $liveItem.value -ne "REPLACE_ON_SERVER") {
       $target.SetAttribute("value", $liveItem.value)
     }
   }
@@ -60,6 +70,12 @@ foreach ($liveItem in $live.configuration.appSettings.add) {
 # 3) Guards (same as deploy/package-eb.ps1 PR #10): fail loudly, deploy nothing broken.
 $raw = $new.OuterXml
 if ($raw -match "__[A-Z_]+__") { throw "Placeholders remain in merged Web.config" }
+foreach ($key in @("Api-Key","FacebookSecret","Stripe_Account","TwilioAuthToken")) {
+  $setting = $new.configuration.appSettings.add | Where-Object { $_.key -eq $key }
+  if ($null -ne $setting -and $setting.value -eq "REPLACE_ON_SERVER") {
+    throw "Merged Web.config still has REPLACE_ON_SERVER for $key - live config missing that value; set it on the server, never in repo/CI"
+  }
+}
 if ($raw -match '\$\([^)]*Web\.config[^)]*\)') { throw "MSDeploy tokens remain - new config came from PackageTmp, use publish folder" }
 foreach ($item in $new.configuration.connectionStrings.add) {
   if ([string]::IsNullOrWhiteSpace($item.connectionString)) { throw "Empty connection string: $($item.name) - fill from live/secret store" }

@@ -26,6 +26,12 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Facebook;
 using System.IdentityModel.Tokens.Jwt;
+using System.Configuration;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.Owin.Security;
+using RoyalApps.Providers;
 using RoyalApps.Areas.api.Models.ResponseModel;
 using RoyalApps.Areas.api.Helpers;
 
@@ -132,11 +138,9 @@ namespace RoyalApps.Areas.api.Controllers
                 .Options.Where(x => x.Value != null && x.Value.Value == type).Select(x => x.Label.LocalizedLabels[0].Label).FirstOrDefault();
             }
 
-            var authResponse = await GetTokenResponse(new TokenRequest { UserName = userDetail.username });
-            string resultJSON = await authResponse.Content.ReadAsStringAsync();
-            if (authResponse.StatusCode == HttpStatusCode.BadRequest)
-                return BadRequest("Can't generate token");
-            var tokenResponce = JsonConvert.DeserializeObject<TokenResponse>(resultJSON);
+            TokenResponse tokenResponce;
+            try { tokenResponce = await IssueTokenForVerifiedUserAsync(userFromDb); }
+            catch { return BadRequest("Can't generate token"); }
             result.AccessToken = tokenResponce.Access_token;
             result.UserName = userDetail.username;
 
@@ -446,14 +450,36 @@ namespace RoyalApps.Areas.api.Controllers
             if (string.IsNullOrWhiteSpace(userToken))
                 return BadRequest();
 
-            var handler = new JwtSecurityTokenHandler();
-            var jwt = handler.ReadJwtToken(userToken);
-            var userEmailClaim = jwt.Claims.FirstOrDefault(c => c.Type == "email");
-
-            if (userEmailClaim == null)
+            // Verify signature (Apple JWKS), issuer, audience and lifetime.
+            // Never trust claims from an unverified JWT.
+            ClaimsPrincipal principal;
+            try { principal = await ValidateAppleIdentityTokenAsync(userToken.Trim()); }
+            catch { return BadRequestApiResponse(CommonConsts.E608); }
+            if (principal == null)
                 return BadRequestApiResponse(CommonConsts.E608);
 
-            var userDetails = session.Query<Aspnetuserdetails>().SingleOrDefault(ud => ud.useremail == userEmailClaim.Value);
+            string ClaimValue(string type)
+            {
+                // JwtSecurityTokenHandler may map standard claims to
+                // ClaimTypes URIs; accept either form.
+                var mapped = type == "email" ? ClaimTypes.Email
+                    : type == "given_name" ? ClaimTypes.GivenName
+                    : type == "family_name" ? ClaimTypes.Surname
+                    : null;
+                var c = principal.Claims.FirstOrDefault(
+                    x => x.Type == type || (mapped != null && x.Type == mapped));
+                return c != null ? c.Value : null;
+            }
+
+            var emailVerified = ClaimValue("email_verified");
+            if (string.Equals(emailVerified, "false", StringComparison.OrdinalIgnoreCase))
+                return BadRequestApiResponse(CommonConsts.E608);
+
+            var userEmail = ClaimValue("email");
+            if (string.IsNullOrWhiteSpace(userEmail))
+                return BadRequestApiResponse(CommonConsts.E608);
+
+            var userDetails = session.Query<Aspnetuserdetails>().SingleOrDefault(ud => ud.useremail == userEmail);
             if (userDetails == null)
                 return BadRequestApiResponse(CommonConsts.E214);
 
@@ -461,21 +487,14 @@ namespace RoyalApps.Areas.api.Controllers
             if (userFromDb == null)
                 return BadRequestApiResponse(CommonConsts.E612);
 
-            var authResponse = await GetTokenResponse(new TokenRequest { UserName = userFromDb.UserName });
-            string resultJSON = await authResponse.Content.ReadAsStringAsync();
-            if (authResponse.StatusCode == HttpStatusCode.BadRequest)
+            try
             {
-                var result = JsonConvert.DeserializeObject<TokenErrorResponse>(resultJSON);
-                return BadRequestApiResponse(result.Error);
+                var token = await IssueTokenForVerifiedUserAsync(userFromDb);
+                return Ok(AddSocialProfile(token, userEmail,
+                    ClaimValue("given_name"), ClaimValue("family_name"),
+                    ClaimValue("picture"), ClaimValue("locale")));
             }
-
-            return authResponse.StatusCode == HttpStatusCode.OK
-                ? Ok(AddSocialProfile(JsonConvert.DeserializeObject<TokenResponse>(resultJSON), userEmailClaim.Value,
-                    jwt.Claims.FirstOrDefault(c => c.Type == "given_name")?.Value,
-                    jwt.Claims.FirstOrDefault(c => c.Type == "family_name")?.Value,
-                    jwt.Claims.FirstOrDefault(c => c.Type == "picture")?.Value,
-                    jwt.Claims.FirstOrDefault(c => c.Type == "locale")?.Value))
-                : (IHttpActionResult)BadRequestApiResponse(CommonConsts.E500);
+            catch { return BadRequestApiResponse(CommonConsts.E500); }
         }
         /// <summary>
         /// Get Auth Token for Google authentication
@@ -491,14 +510,37 @@ namespace RoyalApps.Areas.api.Controllers
 
             HttpClient httpClient = new HttpClient();
 
+            // tokeninfo validates signature/expiry with Google; we must
+            // still check the token was issued for THIS app (aud), by
+            // Google (iss), and that the e-mail is verified.
             HttpResponseMessage googleResponse = await httpClient.GetAsync(
-                "https://oauth2.googleapis.com/tokeninfo?id_token=" + userToken
+                "https://oauth2.googleapis.com/tokeninfo?id_token=" + Uri.EscapeDataString(userToken.Trim())
             );
 
             if (!(googleResponse.StatusCode == HttpStatusCode.OK))
                 return BadRequestApiResponse(CommonConsts.E510);
 
             JObject userInfo = JObject.Parse(await googleResponse.Content.ReadAsStringAsync());
+
+            var issuer = userInfo["iss"]?.Value<string>();
+            if (issuer != "accounts.google.com" && issuer != "https://accounts.google.com")
+                return BadRequestApiResponse(CommonConsts.E510);
+
+            var audience = userInfo["aud"]?.Value<string>();
+            if (string.IsNullOrWhiteSpace(audience)
+                || !ConfiguredAudiences("GoogleAudience", "GoogleAppId")
+                    .Any(a => string.Equals(a, audience, StringComparison.Ordinal)))
+                return BadRequestApiResponse(CommonConsts.E510);
+
+            var emailVerified = userInfo["email_verified"]?.ToString();
+            if (!string.Equals(emailVerified, "true", StringComparison.OrdinalIgnoreCase))
+                return BadRequestApiResponse(CommonConsts.E510);
+
+            long exp;
+            if (long.TryParse(userInfo["exp"]?.ToString(), out exp)
+                && DateTimeOffset.FromUnixTimeSeconds(exp) <= DateTimeOffset.UtcNow)
+                return BadRequestApiResponse(CommonConsts.E510);
+
             var userEmail = userInfo["email"]?.Value<string>();
             if (string.IsNullOrWhiteSpace(userEmail))
                 return BadRequestApiResponse(CommonConsts.E608);
@@ -508,22 +550,17 @@ namespace RoyalApps.Areas.api.Controllers
                 return BadRequestApiResponse(CommonConsts.E214);
 
             var userFromDb = await UserManager.FindByNameAsync(userDetails.username);
-            if (userFromDb == null) 
+            if (userFromDb == null)
                 return BadRequest("Can't find account for this user");
 
-            var authResponse = await GetTokenResponse(new TokenRequest { UserName = userFromDb.UserName });
-            string resultJSON = await authResponse.Content.ReadAsStringAsync();
-            if (authResponse.StatusCode == HttpStatusCode.BadRequest)
+            try
             {
-                var result = JsonConvert.DeserializeObject<TokenErrorResponse>(resultJSON);
-                return BadRequestApiResponse(result.Error);
-            }
-
-            return authResponse.StatusCode == HttpStatusCode.OK
-                ? Ok(AddSocialProfile(JsonConvert.DeserializeObject<TokenResponse>(resultJSON), userEmail,
+                var token = await IssueTokenForVerifiedUserAsync(userFromDb);
+                return Ok(AddSocialProfile(token, userEmail,
                     userInfo["given_name"]?.Value<string>(), userInfo["family_name"]?.Value<string>(),
-                    userInfo["picture"]?.Value<string>(), userInfo["locale"]?.Value<string>()))
-                : (IHttpActionResult)BadRequestApiResponse(CommonConsts.E500);
+                    userInfo["picture"]?.Value<string>(), userInfo["locale"]?.Value<string>()));
+            }
+            catch { return BadRequestApiResponse(CommonConsts.E500); }
         }
 
         /// <summary>
@@ -537,6 +574,13 @@ namespace RoyalApps.Areas.api.Controllers
         {
             if (string.IsNullOrWhiteSpace(userToken))
                 return BadRequest();
+            userToken = userToken.Trim();
+
+            // Verify the token was issued for one of our Facebook apps and
+            // is still valid (debug_token with the app access token), not
+            // merely that /me answers for some other app's token.
+            if (!await IsFacebookTokenForOurAppAsync(userToken))
+                return BadRequestApiResponse(CommonConsts.E610);
 
             FacebookClient fbClient = new FacebookClient { AccessToken = userToken };
 
@@ -556,21 +600,214 @@ namespace RoyalApps.Areas.api.Controllers
             if (userFromDb == null)
                 return BadRequest("Can't find account for this user");
 
-            var response = await GetTokenResponse(new TokenRequest { UserName = userFromDb.UserName });
-            string resultJSON = await response.Content.ReadAsStringAsync();
-            if (response.StatusCode == HttpStatusCode.BadRequest)
+            try
             {
-                var result = JsonConvert.DeserializeObject<TokenErrorResponse>(resultJSON);
-                return BadRequestApiResponse(result.Error);
+                var token = await IssueTokenForVerifiedUserAsync(userFromDb);
+                return Ok(AddSocialProfile(token, userEmail,
+                    (string)userAccessTokenValidationResponse.first_name,
+                    (string)userAccessTokenValidationResponse.last_name,
+                    (string)(userAccessTokenValidationResponse.picture?.data?.url),
+                    (string)userAccessTokenValidationResponse.locale));
+            }
+            catch { return BadRequestApiResponse(CommonConsts.E500); }
+        }
+
+
+        // Issue an OAuth bearer token server-side AFTER an external proof
+        // (Apple/Google/Facebook token, SMS code) has been verified. This
+        // replaces the old empty-password grant through /Token, which any
+        // unauthenticated caller could abuse with only a login/e-mail.
+        private async Task<TokenResponse> IssueTokenForVerifiedUserAsync(ApplicationUser user)
+        {
+            var identity = await UserManager.CreateIdentityAsync(
+                user, Startup.OAuthOptions.AuthenticationType);
+
+            var homeRepository = (IHomeRepository)GlobalConfiguration.Configuration
+                .DependencyResolver.GetService(typeof(IHomeRepository));
+            var accountModel = homeRepository.GetUserCrmAccountType(user.UserName);
+            if (accountModel.id.HasValue)
+                identity.AddClaim(new Claim("Role", accountModel.id.Value.ToString()));
+
+            var properties = ApplicationOAuthProvider.CreateProperties(user.UserName, accountModel);
+            var issued = DateTimeOffset.UtcNow;
+            var expires = issued.Add(Startup.OAuthOptions.AccessTokenExpireTimeSpan);
+            properties.IssuedUtc = issued;
+            properties.ExpiresUtc = expires;
+
+            var ticket = new AuthenticationTicket(identity, properties);
+            var accessToken = Startup.OAuthOptions.AccessTokenFormat.Protect(ticket);
+
+            return new TokenResponse
+            {
+                Access_token = accessToken,
+                Token_type = "bearer",
+                Expires_in = ((int)Startup.OAuthOptions.AccessTokenExpireTimeSpan.TotalSeconds).ToString(),
+                UserName = user.UserName,
+                AccountTypeId = accountModel.id.HasValue ? accountModel.id.ToString() : string.Empty,
+                Issued = issued.ToString("R"),
+                Expires = expires.ToString("R")
+            };
+        }
+
+        private static bool IsConfigPlaceholder(string value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                || value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0
+                || value.Trim().StartsWith("__", StringComparison.Ordinal);
+        }
+
+        // Comma-separated audience list from the first named appSetting,
+        // falling back to the second (single value). Placeholders ignored.
+        private static List<string> ConfiguredAudiences(string listKey, string singleKey)
+        {
+            var result = new List<string>();
+            foreach (var key in new[] { listKey, singleKey })
+            {
+                if (string.IsNullOrWhiteSpace(key)) continue;
+                var value = ConfigurationManager.AppSettings[key];
+                if (IsConfigPlaceholder(value)) continue;
+                result.AddRange(value.Split(',')
+                    .Select(v => v.Trim())
+                    .Where(v => v.Length > 0));
+            }
+            return result;
+        }
+
+        private static List<KeyValuePair<string, string>> _appleKeysCache;
+        private static DateTime _appleKeysCacheUtc = DateTime.MinValue;
+        private static readonly object _appleKeysLock = new object();
+
+        private static byte[] Base64UrlDecode(string value)
+        {
+            var s = value.Replace('-', '+').Replace('_', '/');
+            switch (s.Length % 4)
+            {
+                case 2: s += "=="; break;
+                case 3: s += "="; break;
+            }
+            return Convert.FromBase64String(s);
+        }
+
+        private static async Task<List<SecurityKey>> GetAppleSigningKeysAsync(string kid)
+        {
+            List<KeyValuePair<string, string>> cached;
+            lock (_appleKeysLock)
+            {
+                cached = (DateTime.UtcNow - _appleKeysCacheUtc < TimeSpan.FromHours(12))
+                    ? _appleKeysCache : null;
+            }
+            if (cached == null || !cached.Any(k => k.Key == kid))
+            {
+                using (var http = new HttpClient())
+                {
+                    var json = await http.GetStringAsync("https://appleid.apple.com/auth/keys");
+                    var keys = JObject.Parse(json)["keys"] as JArray;
+                    var fetched = new List<KeyValuePair<string, string>>();
+                    if (keys != null)
+                    {
+                        foreach (var k in keys)
+                            fetched.Add(new KeyValuePair<string, string>(
+                                (string)k["kid"], k.ToString(Formatting.None)));
+                    }
+                    lock (_appleKeysLock)
+                    {
+                        _appleKeysCache = fetched;
+                        _appleKeysCacheUtc = DateTime.UtcNow;
+                        cached = fetched;
+                    }
+                }
             }
 
-            return response.StatusCode == HttpStatusCode.OK
-                ? Ok(AddSocialProfile(JsonConvert.DeserializeObject<TokenResponse>(resultJSON), userEmail,
-                    userAccessTokenValidationResponse.first_name,
-                    userAccessTokenValidationResponse.last_name,
-                    userAccessTokenValidationResponse.picture?.data?.url,
-                    userAccessTokenValidationResponse.locale))
-                : (IHttpActionResult)BadRequestApiResponse(CommonConsts.E500);
+            var result = new List<SecurityKey>();
+            foreach (var entry in cached.Where(k => k.Key == kid))
+            {
+                var jwk = JObject.Parse(entry.Value);
+                result.Add(new RsaSecurityKey(new RSAParameters
+                {
+                    Modulus = Base64UrlDecode((string)jwk["n"]),
+                    Exponent = Base64UrlDecode((string)jwk["e"])
+                }) { KeyId = entry.Key });
+            }
+            return result;
+        }
+
+        private static async Task<ClaimsPrincipal> ValidateAppleIdentityTokenAsync(string userToken)
+        {
+            var handler = new JwtSecurityTokenHandler();
+            var jwt = handler.ReadJwtToken(userToken);
+            if (!string.Equals(jwt.Header.Alg, SecurityAlgorithms.RsaSha256, StringComparison.Ordinal))
+                return null;
+
+            var signingKeys = await GetAppleSigningKeysAsync(jwt.Header.Kid);
+            if (signingKeys.Count == 0) return null;
+
+            var audiences = ConfiguredAudiences("AppleAudience", null);
+            if (audiences.Count == 0) audiences.Add("com.izarzadca.bepro");
+
+            var parameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = "https://appleid.apple.com",
+                ValidateAudience = true,
+                ValidAudiences = audiences,
+                ValidateLifetime = true,
+                RequireExpirationTime = true,
+                RequireSignedTokens = true,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKeys = signingKeys,
+                ClockSkew = TimeSpan.FromMinutes(2)
+            };
+
+            SecurityToken validated;
+            return handler.ValidateToken(userToken, parameters, out validated);
+        }
+
+        private static async Task<bool> IsFacebookTokenForOurAppAsync(string userToken)
+        {
+            // Known app pairs: mobile (FacebookAppId/FacebookSecret) and the
+            // legacy web app (FacebookWebAppId/FacebookWebAppSecret, set on
+            // the server only). Accept only a token debug_token confirms as
+            // valid AND issued for that same app.
+            var pairs = new[]
+            {
+                new[] { ConfigurationManager.AppSettings["FacebookAppId"],
+                        ConfigurationManager.AppSettings["FacebookSecret"] },
+                new[] { ConfigurationManager.AppSettings["FacebookWebAppId"],
+                        ConfigurationManager.AppSettings["FacebookWebAppSecret"] }
+            };
+
+            using (var http = new HttpClient())
+            {
+                foreach (var pair in pairs)
+                {
+                    var appId = pair[0];
+                    var appSecret = pair[1];
+                    if (IsConfigPlaceholder(appId) || IsConfigPlaceholder(appSecret))
+                        continue;
+
+                    var url = "https://graph.facebook.com/debug_token?input_token="
+                        + Uri.EscapeDataString(userToken)
+                        + "&access_token=" + Uri.EscapeDataString(appId.Trim() + "|" + appSecret.Trim());
+                    try
+                    {
+                        var response = await http.GetAsync(url);
+                        if (!response.IsSuccessStatusCode) continue;
+                        var data = JObject.Parse(await response.Content.ReadAsStringAsync())["data"] as JObject;
+                        if (data == null) continue;
+                        var isValid = data["is_valid"] != null && (bool)data["is_valid"];
+                        var tokenAppId = (string)data["app_id"];
+                        if (!isValid || !string.Equals(tokenAppId, appId.Trim(), StringComparison.Ordinal))
+                            continue;
+                        var expiresAt = data["expires_at"] != null ? (long)data["expires_at"] : 0;
+                        if (expiresAt > 0
+                            && DateTimeOffset.FromUnixTimeSeconds(expiresAt) <= DateTimeOffset.UtcNow)
+                            continue;
+                        return true;
+                    }
+                    catch { /* try next configured app */ }
+                }
+            }
+            return false;
         }
 
         private TokenResponse AddSocialProfile(TokenResponse response, string email, string firstName,
@@ -767,7 +1004,7 @@ namespace RoyalApps.Areas.api.Controllers
 
 
         [HttpGet]
-        [AllowAnonymous]
+        [ApiAuthorize]
         [SwaggerResponse(HttpStatusCode.OK, null, typeof(TokenResponse))]
         public IHttpActionResult TokenTest()
         {

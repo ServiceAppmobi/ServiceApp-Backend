@@ -18,7 +18,7 @@ Klasa proxy umozliwiająca komunikację z CRM jest w iZarzadca/Models/crm.cs - M
 * link [https://www.microsoft.com/en-us/download/details.aspx?id=50032]
 
 The command to generate a proxy using CrmSvcUtil: 
-CrmSvcUtil.exe /url:https://izarzadca.crm4.dynamics.com /username:pkarolak@manageronline.onmicrosoft.com /password:xxx /out:"crm.cs" /namespace:Xrm /servicecontextname:XrmServiceContext
+CrmSvcUtil.exe /url:https://izarzadca.crm4.dynamics.com /username:pkarolak@manageronline.onmicrosoft.com /password:REPLACE_ON_SERVER /out:"crm.cs" /namespace:Xrm /servicecontextname:XrmServiceContext
 
 
 
@@ -70,18 +70,18 @@ wystarczy w ww katalogu uruchomić CrmSvcUtil.exe /url:https://izarzadca.crm4.dy
 
 ## test accounts (login by  /Token)
 
- * User: username=borowik password=test12 ( w crm:  marek corking )
- * Service Provider: username=qwerty12 password=test12
+ * User: username=borowik password=REPLACE_ON_SERVER ( w crm:  marek corking )
+ * Service Provider: username=qwerty12 password=REPLACE_ON_SERVER
  
 ## Access to Azure account
 
 user: pawel.rytel@izarzadca.pl
-pass: mobilna//apteczka@2016
+pass: REPLACE_ON_SERVER (rotated; see password manager)
 
 ## Access to CRM 
 
 user: biuro@izarzadca.pl
-pass: FranekGuzik1974
+pass: REPLACE_ON_SERVER (rotated; see password manager)
 
 SQL DB also used:
 Server=sqlprod.izarzadca.pl
