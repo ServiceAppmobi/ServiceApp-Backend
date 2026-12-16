@@ -285,7 +285,9 @@ namespace RoyalApps.Areas.api.Controllers
                 : (tenant.Config != null ? tenant.Config.VoiceLanguage : "pt-BR");
             var text = (req != null && !string.IsNullOrWhiteSpace(req.Text))
                 ? req.Text
-                : (tenant.Config != null ? tenant.Config.GreetingText : "Hello, thank you for calling ServiceApp. How can I help you today?");
+                : (!string.IsNullOrWhiteSpace(GeminiLiveHelper.EffectiveGreeting(tenant.Config))
+                    ? GeminiLiveHelper.EffectiveGreeting(tenant.Config)
+                    : GeminiLiveHelper.StandardGreeting(lang));
 
             try
             {
