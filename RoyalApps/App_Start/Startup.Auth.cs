@@ -10,6 +10,7 @@ using Owin;
 using RoyalApps.Providers;
 using Microsoft.Owin.Security.Facebook;
 using System.Threading.Tasks;
+using System.Configuration;
 using System.Net.Http;
 using RoyalApps.Models;
 
@@ -64,24 +65,41 @@ namespace RoyalApps
             //   consumerKey: "",
             //   consumerSecret: "");
 
-            //app.UseFacebookAuthentication(
-            //   appId: "1004875012889043",
-            //   appSecret: "31668d06d9034028c584e7f047eca102");
-
-            app.UseFacebookAuthentication(new FacebookAuthenticationOptions
+            // Facebook app credentials come from server Web.config only
+            // (FacebookWebAppId/FacebookWebAppSecret for the legacy web app,
+            // falling back to FacebookAppId/FacebookSecret). Never hardcode
+            // app secrets in source. If unconfigured/placeholder, skip
+            // registering Facebook auth instead of crashing startup.
+            var facebookAppId = ConfigurationManager.AppSettings["FacebookWebAppId"];
+            var facebookAppSecret = ConfigurationManager.AppSettings["FacebookWebAppSecret"];
+            if (string.IsNullOrWhiteSpace(facebookAppId)
+                || facebookAppId.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0
+                || string.IsNullOrWhiteSpace(facebookAppSecret)
+                || facebookAppSecret.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                AppId = "1004875012889043",
-                AppSecret = "31668d06d9034028c584e7f047eca102",
-                Scope = { "email" },
-                Provider = new FacebookAuthenticationProvider
+                facebookAppId = ConfigurationManager.AppSettings["FacebookAppId"];
+                facebookAppSecret = ConfigurationManager.AppSettings["FacebookSecret"];
+            }
+            if (!string.IsNullOrWhiteSpace(facebookAppId)
+                && facebookAppId.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) < 0
+                && !string.IsNullOrWhiteSpace(facebookAppSecret)
+                && facebookAppSecret.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                app.UseFacebookAuthentication(new FacebookAuthenticationOptions
                 {
-                    OnAuthenticated = context =>
+                    AppId = facebookAppId.Trim(),
+                    AppSecret = facebookAppSecret.Trim(),
+                    Scope = { "email" },
+                    Provider = new FacebookAuthenticationProvider
                     {
-                        context.Identity.AddClaim(new System.Security.Claims.Claim("FacebookAccessToken", context.AccessToken));
-                        return Task.FromResult(true);
+                        OnAuthenticated = context =>
+                        {
+                            context.Identity.AddClaim(new System.Security.Claims.Claim("FacebookAccessToken", context.AccessToken));
+                            return Task.FromResult(true);
+                        }
                     }
-                }
-            });
+                });
+            }
 
             //app.UseGoogleAuthentication();
         }

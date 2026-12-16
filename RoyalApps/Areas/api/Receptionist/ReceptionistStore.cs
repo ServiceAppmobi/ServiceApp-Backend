@@ -123,11 +123,40 @@ namespace RoyalApps.Areas.api.Receptionist
             { "BZ", "CR", "CU", "DO", "GT", "HN", "HT", "JM", "NI", "PA", "PR", "SV", "TT", "BS", "BB",
               "AR", "BO", "EC", "PY", "VE" };
 
+        // ISO 3166-1 alpha-3 -> alpha-2 for every country that maps to a
+        // specific/regional price list, so e.g. country=BRA prices as BR
+        // instead of falling through to WORLD_MID labelled as BR.
+        private static readonly Dictionary<string, string> Alpha3ToAlpha2 =
+            new Dictionary<string, string>
+            {
+                { "BRA", "BR" }, { "CAN", "CA" }, { "CHL", "CL" }, { "COL", "CO" },
+                { "GBR", "GB" }, { "MEX", "MX" }, { "PER", "PE" }, { "POL", "PL" },
+                { "USA", "US" }, { "URY", "UY" },
+                { "AUT", "AT" }, { "BEL", "BE" }, { "DEU", "DE" }, { "ESP", "ES" },
+                { "FIN", "FI" }, { "FRA", "FR" }, { "GRC", "GR" }, { "IRL", "IE" },
+                { "ITA", "IT" }, { "LUX", "LU" }, { "MLT", "MT" }, { "NLD", "NL" },
+                { "PRT", "PT" }, { "CYP", "CY" },
+                { "ALB", "AL" }, { "BIH", "BA" }, { "BGR", "BG" }, { "BLR", "BY" },
+                { "CZE", "CZ" }, { "EST", "EE" }, { "HRV", "HR" }, { "HUN", "HU" },
+                { "LTU", "LT" }, { "LVA", "LV" }, { "MDA", "MD" }, { "MNE", "ME" },
+                { "MKD", "MK" }, { "ROU", "RO" }, { "SRB", "RS" }, { "SVN", "SI" },
+                { "SVK", "SK" }, { "UKR", "UA" },
+                { "BLZ", "BZ" }, { "CRI", "CR" }, { "CUB", "CU" }, { "DOM", "DO" },
+                { "GTM", "GT" }, { "HND", "HN" }, { "HTI", "HT" }, { "JAM", "JM" },
+                { "NIC", "NI" }, { "PAN", "PA" }, { "PRI", "PR" }, { "SLV", "SV" },
+                { "TTO", "TT" }, { "BHS", "BS" }, { "BRB", "BB" },
+                { "ARG", "AR" }, { "BOL", "BO" }, { "ECU", "EC" }, { "PRY", "PY" },
+                { "VEN", "VE" },
+            };
+
         public static string NormalizeCountry(string country)
         {
             if (string.IsNullOrWhiteSpace(country)) return null;
             var c = country.Trim().ToUpperInvariant();
-            return c.Length == 2 && c.All(char.IsLetter) ? c : null;
+            if (c.Length == 2 && c.All(char.IsLetter)) return c;
+            string alpha2;
+            if (c.Length == 3 && Alpha3ToAlpha2.TryGetValue(c, out alpha2)) return alpha2;
+            return null;
         }
 
         public static string RegionForCountry(string country)
@@ -181,7 +210,11 @@ namespace RoyalApps.Areas.api.Receptionist
         public static List<ReceptionistPlanDto> PlansForCountry(string country)
         {
             var region = RegionForCountry(country);
-            var c = NormalizeCountry(country) ?? "BR";
+            // Label with the normalized country; only default to BR when no
+            // country was supplied at all (back-compat), never for an
+            // unrecognized supplied country.
+            var c = NormalizeCountry(country)
+                ?? (string.IsNullOrWhiteSpace(country) ? "BR" : country.Trim().ToUpperInvariant());
             return Plans.Where(p => p.Region == region)
                         .Select(p => CloneForCountry(p, c)).ToList();
         }

@@ -44,12 +44,21 @@ namespace RoyalApps.Providers
 
             using (UserManager<IdentityUser> userManager = _userManagerFactory())
             {
+                // Password is mandatory on the public /Token endpoint. Social /
+                // SMS-verified logins issue tokens server-side in
+                // AccountController after verifying the external proof; they
+                // must never rely on an empty-password grant here.
+                if (string.IsNullOrWhiteSpace(context.UserName)
+                    || string.IsNullOrWhiteSpace(context.Password))
+                {
+                    context.SetError(CommonConsts.E107, "The user name or password is incorrect.");
+                    return;
+                }
+
                 IdentityUser user;
                 try
                 {
-                    user = string.IsNullOrWhiteSpace(context.Password) ?
-                        await userManager.FindByNameAsync(context.UserName):
-                        await userManager.FindAsync(context.UserName, context.Password);
+                    user = await userManager.FindAsync(context.UserName, context.Password);
                 }
                 catch (Exception)
                 {

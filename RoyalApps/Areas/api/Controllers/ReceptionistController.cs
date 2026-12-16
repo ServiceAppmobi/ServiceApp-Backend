@@ -6,6 +6,8 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Security;
+using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 using System.Web;
@@ -71,17 +73,42 @@ namespace RoyalApps.Areas.api.Controllers
             return tenant.MinutesUsed < tenant.MinutesLimit;
         }
 
+        private static bool IsPlaceholder(string value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                || value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0
+                || value.Trim().StartsWith("__", StringComparison.Ordinal);
+        }
+
+        private static bool FixedTimeEquals(string a, string b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            var diff = 0;
+            for (var i = 0; i < a.Length; i++) diff |= a[i] ^ b[i];
+            return diff == 0;
+        }
+
         private bool IsAppApiKeyValid()
         {
+            // Fail closed: a missing/placeholder server Api-Key must not turn
+            // the shared app key check into an open door.
             var expected = ConfigurationManager.AppSettings["Api-Key"];
-            if (string.IsNullOrWhiteSpace(expected)) return true;
+            if (IsPlaceholder(expected)) return false;
             IEnumerable<string> vals;
             if (Request.Headers.TryGetValues("Api-Key", out vals))
             {
                 var first = vals.FirstOrDefault();
-                if (string.Equals(first, expected, StringComparison.Ordinal)) return true;
+                if (FixedTimeEquals(first, expected.Trim())) return true;
             }
             return false;
+        }
+
+        private string ProvidedTenantApiKey()
+        {
+            IEnumerable<string> vals;
+            return Request.Headers.TryGetValues("x-api-key", out vals)
+                ? vals.FirstOrDefault()
+                : null;
         }
 
         private ReceptionistTenantRecord AuthorizeTenant(string tenantId)
@@ -89,22 +116,51 @@ namespace RoyalApps.Areas.api.Controllers
             var tenant = ReceptionistStore.Instance.GetTenant(tenantId);
             if (tenant == null) return null;
 
-            IEnumerable<string> vals;
-            if (Request.Headers.TryGetValues("x-api-key", out vals))
-            {
-                var provided = vals.FirstOrDefault();
-                if (!string.IsNullOrWhiteSpace(provided) && string.Equals(provided, tenant.ApiKey, StringComparison.Ordinal))
-                {
-                    return tenant;
-                }
-            }
-
-            if (IsAppApiKeyValid())
+            // The per-tenant x-api-key is mandatory. The shared app Api-Key
+            // (embedded in every app install) alone must never grant access
+            // to an arbitrary tenant. Both apps send x-api-key on every
+            // tenant route (iOS ReceptionistAPI.request, Android
+            // authedRequestBuilder).
+            var provided = ProvidedTenantApiKey();
+            if (!string.IsNullOrWhiteSpace(provided)
+                && FixedTimeEquals(provided, tenant.ApiKey))
             {
                 return tenant;
             }
 
             return null;
+        }
+
+        // Proof that the caller owns an existing tenant, for provisioning:
+        // either the tenant's own x-api-key, or an authenticated OAuth
+        // identity (Authorization: Bearer ...) whose name/e-mail matches the
+        // tenant owner id. The shared app Api-Key + a guessed UserId is
+        // NOT proof and must not disclose the existing tenant key.
+        private bool HasTenantOwnershipProof(ReceptionistTenantRecord tenant, string ownerId)
+        {
+            var provided = ProvidedTenantApiKey();
+            if (!string.IsNullOrWhiteSpace(provided)
+                && FixedTimeEquals(provided, tenant.ApiKey))
+                return true;
+
+            if (User != null && User.Identity != null && User.Identity.IsAuthenticated
+                && !string.IsNullOrWhiteSpace(ownerId))
+            {
+                if (string.Equals(User.Identity.Name, ownerId, StringComparison.OrdinalIgnoreCase))
+                    return true;
+                var claimsIdentity = User.Identity as ClaimsIdentity;
+                if (claimsIdentity != null)
+                {
+                    foreach (var claim in claimsIdentity.Claims)
+                    {
+                        if ((claim.Type == ClaimTypes.Email || claim.Type == "email"
+                             || claim.Type == ClaimTypes.Name)
+                            && string.Equals(claim.Value, ownerId, StringComparison.OrdinalIgnoreCase))
+                            return true;
+                    }
+                }
+            }
+            return false;
         }
 
         private string GetPublicHostBaseUrl()
@@ -134,7 +190,19 @@ namespace RoyalApps.Areas.api.Controllers
                 ? req.UserId.Trim()
                 : (User != null && User.Identity != null && User.Identity.IsAuthenticated ? User.Identity.Name : null);
 
-            var tenant = ReceptionistStore.Instance.ProvisionOrGetByOwner(
+            // Existing tenant: never return it (or its ApiKey) on UserId
+            // alone. Require ownership proof (tenant x-api-key or matching
+            // authenticated OAuth identity). Linked devices do not call
+            // provision, so this only affects reinstall/recovery and
+            // attackers guessing a login/e-mail. Apps should send
+            // Authorization: Bearer <login token> on provision to recover.
+            var existing = !string.IsNullOrWhiteSpace(ownerId)
+                ? ReceptionistStore.Instance.GetTenantByOwner(ownerId)
+                : null;
+            if (existing != null && !HasTenantOwnershipProof(existing, ownerId))
+                return Unauthorized();
+
+            var tenant = existing ?? ReceptionistStore.Instance.ProvisionOrGetByOwner(
                 ownerId,
                 req != null ? req.BusinessName : null,
                 req != null ? req.OwnerName : null,
@@ -1013,11 +1081,75 @@ namespace RoyalApps.Areas.api.Controllers
         // 5. Twilio Incoming Voice Webhook -> Gemini 4 Live Media Stream
         // =========================================================================
 
+        // Twilio request signature (X-Twilio-Signature): HMAC-SHA1 with the
+        // account auth token over URL + sorted POST params. Enforced when
+        // TwilioAuthToken is configured on the server (not a placeholder);
+        // skipped only when unconfigured, so local/dev without Twilio still
+        // works. Candidate URLs cover TLS termination at the load balancer
+        // (Twilio signs the public https URL it was configured with).
+        private bool IsTwilioSignatureValid()
+        {
+            var authToken = ConfigurationManager.AppSettings["TwilioAuthToken"];
+            if (IsPlaceholder(authToken)) return true;
+
+            string signature = null;
+            IEnumerable<string> sigVals;
+            if (Request.Headers.TryGetValues("X-Twilio-Signature", out sigVals))
+                signature = sigVals.FirstOrDefault();
+            if (string.IsNullOrWhiteSpace(signature)) return false;
+
+            var form = HttpContext.Current != null ? HttpContext.Current.Request.Form : null;
+            var paramSuffix = new StringBuilder();
+            if (form != null)
+            {
+                foreach (var key in form.AllKeys.Where(k => k != null).OrderBy(k => k, StringComparer.Ordinal))
+                    paramSuffix.Append(key).Append(form[key] ?? string.Empty);
+            }
+
+            var candidates = new List<string>();
+            var uri = Request.RequestUri;
+            if (uri != null)
+            {
+                candidates.Add(uri.AbsoluteUri);
+                candidates.Add("https://" + uri.Authority + uri.PathAndQuery);
+                candidates.Add("http://" + uri.Authority + uri.PathAndQuery);
+            }
+            var httpRequest = HttpContext.Current != null ? HttpContext.Current.Request : null;
+            if (httpRequest != null)
+            {
+                var forwardedHost = httpRequest.Headers["X-Forwarded-Host"];
+                var forwardedProto = httpRequest.Headers["X-Forwarded-Proto"] ?? "https";
+                if (!string.IsNullOrWhiteSpace(forwardedHost) && uri != null)
+                    candidates.Add(forwardedProto + "://" + forwardedHost + uri.PathAndQuery);
+                var hostUrl = ConfigurationManager.AppSettings["HostUrl"];
+                if (!IsPlaceholder(hostUrl) && uri != null)
+                    candidates.Add(hostUrl.TrimEnd('/') + uri.PathAndQuery);
+            }
+
+            using (var hmac = new HMACSHA1(Encoding.UTF8.GetBytes(authToken.Trim())))
+            {
+                foreach (var candidate in candidates.Distinct())
+                {
+                    var hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(candidate + paramSuffix));
+                    if (FixedTimeEquals(Convert.ToBase64String(hash), signature.Trim()))
+                        return true;
+                }
+            }
+            return false;
+        }
+
         [HttpPost]
         [HttpGet]
         [Route("api/receptionist/twilio/voice")]
         public HttpResponseMessage TwilioIncomingVoice()
         {
+            if (!IsTwilioSignatureValid())
+            {
+                var forbidden = XmlResponse("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup/></Response>");
+                forbidden.StatusCode = HttpStatusCode.Forbidden;
+                return forbidden;
+            }
+
             var form = HttpContext.Current != null ? HttpContext.Current.Request.Form : null;
             var query = HttpContext.Current != null ? HttpContext.Current.Request.QueryString : null;
 

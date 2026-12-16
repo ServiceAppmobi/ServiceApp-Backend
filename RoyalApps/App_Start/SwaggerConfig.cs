@@ -1,3 +1,5 @@
+using System;
+using System.Configuration;
 using System.Web.Http;
 using WebActivatorEx;
 using RoyalApps;
@@ -11,6 +13,12 @@ namespace RoyalApps
     {
         public static void Register()
         {
+            // Swagger UI/docs are off by default in production. Enable only
+            // explicitly on the server via appSetting EnableSwagger=true.
+            if (!string.Equals(ConfigurationManager.AppSettings["EnableSwagger"],
+                    "true", StringComparison.OrdinalIgnoreCase))
+                return;
+
             var thisAssembly = typeof(SwaggerConfig).Assembly;
 
             GlobalConfiguration.Configuration 
