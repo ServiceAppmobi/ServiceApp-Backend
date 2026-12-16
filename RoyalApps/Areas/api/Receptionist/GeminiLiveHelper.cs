@@ -43,13 +43,41 @@ namespace RoyalApps.Areas.api.Receptionist
             return string.IsNullOrWhiteSpace(key) ? null : key.Trim();
         }
 
+        /// Standard greeting when the owner left the greeting field empty.
+        /// Names no company or service, in the selected language.
+        public static string StandardGreeting(string language)
+        {
+            var lang = (language ?? "").Trim().ToLowerInvariant();
+            if (lang.StartsWith("pt")) return "Olá, obrigado por ligar. Como posso ajudar?";
+            if (lang.StartsWith("es")) return "Hola, gracias por llamar. ¿En qué puedo ayudarle?";
+            if (lang.StartsWith("fr")) return "Bonjour, merci de votre appel. Comment puis-je vous aider ?";
+            if (lang.StartsWith("pl")) return "Dzień dobry, dziękuję za telefon. W czym mogę pomóc?";
+            if (lang.StartsWith("de")) return "Guten Tag, vielen Dank für Ihren Anruf. Wie kann ich Ihnen helfen?";
+            if (lang.StartsWith("it")) return "Buongiorno, grazie per aver chiamato. Come posso aiutarla?";
+            if (lang.StartsWith("nl")) return "Goedendag, bedankt voor uw telefoontje. Waarmee kan ik u helpen?";
+            return "Hello, thank you for calling. How can I help you?";
+        }
+
+        /// Owner greeting, or empty when unset / still the old built-in
+        /// default that named ServiceApp (treated as not provided).
+        public static string EffectiveGreeting(ReceptionistConfigDto cfg)
+        {
+            var text = cfg == null ? "" : (cfg.GreetingText ?? "").Trim();
+            if (text == "Hello, thank you for calling ServiceApp. How can I help you today?"
+                || text == "Hello, you've reached ServiceApp. How can I help you and what appointment time works best?"
+                || text == "Dzień dobry, dodzwoniłeś się do ServiceApp. W czym mogę pomóc i jaki termin wizyty zapisać?")
+            {
+                return "";
+            }
+            return text;
+        }
+
         public static string BuildSystemInstruction(ReceptionistConfigDto cfg)
         {
             if (cfg == null) cfg = ReceptionistConfigDto.CreateDefault();
-            var business = string.IsNullOrWhiteSpace(cfg.BusinessName) ? "ServiceApp" : cfg.BusinessName.Trim();
             var name = string.IsNullOrWhiteSpace(cfg.ReceptionistName) ? "Sofia" : cfg.ReceptionistName.Trim();
             var sb = new StringBuilder();
-            sb.AppendLine("You are " + name + ", a warm, natural, human-sounding phone receptionist for " + business + ".");
+            sb.AppendLine("You are " + name + ", a warm, natural, human-sounding phone receptionist.");
             sb.AppendLine("VOICE & DELIVERY RULES:");
             sb.AppendLine("- Speak naturally like a real friendly human receptionist, never robotic or overly formal.");
             sb.AppendLine("- Keep every reply concise (1 to 2 short sentences) so the phone conversation flows smoothly.");
@@ -58,7 +86,15 @@ namespace RoyalApps.Areas.api.Receptionist
             sb.AppendLine("- If the caller interrupts you, stop immediately and respond to what they just said.");
             sb.AppendLine();
             sb.AppendLine("CONVERSATION GOALS:");
-            sb.AppendLine("1. Greet the caller warmly using the configured greeting if provided.");
+            var ownerGreeting = EffectiveGreeting(cfg);
+            if (!string.IsNullOrWhiteSpace(ownerGreeting))
+            {
+                sb.AppendLine("1. Greet the caller with exactly this owner-provided greeting, word for word: \"" + ownerGreeting + "\"");
+            }
+            else
+            {
+                sb.AppendLine("1. Greet the caller with a standard greeting in the caller's language, e.g. \"Hello, thank you for calling. How can I help you?\" Do NOT name or invent any company, business or service in the greeting.");
+            }
             sb.AppendLine("2. Ask for their name and what service or issue they need help with.");
             if (cfg.BookingEnabled)
             {
@@ -73,7 +109,6 @@ namespace RoyalApps.Areas.api.Receptionist
             sb.AppendLine();
             sb.AppendLine("BUSINESS DETAILS:");
             if (!string.IsNullOrWhiteSpace(cfg.OwnerName)) sb.AppendLine("- Owner: " + cfg.OwnerName);
-            if (!string.IsNullOrWhiteSpace(cfg.GreetingText)) sb.AppendLine("- Preferred Greeting: " + cfg.GreetingText);
             if (!string.IsNullOrWhiteSpace(cfg.ServicesText)) sb.AppendLine("- Services: " + cfg.ServicesText);
             if (!string.IsNullOrWhiteSpace(cfg.PricingText)) sb.AppendLine("- Pricing: " + cfg.PricingText);
             if (!string.IsNullOrWhiteSpace(cfg.HoursText)) sb.AppendLine("- Working Hours: " + cfg.HoursText);
@@ -242,7 +277,7 @@ namespace RoyalApps.Areas.api.Receptionist
             var cfg = ReceptionistConfigDto.CreateDefault();
             cfg.VoiceName = string.IsNullOrWhiteSpace(voiceName) ? "Aoede" : voiceName.Trim();
             cfg.VoiceLanguage = string.IsNullOrWhiteSpace(languageCode) ? "pt-BR" : languageCode.Trim();
-            var promptText = string.IsNullOrWhiteSpace(textToSpeak) ? cfg.GreetingText : textToSpeak.Trim();
+            var promptText = string.IsNullOrWhiteSpace(textToSpeak) ? StandardGreeting(cfg.VoiceLanguage) : textToSpeak.Trim();
 
             using (var ws = new ClientWebSocket())
             using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15)))

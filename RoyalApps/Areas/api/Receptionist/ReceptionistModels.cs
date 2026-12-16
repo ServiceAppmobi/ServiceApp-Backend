@@ -77,7 +77,9 @@ namespace RoyalApps.Areas.api.Receptionist
                 BusinessName = "ServiceApp",
                 ReceptionistName = "Sofia",
                 GreetingStyle = "company",
-                GreetingText = "Hello, thank you for calling ServiceApp. How can I help you today?",
+                // Empty = owner has not written a greeting; the standard
+                // greeting is used and names no company or service.
+                GreetingText = "",
                 OwnerName = "",
                 ServicesText = "Consultation, Visit",
                 PricingText = "Consultation: R$150; Visit: R$800",
