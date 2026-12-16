@@ -34,9 +34,29 @@ namespace RoyalApps.Areas.api.Controllers
 
         private static string GetStripeKey()
         {
-            return ConfigurationManager.AppSettings["Stripe_Account"]
-                ?? Environment.GetEnvironmentVariable("Stripe_Account")
-                ?? string.Empty;
+            // The live server config carries the secret under Stripe_Secret_Key
+            // (merged from the previous deployment), while Web.config names it
+            // Stripe_Account and ships a REPLACE_ON_SERVER placeholder when the
+            // GitHub secret is empty. Accept every known name and ignore
+            // placeholders, otherwise Stripe calls fail with an empty API key
+            // and the apps only show "could not connect to Stripe billing".
+            string[] names =
+            {
+                "Stripe_Account", "Stripe_Secret_Key", "StripeSecretKey",
+                "STRIPE_SECRET_KEY", "Stripe_Api_Key"
+            };
+            foreach (var name in names)
+            {
+                var value = ConfigurationManager.AppSettings[name]
+                    ?? Environment.GetEnvironmentVariable(name);
+                if (!string.IsNullOrWhiteSpace(value)
+                    && value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) < 0
+                    && !value.StartsWith("__", StringComparison.Ordinal))
+                {
+                    return value.Trim();
+                }
+            }
+            return string.Empty;
         }
 
         private static bool HasPaidSubscription(ReceptionistTenantRecord tenant)
