@@ -217,7 +217,7 @@ namespace RoyalApps.Areas.api.Receptionist
         private string GetConnectionString()
         {
             var cs = ConfigurationManager.ConnectionStrings["DefaultConnection"];
-            if (cs == null || string.IsNullOrWhiteSpace(cs.ConnectionString) || cs.ConnectionString.Contains("__SQL_CONNECTION_STRING__"))
+            if (cs == null || string.IsNullOrWhiteSpace(cs.ConnectionString) || cs.ConnectionString.Contains("__SQL_CONNECTION_STRING__") || cs.ConnectionString.Contains("REPLACE_ON_SERVER"))
                 return null;
             return cs.ConnectionString;
         }
@@ -230,10 +230,10 @@ namespace RoyalApps.Areas.api.Receptionist
 
         private void EnsureSchema()
         {
-            if (_schemaEnsured) return;
+            if (_schemaEnsured && _sqlAvailable) return;
             lock (_schemaLock)
             {
-                if (_schemaEnsured) return;
+                if (_schemaEnsured && _sqlAvailable) return;
                 var connStr = GetConnectionString();
                 if (string.IsNullOrEmpty(connStr))
                 {
