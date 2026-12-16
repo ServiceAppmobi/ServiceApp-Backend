@@ -44,6 +44,8 @@ namespace RoyalApps.Areas.api.Controllers
             if (tenant == null || string.IsNullOrWhiteSpace(tenant.PlanId)) return false;
             if (string.Equals(tenant.PlanId, "free", StringComparison.OrdinalIgnoreCase)) return false;
             if (tenant.PaymentFailed) return false;
+            if (tenant.SubscriptionStatus == "canceled" || tenant.SubscriptionStatus == "unpaid"
+                || tenant.SubscriptionStatus == "incomplete_expired") return false;
             // Legacy paid tenants have no PaidUntilUtc yet; new payments set it (+1 month).
             if (tenant.PaidUntilUtc.HasValue && tenant.PaidUntilUtc.Value <= DateTime.UtcNow) return false;
             return tenant.MinutesUsed < tenant.MinutesLimit;
@@ -119,6 +121,13 @@ namespace RoyalApps.Areas.api.Controllers
                 req != null ? req.Phone : null,
                 req != null ? req.Language : null);
 
+            var provisionCountry = ReceptionistStore.NormalizeCountry(req != null ? req.Country : null);
+            if (provisionCountry != null)
+            {
+                tenant.Country = provisionCountry;
+                tenant.Region = ReceptionistStore.RegionForCountry(provisionCountry);
+                ReceptionistStore.Instance.SaveTenant(tenant);
+            }
             return Ok(BuildTenantInfo(tenant, true));
         }
 
@@ -214,6 +223,20 @@ namespace RoyalApps.Areas.api.Controllers
         {
             var tenant = AuthorizeTenant(tenantId);
             if (tenant == null) return Unauthorized();
+            // Paid gate: a live AI token for Auto / Auto Calendar needs a paid,
+            // unexpired subscription with minutes left. Manual-mode testing is
+            // not gated here; enabling Auto is gated in SaveConfig (402).
+            if (tenant.Config != null
+                && !string.Equals(tenant.Config.Mode, "manual", StringComparison.OrdinalIgnoreCase)
+                && !HasPaidSubscription(tenant))
+            {
+                return Content((HttpStatusCode)402, new
+                {
+                    error = "payment_required",
+                    message = "A paid AI Receptionist subscription is required to enable Auto or Auto Calendar mode.",
+                    plan = tenant.PlanId ?? "free"
+                });
+            }
 
             try
             {
@@ -354,9 +377,9 @@ namespace RoyalApps.Areas.api.Controllers
 
         [HttpGet]
         [Route("api/billing/plans")]
-        public IHttpActionResult ListPlans()
+        public IHttpActionResult ListPlans([FromUri] string country = null)
         {
-            return Ok(ReceptionistStore.Plans);
+            return Ok(ReceptionistStore.PlansForCountry(country));
         }
 
         [HttpGet]
@@ -375,23 +398,54 @@ namespace RoyalApps.Areas.api.Controllers
                 MinutesUsed = tenant.MinutesUsed,
                 MinutesLeft = left,
                 Upgraded = isPaid,
-                PaymentFailed = tenant.PaymentFailed
+                PaymentFailed = tenant.PaymentFailed,
+                SubscriptionStatus = tenant.SubscriptionStatus,
+                PaidUntilUtc = tenant.PaidUntilUtc,
+                CancelAtPeriodEnd = tenant.CancelAtPeriodEnd,
+                Country = tenant.Country,
+                Region = tenant.Region ?? ReceptionistStore.RegionForCountry(tenant.Country)
             });
         }
 
+        private static string ResolveCountry(ReceptionistTenantRecord tenant, string requested)
+        {
+            return ReceptionistStore.NormalizeCountry(requested)
+                ?? (tenant != null ? ReceptionistStore.NormalizeCountry(tenant.Country) : null)
+                ?? "BR";
+        }
+
+        private static Dictionary<string, string> BillingMetadata(ReceptionistTenantRecord tenant, ReceptionistPlanDto plan, string country)
+        {
+            return new Dictionary<string, string>
+            {
+                { "tenant_id", tenant.TenantId },
+                { "plan_id", plan.Id },
+                { "tier", plan.Tier ?? plan.Id },
+                { "region", plan.Region ?? ReceptionistStore.RegionForCountry(country) },
+                { "country", ReceptionistStore.NormalizeCountry(country) ?? plan.Country ?? "BR" },
+                { "product", "ai_receptionist" }
+            };
+        }
+
+        // Native (iOS PaymentSheet): real monthly Subscription, default_incomplete.
+        // Returns the first invoice's PaymentIntent client secret, so the existing
+        // PaymentSheet flow is unchanged; Stripe then auto-renews monthly.
         [HttpPost]
         [Route("api/tenants/{tenantId}/billing/subscribe-native")]
         public IHttpActionResult SubscribeNative(string tenantId, [FromBody] ReceptionistCheckoutRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
             if (tenant == null) return Unauthorized();
-            var plan = FindPlan(req != null ? req.Plan : null);
+            var country = ResolveCountry(tenant, req != null ? req.Country : null);
+            var plan = ReceptionistStore.FindPlan(req != null ? req.Plan : null, country);
             if (plan == null) return BadRequest("Invalid plan.");
 
             try
             {
                 StripeConfiguration.ApiKey = GetStripeKey();
                 var customerId = EnsureStripeCustomer(tenant, req != null ? req.Email : null);
+                tenant.Country = country;
+                tenant.Region = plan.Region;
 
                 var ekService = new EphemeralKeyService();
                 var ek = ekService.Create(new EphemeralKeyCreateOptions
@@ -400,30 +454,94 @@ namespace RoyalApps.Areas.api.Controllers
                     StripeVersion = "2020-08-27"
                 });
                 var ekSecret = ek.RawJObject != null && ek.RawJObject["secret"] != null
-                    ? ek.RawJObject["secret"].ToString()
-                    : null;
+                    ? ek.RawJObject["secret"].ToString() : null;
 
-                var piService = new PaymentIntentService();
-                var pi = piService.Create(new PaymentIntentCreateOptions
+                var subService = new SubscriptionService();
+                Subscription subscription = null;
+
+                // Reuse / change an existing subscription instead of duplicating it.
+                if (!string.IsNullOrWhiteSpace(tenant.StripeSubscriptionId)
+                    && tenant.StripeSubscriptionId.StartsWith("sub_"))
                 {
-                    Amount = plan.PriceBrl * 100L,
-                    Currency = "brl",
-                    Customer = customerId,
-                    PaymentMethodTypes = new List<string> { "card" },
-                    Metadata = new Dictionary<string, string>
+                    try { subscription = subService.Get(tenant.StripeSubscriptionId); }
+                    catch { subscription = null; }
+                    if (subscription != null && (subscription.Status == "canceled" || subscription.Status == "incomplete_expired"))
+                        subscription = null;
+                }
+
+                if (subscription == null)
+                {
+                    var opts = new SubscriptionCreateOptions
                     {
-                        { "tenant_id", tenant.TenantId },
-                        { "plan_id", plan.Id },
-                        { "product", "ai_receptionist" }
-                    }
-                });
+                        Customer = customerId,
+                        Items = new List<SubscriptionItemOptions>
+                        {
+                            new SubscriptionItemOptions { Price = plan.StripePriceId }
+                        },
+                        PaymentBehavior = "default_incomplete",
+                        Metadata = BillingMetadata(tenant, plan, country),
+                        Expand = new List<string> { "latest_invoice.payment_intent" }
+                    };
+                    opts.AddExtraParam("payment_settings[save_default_payment_method]", "on_subscription");
+                    subscription = subService.Create(opts);
+                }
+                else if (!string.Equals(tenant.StripePriceId, plan.StripePriceId, StringComparison.Ordinal))
+                {
+                    // Plan change on the live subscription (prorated by Stripe).
+                    var itemId = subscription.Items != null && subscription.Items.Data != null && subscription.Items.Data.Count > 0
+                        ? subscription.Items.Data[0].Id : null;
+                    var upd = new SubscriptionUpdateOptions
+                    {
+                        Items = new List<SubscriptionItemOptions>
+                        {
+                            new SubscriptionItemOptions { Id = itemId, Price = plan.StripePriceId }
+                        },
+                        // Re-subscribing / changing plan undoes a pending cancel.
+                        CancelAtPeriodEnd = false,
+                        Metadata = BillingMetadata(tenant, plan, country),
+                        Expand = new List<string> { "latest_invoice.payment_intent" }
+                    };
+                    upd.AddExtraParam("proration_behavior", "create_prorations");
+                    subscription = subService.Update(subscription.Id, upd);
+                }
+                else
+                {
+                    // Same plan: reuse as-is (no duplicate), just undo a
+                    // pending cancel-at-period-end if the user re-subscribed.
+                    if (subscription.CancelAtPeriodEnd)
+                        subscription = subService.Update(subscription.Id,
+                            new SubscriptionUpdateOptions { CancelAtPeriodEnd = false });
+                    subscription = subService.Get(subscription.Id, new SubscriptionGetOptions
+                    {
+                        Expand = new List<string> { "latest_invoice.payment_intent" }
+                    });
+                }
+
+                tenant.StripeSubscriptionId = subscription.Id;
+                tenant.StripePriceId = plan.StripePriceId;
+                tenant.SubscriptionStatus = subscription.Status;
+                tenant.CancelAtPeriodEnd = subscription.CancelAtPeriodEnd;
+                ReceptionistStore.Instance.SaveTenant(tenant);
+
+                string piSecret = null;
+                var raw = subscription.RawJObject;
+                var invoice = raw != null ? raw["latest_invoice"] as JObject : null;
+                var pi = invoice != null ? invoice["payment_intent"] as JObject : null;
+                if (pi != null && pi["client_secret"] != null) piSecret = pi["client_secret"].ToString();
 
                 return Ok(new
                 {
                     customerId = customerId,
                     ephemeralKeySecret = ekSecret,
-                    paymentIntentClientSecret = pi.ClientSecret,
-                    subscriptionId = pi.Id
+                    paymentIntentClientSecret = piSecret,
+                    subscriptionId = subscription.Id,
+                    status = subscription.Status,
+                    plan = plan.Id,
+                    region = plan.Region,
+                    country = country,
+                    currency = plan.Currency,
+                    amount = plan.Amount,
+                    minutes = plan.Minutes
                 });
             }
             catch (Exception ex)
@@ -433,56 +551,74 @@ namespace RoyalApps.Areas.api.Controllers
             }
         }
 
+        // Hosted Checkout (Android): mode=subscription with the existing Price.
         [HttpPost]
         [Route("api/tenants/{tenantId}/billing/checkout")]
         public IHttpActionResult CreateCheckout(string tenantId, [FromBody] ReceptionistCheckoutRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
             if (tenant == null) return Unauthorized();
-            var plan = FindPlan(req != null ? req.Plan : null);
+            var country = ResolveCountry(tenant, req != null ? req.Country : null);
+            var plan = ReceptionistStore.FindPlan(req != null ? req.Plan : null, country);
             if (plan == null) return BadRequest("Invalid plan.");
 
             try
             {
                 StripeConfiguration.ApiKey = GetStripeKey();
                 var customerId = EnsureStripeCustomer(tenant, req != null ? req.Email : null);
+                tenant.Country = country;
+                tenant.Region = plan.Region;
+
+                // Never create a second subscription via Checkout: if one is
+                // already live, change its price in place (prorated) instead.
+                if (!string.IsNullOrWhiteSpace(tenant.StripeSubscriptionId)
+                    && tenant.StripeSubscriptionId.StartsWith("sub_"))
+                {
+                    Subscription existing = null;
+                    try { existing = new SubscriptionService().Get(tenant.StripeSubscriptionId); }
+                    catch { existing = null; }
+                    if (existing != null && existing.Status != "canceled" && existing.Status != "incomplete_expired")
+                    {
+                        if (!string.Equals(tenant.StripePriceId, plan.StripePriceId, StringComparison.Ordinal)
+                            || existing.CancelAtPeriodEnd)
+                        {
+                            var itemId = existing.Items != null && existing.Items.Data != null && existing.Items.Data.Count > 0
+                                ? existing.Items.Data[0].Id : null;
+                            var upd = new SubscriptionUpdateOptions
+                            {
+                                Items = new List<SubscriptionItemOptions>
+                                {
+                                    new SubscriptionItemOptions { Id = itemId, Price = plan.StripePriceId }
+                                },
+                                CancelAtPeriodEnd = false,
+                                Metadata = BillingMetadata(tenant, plan, country)
+                            };
+                            upd.AddExtraParam("proration_behavior", "create_prorations");
+                            existing = new SubscriptionService().Update(existing.Id, upd);
+                        }
+                        tenant.StripePriceId = plan.StripePriceId;
+                        tenant.SubscriptionStatus = existing.Status;
+                        tenant.CancelAtPeriodEnd = existing.CancelAtPeriodEnd;
+                        ReceptionistStore.Instance.SaveTenant(tenant);
+                        return Ok(new { url = (string)null, updated = true, subscriptionId = existing.Id, status = existing.Status, plan = plan.Id, region = plan.Region });
+                    }
+                }
+                ReceptionistStore.Instance.SaveTenant(tenant);
                 var sessionService = new SessionService();
                 var session = sessionService.Create(new SessionCreateOptions
                 {
                     Customer = customerId,
-                    Mode = "payment",
-                    Metadata = new Dictionary<string, string>
+                    Mode = "subscription",
+                    Metadata = BillingMetadata(tenant, plan, country),
+                    SubscriptionData = new SessionSubscriptionDataOptions
                     {
-                        { "tenant_id", tenant.TenantId },
-                        { "plan_id", plan.Id },
-                        { "product", "ai_receptionist" }
-                    },
-                    PaymentIntentData = new SessionPaymentIntentDataOptions
-                    {
-                        Metadata = new Dictionary<string, string>
-                        {
-                            { "tenant_id", tenant.TenantId },
-                            { "plan_id", plan.Id },
-                            { "product", "ai_receptionist" }
-                        }
+                        Metadata = BillingMetadata(tenant, plan, country)
                     },
                     SuccessUrl = "serviceapp://billing-success?plan=" + Uri.EscapeDataString(plan.Id),
                     CancelUrl = "serviceapp://receptionist",
                     LineItems = new List<SessionLineItemOptions>
                     {
-                        new SessionLineItemOptions
-                        {
-                            Quantity = 1,
-                            PriceData = new SessionLineItemPriceDataOptions
-                            {
-                                Currency = "brl",
-                                UnitAmount = plan.PriceBrl * 100L,
-                                ProductData = new SessionLineItemPriceDataProductDataOptions
-                                {
-                                    Name = "ServiceApp AI Receptionist — " + plan.Name
-                                }
-                            }
-                        }
+                        new SessionLineItemOptions { Quantity = 1, Price = plan.StripePriceId }
                     }
                 });
                 var checkoutUrl = session.RawJObject != null && session.RawJObject["url"] != null
@@ -497,13 +633,15 @@ namespace RoyalApps.Areas.api.Controllers
             }
         }
 
+        // PIX (Brazil only): a PIX PaymentIntent cannot auto-renew, so this pays
+        // for ONE month manually. Card subscription is the auto-renewing route.
         [HttpPost]
         [Route("api/tenants/{tenantId}/billing/pix")]
         public IHttpActionResult CreatePix(string tenantId, [FromBody] ReceptionistPixRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
             if (tenant == null) return Unauthorized();
-            var plan = FindPlan(req != null ? req.Plan : null);
+            var plan = ReceptionistStore.FindPlan(req != null ? req.Plan : null, "BR");
             if (plan == null) return BadRequest("Invalid plan.");
 
             try
@@ -513,25 +651,18 @@ namespace RoyalApps.Areas.api.Controllers
                 var piService = new PaymentIntentService();
                 var pixOpts = new PaymentIntentCreateOptions
                 {
-                    Amount = plan.PriceBrl * 100L,
+                    Amount = plan.AmountMinor,
                     Currency = "brl",
                     Customer = customerId,
                     PaymentMethodTypes = new List<string> { "pix" },
                     Confirm = true,
-                    Metadata = new Dictionary<string, string>
-                    {
-                        { "tenant_id", tenant.TenantId },
-                        { "plan_id", plan.Id },
-                        { "product", "ai_receptionist" },
-                        { "tax_id", req != null ? (req.TaxId ?? "") : "" }
-                    }
+                    Metadata = BillingMetadata(tenant, plan, "BR")
                 };
+                pixOpts.Metadata["tax_id"] = req != null ? (req.TaxId ?? "") : "";
                 pixOpts.AddExtraParam("payment_method_data[type]", "pix");
                 pixOpts.AddExtraParam("payment_method_data[billing_details][name]", req != null && !string.IsNullOrWhiteSpace(req.PayerName) ? req.PayerName : "ServiceApp User");
                 if (req != null && !string.IsNullOrWhiteSpace(req.PayerEmail))
-                {
                     pixOpts.AddExtraParam("payment_method_data[billing_details][email]", req.PayerEmail);
-                }
                 var pi = piService.Create(pixOpts);
 
                 string pixCode = "";
@@ -545,15 +676,7 @@ namespace RoyalApps.Areas.api.Controllers
                     qrUrl = (string)pixDisplay["image_url_png"] ?? (string)pixDisplay["image_url_svg"];
                     if (pixDisplay["expires_at"] != null) expiresAt = (int)pixDisplay["expires_at"];
                 }
-
-                return Ok(new
-                {
-                    paymentIntentId = pi.Id,
-                    status = pi.Status,
-                    pixCode = pixCode,
-                    qrImageUrl = qrUrl,
-                    expiresAt = expiresAt
-                });
+                return Ok(new { paymentIntentId = pi.Id, status = pi.Status, pixCode = pixCode, qrImageUrl = qrUrl, expiresAt = expiresAt });
             }
             catch (Exception ex)
             {
@@ -562,40 +685,82 @@ namespace RoyalApps.Areas.api.Controllers
             }
         }
 
+        private static void ActivatePlan(ReceptionistTenantRecord tenant, ReceptionistPlanDto plan, DateTime? periodEndUtc, bool resetMinutes, string country = null)
+        {
+            tenant.PlanId = plan.Id;
+            tenant.MinutesLimit = plan.Minutes;
+            if (resetMinutes) tenant.MinutesUsed = 0;
+            tenant.PaymentFailed = false;
+            // Keep the tenant's real ISO country; Region is the pricing region.
+            var c = ReceptionistStore.NormalizeCountry(country) ?? ReceptionistStore.NormalizeCountry(plan.Country);
+            if (c != null) tenant.Country = c;
+            tenant.Region = plan.Region;
+            tenant.StripePriceId = plan.StripePriceId;
+            if (periodEndUtc.HasValue)
+            {
+                tenant.PaidUntilUtc = periodEndUtc.Value;
+                tenant.CurrentPeriodEndUtc = periodEndUtc.Value;
+            }
+            ReceptionistStore.Instance.SaveTenant(tenant);
+        }
+
+        private static DateTime? UnixToUtc(JToken token)
+        {
+            if (token == null || token.Type == JTokenType.Null) return null;
+            long secs;
+            if (!long.TryParse(token.ToString(), out secs) || secs <= 0) return null;
+            return new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(secs);
+        }
+
         [HttpPost]
         [Route("api/tenants/{tenantId}/billing/verify")]
         public IHttpActionResult VerifyPayment(string tenantId, [FromBody] ReceptionistVerifyPaymentRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
             if (tenant == null) return Unauthorized();
-            var plan = FindPlan(req != null ? req.Plan : null);
+            var country = ResolveCountry(tenant, req != null ? req.Country : null);
+            var plan = ReceptionistStore.FindPlan(req != null ? req.Plan : null, country);
             if (plan == null) return BadRequest("Invalid plan.");
-
-            var piId = req != null ? (req.PaymentIntentId ?? req.SubscriptionId) : null;
-            if (string.IsNullOrWhiteSpace(piId)) return BadRequest("Missing paymentIntentId.");
+            var id = req != null ? (req.SubscriptionId ?? req.PaymentIntentId) : null;
+            if (string.IsNullOrWhiteSpace(id)) return BadRequest("Missing subscriptionId.");
 
             try
             {
                 StripeConfiguration.ApiKey = GetStripeKey();
-                var piService = new PaymentIntentService();
-                var pi = piService.Get(piId);
-                var metaTenant = pi.Metadata != null && pi.Metadata.ContainsKey("tenant_id") ? pi.Metadata["tenant_id"] : null;
-                var metaPlan = pi.Metadata != null && pi.Metadata.ContainsKey("plan_id") ? pi.Metadata["plan_id"] : null;
-                var metaProduct = pi.Metadata != null && pi.Metadata.ContainsKey("product") ? pi.Metadata["product"] : null;
-                if (string.Equals(pi.Status, "succeeded", StringComparison.OrdinalIgnoreCase)
-                    && string.Equals(metaTenant, tenant.TenantId, StringComparison.Ordinal)
-                    && string.Equals(metaPlan, plan.Id, StringComparison.OrdinalIgnoreCase)
-                    && (metaProduct == null || string.Equals(metaProduct, "ai_receptionist", StringComparison.OrdinalIgnoreCase))
-                    && pi.Amount == plan.PriceBrl * 100L
-                    && string.Equals(pi.Currency, "brl", StringComparison.OrdinalIgnoreCase))
+                if (id.StartsWith("sub_"))
                 {
-                    tenant.PlanId = plan.Id;
-                    tenant.MinutesLimit = plan.Minutes;
-                    tenant.MinutesUsed = 0;
-                    tenant.PaymentFailed = false;
-                    tenant.PaidUntilUtc = DateTime.UtcNow.AddMonths(1);
+                    var sub = new SubscriptionService().Get(id);
+                    var metaTenant = sub.Metadata != null && sub.Metadata.ContainsKey("tenant_id") ? sub.Metadata["tenant_id"] : null;
+                    var priceId = sub.Items != null && sub.Items.Data != null && sub.Items.Data.Count > 0
+                        && sub.Items.Data[0].Price != null ? sub.Items.Data[0].Price.Id : null;
+                    var subPlan = ReceptionistStore.FindPlanByPriceId(priceId);
+                    if (string.Equals(metaTenant, tenant.TenantId, StringComparison.Ordinal)
+                        && subPlan != null && subPlan.Id == plan.Id
+                        && (sub.Status == "active" || sub.Status == "trialing"))
+                    {
+                        tenant.StripeSubscriptionId = sub.Id;
+                        tenant.SubscriptionStatus = sub.Status;
+                        tenant.CancelAtPeriodEnd = sub.CancelAtPeriodEnd;
+                        ActivatePlan(tenant, subPlan, sub.CurrentPeriodEnd, tenant.PaidUntilUtc == null || tenant.PaidUntilUtc.Value.AddMinutes(1) < sub.CurrentPeriodEnd, country);
+                        return Ok(new { status = "active", plan = plan.Id });
+                    }
+                    return Ok(new { status = sub.Status, plan = tenant.PlanId });
+                }
+
+                // Legacy one-off PaymentIntent (PIX / old builds).
+                var pi = new PaymentIntentService().Get(id);
+                var mTenant = pi.Metadata != null && pi.Metadata.ContainsKey("tenant_id") ? pi.Metadata["tenant_id"] : null;
+                var mPlan = pi.Metadata != null && pi.Metadata.ContainsKey("plan_id") ? pi.Metadata["plan_id"] : null;
+                if (string.Equals(pi.Status, "succeeded", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(mTenant, tenant.TenantId, StringComparison.Ordinal)
+                    && string.Equals(mPlan, plan.Id, StringComparison.OrdinalIgnoreCase)
+                    && pi.Amount == plan.AmountMinor
+                    && string.Equals(pi.Currency, plan.Currency, StringComparison.OrdinalIgnoreCase))
+                {
+                    var already = string.Equals(tenant.StripeSubscriptionId, pi.Id, StringComparison.Ordinal)
+                        && tenant.PaidUntilUtc.HasValue && tenant.PaidUntilUtc.Value > DateTime.UtcNow;
                     tenant.StripeSubscriptionId = pi.Id;
-                    ReceptionistStore.Instance.SaveTenant(tenant);
+                    ActivatePlan(tenant, plan, already ? tenant.PaidUntilUtc : DateTime.UtcNow.AddMonths(1), !already, country);
                     return Ok(new { status = "active", plan = plan.Id });
                 }
                 return Ok(new { status = pi.Status, plan = tenant.PlanId });
@@ -613,15 +778,37 @@ namespace RoyalApps.Areas.api.Controllers
         {
             var tenant = AuthorizeTenant(tenantId);
             if (tenant == null) return Unauthorized();
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(tenant.StripeSubscriptionId)
+                    && tenant.StripeSubscriptionId.StartsWith("sub_"))
+                {
+                    // Cancel at period end: access continues until PaidUntilUtc.
+                    StripeConfiguration.ApiKey = GetStripeKey();
+                    var sub = new SubscriptionService().Update(tenant.StripeSubscriptionId,
+                        new SubscriptionUpdateOptions { CancelAtPeriodEnd = true });
+                    tenant.CancelAtPeriodEnd = true;
+                    tenant.SubscriptionStatus = sub.Status;
+                    ReceptionistStore.Instance.SaveTenant(tenant);
+                    return Ok(new { cancelled = true, cancelAtPeriodEnd = true, paidUntilUtc = tenant.PaidUntilUtc });
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "CancelSubscription failed.");
+                return Content(HttpStatusCode.BadGateway, new { error = ex.Message });
+            }
+            // Legacy one-off payment: nothing renews, end access now.
             tenant.PlanId = "free";
             tenant.MinutesLimit = 15;
             tenant.PaidUntilUtc = null;
+            tenant.CurrentPeriodEndUtc = null;
             tenant.StripeSubscriptionId = null;
+            tenant.SubscriptionStatus = "canceled";
             if (tenant.Config != null) tenant.Config.Mode = "manual";
             ReceptionistStore.Instance.SaveTenant(tenant);
-            return Ok(new { cancelled = true });
+            return Ok(new { cancelled = true, cancelAtPeriodEnd = false });
         }
-
 
         [HttpPost]
         [AllowAnonymous]
@@ -637,32 +824,16 @@ namespace RoyalApps.Areas.api.Controllers
             try
             {
                 var stripeEvent = EventUtility.ConstructEvent(json, signature, secret);
-                var pi = stripeEvent.Data.Object as PaymentIntent;
-                if (pi != null && pi.Metadata != null && pi.Metadata.ContainsKey("tenant_id")
-                    && pi.Metadata.ContainsKey("plan_id"))
-                {
-                    var tenant = ReceptionistStore.Instance.GetTenant(pi.Metadata["tenant_id"]);
-                    var plan = FindPlan(pi.Metadata["plan_id"]);
-                    if (tenant != null && plan != null && pi.Amount == plan.PriceBrl * 100L)
-                    {
-                        if (stripeEvent.Type == Events.PaymentIntentSucceeded)
-                        {
-                            tenant.PlanId = plan.Id;
-                            tenant.MinutesLimit = plan.Minutes;
-                            tenant.MinutesUsed = 0;
-                            tenant.PaymentFailed = false;
-                            tenant.PaidUntilUtc = DateTime.UtcNow.AddMonths(1);
-                            tenant.StripeSubscriptionId = pi.Id;
-                            ReceptionistStore.Instance.SaveTenant(tenant);
-                        }
-                        else if (stripeEvent.Type == Events.PaymentIntentPaymentFailed)
-                        {
-                            tenant.PaymentFailed = true;
-                            if (tenant.Config != null) tenant.Config.Mode = "manual";
-                            ReceptionistStore.Instance.SaveTenant(tenant);
-                        }
-                    }
-                }
+                var obj = JObject.Parse(json)["data"]?["object"] as JObject;
+                if (obj == null) return Ok();
+                var type = stripeEvent.Type;
+
+                if (type == "invoice.paid" || type == "invoice.payment_failed")
+                    HandleInvoiceEvent(type, obj);
+                else if (type == "customer.subscription.updated" || type == "customer.subscription.deleted")
+                    HandleSubscriptionEvent(type, obj);
+                else if (type == Events.PaymentIntentSucceeded || type == Events.PaymentIntentPaymentFailed)
+                    HandlePaymentIntentEvent(type, obj);
                 return Ok();
             }
             catch (StripeException ex)
@@ -670,6 +841,151 @@ namespace RoyalApps.Areas.api.Controllers
                 return BadRequest(ex.Message);
             }
         }
+
+        private static ReceptionistTenantRecord TenantFromStripeObject(JObject obj)
+        {
+            var meta = obj["metadata"] as JObject;
+            var tenantId = meta != null ? (string)meta["tenant_id"] : null;
+            if (!string.IsNullOrWhiteSpace(tenantId))
+            {
+                var byMeta = ReceptionistStore.Instance.GetTenant(tenantId);
+                if (byMeta != null) return byMeta;
+            }
+            var subId = (string)obj["subscription"] ?? (obj["object"] != null && (string)obj["object"] == "subscription" ? (string)obj["id"] : null);
+            var bySub = ReceptionistStore.Instance.FindTenantByStripeSubscriptionId(subId);
+            if (bySub != null) return bySub;
+            return ReceptionistStore.Instance.FindTenantByStripeCustomerId((string)obj["customer"]);
+        }
+
+        private static ReceptionistPlanDto PlanFromInvoice(JObject invoice)
+        {
+            var lines = invoice["lines"]?["data"] as JArray;
+            if (lines != null)
+                foreach (var line in lines)
+                {
+                    var priceId = (string)line["price"]?["id"] ?? (string)line["pricing"]?["price_details"]?["price"];
+                    var plan = ReceptionistStore.FindPlanByPriceId(priceId);
+                    if (plan != null) return plan;
+                }
+            return null;
+        }
+
+        private void HandleInvoiceEvent(string type, JObject invoice)
+        {
+            var tenant = TenantFromStripeObject(invoice);
+            var plan = PlanFromInvoice(invoice);
+            if (tenant == null || plan == null) return;
+            var currency = (string)invoice["currency"];
+            if (!string.Equals(currency, plan.Currency, StringComparison.OrdinalIgnoreCase)) return;
+
+            if (type == "invoice.paid")
+            {
+                // Signed webhook + matching line price is the proof of payment.
+                // Do not require amount_paid >= full price: a prorated plan
+                // change legitimately pays less than the new plan's price.
+                var amountPaid = invoice["amount_paid"] != null ? (long)invoice["amount_paid"] : 0;
+                if (amountPaid < 0) return;
+                var lines = invoice["lines"]?["data"] as JArray;
+                DateTime? periodEnd = null;
+                if (lines != null && lines.Count > 0) periodEnd = UnixToUtc(lines[0]["period"]?["end"]);
+                if (!periodEnd.HasValue) periodEnd = DateTime.UtcNow.AddMonths(1);
+                // Idempotent: replaying the same invoice must not reset minutes again.
+                var isNewPeriod = !tenant.PaidUntilUtc.HasValue || periodEnd.Value > tenant.PaidUntilUtc.Value.AddMinutes(1);
+                tenant.StripeSubscriptionId = (string)invoice["subscription"] ?? tenant.StripeSubscriptionId;
+                tenant.SubscriptionStatus = "active";
+                var invMeta = invoice["metadata"] as JObject;
+                ActivatePlan(tenant, plan, periodEnd, isNewPeriod,
+                    invMeta != null ? (string)invMeta["country"] : tenant.Country);
+            }
+            else
+            {
+                // Renewal failed: keep access until the paid period ends, then gate.
+                tenant.SubscriptionStatus = "past_due";
+                if (!tenant.PaidUntilUtc.HasValue || tenant.PaidUntilUtc.Value <= DateTime.UtcNow)
+                {
+                    tenant.PaymentFailed = true;
+                    if (tenant.Config != null) tenant.Config.Mode = "manual";
+                }
+                ReceptionistStore.Instance.SaveTenant(tenant);
+            }
+        }
+
+        private void HandleSubscriptionEvent(string type, JObject sub)
+        {
+            var tenant = TenantFromStripeObject(sub);
+            if (tenant == null) return;
+            var items = sub["items"]?["data"] as JArray;
+            var priceId = items != null && items.Count > 0 ? (string)items[0]["price"]?["id"] : null;
+            var plan = ReceptionistStore.FindPlanByPriceId(priceId);
+            var status = (string)sub["status"];
+            var periodEnd = UnixToUtc(sub["current_period_end"]);
+            tenant.StripeSubscriptionId = (string)sub["id"] ?? tenant.StripeSubscriptionId;
+            tenant.SubscriptionStatus = status;
+            tenant.CancelAtPeriodEnd = sub["cancel_at_period_end"] != null && (bool)sub["cancel_at_period_end"];
+
+            if (type == "customer.subscription.deleted" || status == "canceled" || status == "incomplete_expired" || status == "unpaid")
+            {
+                tenant.PlanId = "free";
+                tenant.MinutesLimit = 15;
+                tenant.PaidUntilUtc = null;
+                tenant.CurrentPeriodEndUtc = null;
+                tenant.PaymentFailed = status == "unpaid";
+                if (tenant.Config != null) tenant.Config.Mode = "manual";
+                ReceptionistStore.Instance.SaveTenant(tenant);
+                return;
+            }
+            if (plan != null && (status == "active" || status == "trialing"))
+            {
+                var isNewPeriod = periodEnd.HasValue
+                    && (!tenant.PaidUntilUtc.HasValue || periodEnd.Value > tenant.PaidUntilUtc.Value.AddMinutes(1));
+                // Reset minutes only when this event opens a new period;
+                // invoice.paid for the same period then sees PaidUntilUtc
+                // already advanced and does not reset a second time.
+                var subMeta = sub["metadata"] as JObject;
+                ActivatePlan(tenant, plan, periodEnd, isNewPeriod,
+                    subMeta != null ? (string)subMeta["country"] : tenant.Country);
+                return;
+            }
+            // incomplete / past_due: record status; gate applies via PaidUntilUtc/PaymentFailed.
+            if (status == "past_due" && (!tenant.PaidUntilUtc.HasValue || tenant.PaidUntilUtc.Value <= DateTime.UtcNow))
+            {
+                tenant.PaymentFailed = true;
+                if (tenant.Config != null) tenant.Config.Mode = "manual";
+            }
+            ReceptionistStore.Instance.SaveTenant(tenant);
+        }
+
+        private void HandlePaymentIntentEvent(string type, JObject pi)
+        {
+            // Backward compat: PIX and pre-subscription builds (one month, no renewal).
+            // Subscription invoice PaymentIntents have no tenant metadata and are
+            // handled by invoice.paid instead, so they are ignored here.
+            var meta = pi["metadata"] as JObject;
+            if (meta == null || meta["tenant_id"] == null || meta["plan_id"] == null) return;
+            var tenant = ReceptionistStore.Instance.GetTenant((string)meta["tenant_id"]);
+            var country = meta["country"] != null ? (string)meta["country"] : "BR";
+            var plan = ReceptionistStore.FindPlan((string)meta["plan_id"], country);
+            if (tenant == null || plan == null) return;
+            var amount = pi["amount"] != null ? (long)pi["amount"] : 0;
+            if (amount != plan.AmountMinor) return;
+            if (!string.Equals((string)pi["currency"], plan.Currency, StringComparison.OrdinalIgnoreCase)) return;
+
+            if (type == Events.PaymentIntentSucceeded)
+            {
+                var already = string.Equals(tenant.StripeSubscriptionId, (string)pi["id"], StringComparison.Ordinal)
+                    && tenant.PaidUntilUtc.HasValue && tenant.PaidUntilUtc.Value > DateTime.UtcNow;
+                if (already) return;
+                tenant.StripeSubscriptionId = (string)pi["id"];
+                ActivatePlan(tenant, plan, DateTime.UtcNow.AddMonths(1), true, country);
+            }
+            else
+            {
+                tenant.PaymentFailed = true;
+                if (tenant.Config != null) tenant.Config.Mode = "manual";
+                ReceptionistStore.Instance.SaveTenant(tenant);
+            }
+        }
+
 
         // =========================================================================
         // 5. Twilio Incoming Voice Webhook -> Gemini 4 Live Media Stream
@@ -744,16 +1060,20 @@ namespace RoyalApps.Areas.api.Controllers
             };
         }
 
-        private static ReceptionistPlanDto FindPlan(string planId)
-        {
-            if (string.IsNullOrWhiteSpace(planId)) return null;
-            return ReceptionistStore.Plans.FirstOrDefault(p => string.Equals(p.Id, planId.Trim(), StringComparison.OrdinalIgnoreCase));
-        }
-
         private static string EnsureStripeCustomer(ReceptionistTenantRecord tenant, string email)
         {
             if (!string.IsNullOrWhiteSpace(tenant.StripeCustomerId))
-                return tenant.StripeCustomerId;
+            {
+                try
+                {
+                    var existing = new CustomerService().Get(tenant.StripeCustomerId);
+                    var deleted = existing.RawJObject != null && existing.RawJObject["deleted"] != null
+                        && (bool)existing.RawJObject["deleted"];
+                    if (!deleted) return tenant.StripeCustomerId;
+                }
+                catch { /* stale/deleted customer: fall through and recreate */ }
+                tenant.StripeCustomerId = null;
+            }
 
             var cs = new CustomerService();
             var customer = cs.Create(new CustomerCreateOptions
