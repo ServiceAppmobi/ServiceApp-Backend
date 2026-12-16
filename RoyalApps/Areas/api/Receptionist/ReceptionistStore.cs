@@ -23,6 +23,18 @@ namespace RoyalApps.Areas.api.Receptionist
         private readonly object _schemaLock = new object();
         private bool _schemaEnsured;
         private bool _sqlAvailable;
+        private bool _sqlConfigured;
+        private DateTime _lastSchemaAttemptUtc = DateTime.MinValue;
+
+        // Bound every SQL wait well below the apps' 10-12s HTTP timeouts.
+        // Previously a dead/slow SQL Server blocked each request for the
+        // default 15s connect + 30s command timeout (and EnsureSchema
+        // retried the full DDL under a lock on EVERY request while SQL
+        // was down), so the apps timed out and showed "No connection"
+        // even though the backend was up.
+        private const int SqlConnectTimeoutSeconds = 5;
+        private const int SqlCommandTimeoutSeconds = 8;
+        private static readonly TimeSpan SchemaRetryInterval = TimeSpan.FromSeconds(60);
 
         // Thread-safe fallback cache when SQL connection is not configured (e.g. local dev)
         private readonly ConcurrentDictionary<string, ReceptionistTenantRecord> _memTenants =
@@ -255,6 +267,36 @@ namespace RoyalApps.Areas.api.Receptionist
             return cs.ConnectionString;
         }
 
+        private string GetConnectionStringWithTimeout()
+        {
+            var raw = GetConnectionString();
+            if (string.IsNullOrEmpty(raw)) return raw;
+            try
+            {
+                var builder = new SqlConnectionStringBuilder(raw);
+                if (builder.ConnectTimeout <= 0 || builder.ConnectTimeout > SqlConnectTimeoutSeconds)
+                    builder.ConnectTimeout = SqlConnectTimeoutSeconds;
+                return builder.ConnectionString;
+            }
+            catch
+            {
+                return raw;
+            }
+        }
+
+        // SQL is configured (production) but currently unreachable: fail
+        // fast instead of silently using the empty in-memory fallback,
+        // which made existing tenants look deleted (401 -> apps unlink
+        // and lose the tenant key / subscription link). Callers turn
+        // this into 503 JSON so clients keep the link and retry. The
+        // in-memory fallback remains only when no SQL is configured at
+        // all (local dev), as before.
+        private void ThrowIfSqlUnavailable()
+        {
+            if (_sqlConfigured && !_sqlAvailable)
+                throw new InvalidOperationException("Receptionist store temporarily unavailable.");
+        }
+
         public static string DefaultTwilioNumber()
         {
             var num = ConfigurationManager.AppSettings["TwilioPhoneNumber"];
@@ -264,16 +306,27 @@ namespace RoyalApps.Areas.api.Receptionist
         private void EnsureSchema()
         {
             if (_schemaEnsured && _sqlAvailable) return;
+            // While SQL is down, retry the schema check at most once a
+            // minute instead of on every request under the lock.
+            if (_schemaEnsured && _sqlConfigured && !_sqlAvailable
+                && DateTime.UtcNow - _lastSchemaAttemptUtc < SchemaRetryInterval)
+                return;
             lock (_schemaLock)
             {
                 if (_schemaEnsured && _sqlAvailable) return;
-                var connStr = GetConnectionString();
+                if (_schemaEnsured && _sqlConfigured && !_sqlAvailable
+                    && DateTime.UtcNow - _lastSchemaAttemptUtc < SchemaRetryInterval)
+                    return;
+                _lastSchemaAttemptUtc = DateTime.UtcNow;
+                var connStr = GetConnectionStringWithTimeout();
                 if (string.IsNullOrEmpty(connStr))
                 {
+                    _sqlConfigured = false;
                     _sqlAvailable = false;
                     _schemaEnsured = true;
                     return;
                 }
+                _sqlConfigured = true;
 
                 try
                 {
@@ -362,6 +415,7 @@ BEGIN
 END";
                         using (var cmd = new SqlCommand(ddl, conn))
                         {
+                            cmd.CommandTimeout = SqlCommandTimeoutSeconds;
                             cmd.ExecuteNonQuery();
                         }
                     }
@@ -369,7 +423,7 @@ END";
                 }
                 catch (Exception ex)
                 {
-                    Log.Error(ex, "ReceptionistStore: SQL schema initialization failed; falling back to in-memory store.");
+                    Log.Error(ex, "ReceptionistStore: SQL schema initialization failed; store unavailable until retry.");
                     _sqlAvailable = false;
                 }
                 finally
@@ -382,6 +436,7 @@ END";
         public ReceptionistTenantRecord ProvisionOrGetByOwner(string ownerUserId, string businessName, string ownerName, string phone, string language)
         {
             EnsureSchema();
+            ThrowIfSqlUnavailable();
             if (!string.IsNullOrWhiteSpace(ownerUserId))
             {
                 var existing = GetTenantByOwner(ownerUserId);
@@ -416,6 +471,7 @@ END";
         {
             if (string.IsNullOrWhiteSpace(tenantId)) return null;
             EnsureSchema();
+            ThrowIfSqlUnavailable();
 
             if (!_sqlAvailable)
             {
@@ -423,11 +479,12 @@ END";
                 return _memTenants.TryGetValue(tenantId, out mem) ? mem : null;
             }
 
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 using (var cmd = new SqlCommand("SELECT TOP 1 * FROM dbo.ReceptionistTenants WHERE TenantId = @id", conn))
                 {
+                    cmd.CommandTimeout = SqlCommandTimeoutSeconds;
                     cmd.Parameters.AddWithValue("@id", tenantId);
                     using (var r = cmd.ExecuteReader())
                     {
@@ -441,17 +498,19 @@ END";
         {
             if (string.IsNullOrWhiteSpace(ownerUserId)) return null;
             EnsureSchema();
+            ThrowIfSqlUnavailable();
 
             if (!_sqlAvailable)
             {
                 return _memTenants.Values.FirstOrDefault(t => string.Equals(t.OwnerUserId, ownerUserId, StringComparison.OrdinalIgnoreCase));
             }
 
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 using (var cmd = new SqlCommand("SELECT TOP 1 * FROM dbo.ReceptionistTenants WHERE OwnerUserId = @owner ORDER BY CreatedAtUtc ASC", conn))
                 {
+                    cmd.CommandTimeout = SqlCommandTimeoutSeconds;
                     cmd.Parameters.AddWithValue("@owner", ownerUserId);
                     using (var r = cmd.ExecuteReader())
                     {
@@ -475,7 +534,7 @@ END";
                 return exact ?? _memTenants.Values.FirstOrDefault();
             }
 
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 // Fast indexed lookup by TwilioNumber (avoids full-table scan and JSON deserialization)
@@ -511,7 +570,7 @@ END";
             if (!_sqlAvailable || retentionDays < 7) return 0;
             try
             {
-                using (var conn = new SqlConnection(GetConnectionString()))
+                using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
                 {
                     conn.Open();
                     using (var cmd = new SqlCommand("DELETE FROM dbo.ReceptionistCalls WHERE StartedAtUtc < DATEADD(day, -@days, SYSUTCDATETIME())", conn))
@@ -532,6 +591,7 @@ END";
         {
             if (tenant == null) return;
             EnsureSchema();
+            ThrowIfSqlUnavailable();
             if (tenant.Config == null) tenant.Config = ReceptionistConfigDto.CreateDefault();
             var configJson = JsonConvert.SerializeObject(tenant.Config);
 
@@ -541,7 +601,7 @@ END";
                 return;
             }
 
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 var sql = @"
@@ -626,7 +686,7 @@ WHEN NOT MATCHED THEN
             }
 
             var transcriptJson = call.Transcript != null ? JsonConvert.SerializeObject(call.Transcript) : null;
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 var sql = @"
@@ -691,7 +751,7 @@ WHEN NOT MATCHED THEN
                 return false;
             }
 
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 using (var cmd = new SqlCommand("UPDATE dbo.ReceptionistCalls SET Status = @st WHERE TenantId = @tid AND CallId = @cid", conn))
@@ -718,7 +778,7 @@ WHEN NOT MATCHED THEN
             }
 
             var result = new List<ReceptionistCallDto>();
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 using (var cmd = new SqlCommand("SELECT TOP (@lim) * FROM dbo.ReceptionistCalls WHERE TenantId = @tid ORDER BY StartedAtUtc DESC", conn))
@@ -780,7 +840,7 @@ WHEN NOT MATCHED THEN
                 return false;
             }
 
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 using (var cmd = new SqlCommand("SELECT COUNT(1) FROM dbo.ReceptionistCalls WHERE TenantId = @tid AND StartedAtUtc >= @since", conn))
@@ -806,7 +866,7 @@ WHEN NOT MATCHED THEN
                 return booking;
             }
 
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 var sql = @"
@@ -843,7 +903,7 @@ VALUES (@BookingId, @TenantId, @CallerName, @CallerPhone, @CallerEmail, @StartsA
             }
 
             var result = new List<ReceptionistBookingDto>();
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 using (var cmd = new SqlCommand("SELECT TOP (@lim) * FROM dbo.ReceptionistBookings WHERE TenantId = @tid ORDER BY CreatedAtUtc DESC", conn))
@@ -885,7 +945,7 @@ VALUES (@BookingId, @TenantId, @CallerName, @CallerPhone, @CallerEmail, @StartsA
             EnsureSchema();
             if (!_sqlAvailable)
                 return _memTenants.Values.FirstOrDefault(t => string.Equals(t.StripeSubscriptionId, subscriptionId, StringComparison.Ordinal));
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 using (var cmd = new SqlCommand("SELECT TOP 1 * FROM dbo.ReceptionistTenants WHERE StripeSubscriptionId = @id", conn))
@@ -902,7 +962,7 @@ VALUES (@BookingId, @TenantId, @CallerName, @CallerPhone, @CallerEmail, @StartsA
             EnsureSchema();
             if (!_sqlAvailable)
                 return _memTenants.Values.FirstOrDefault(t => string.Equals(t.StripeCustomerId, customerId, StringComparison.Ordinal));
-            using (var conn = new SqlConnection(GetConnectionString()))
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
                 using (var cmd = new SqlCommand("SELECT TOP 1 * FROM dbo.ReceptionistTenants WHERE StripeCustomerId = @id", conn))

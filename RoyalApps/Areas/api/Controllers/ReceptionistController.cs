@@ -111,56 +111,105 @@ namespace RoyalApps.Areas.api.Controllers
                 : null;
         }
 
+        // JSON error body for every Receptionist auth/store failure. The
+        // apps only see the HTTP status today (401 with an empty body reads
+        // as a generic "No connection"); a stable error code lets them tell
+        // "log in again to recover your tenant" apart from a server outage
+        // and, crucially, keep the stored tenant link on 503 instead of
+        // unlinking it as if the tenant were gone.
+        private IHttpActionResult JsonError(HttpStatusCode status, string error, string message)
+        {
+            return Content(status, new { error = error, message = message });
+        }
+
+        private IHttpActionResult TenantUnauthorized()
+        {
+            return JsonError(HttpStatusCode.Unauthorized, "tenant_unauthorized",
+                "Tenant credentials are missing or invalid. Send the tenant x-api-key or a login Authorization Bearer token for the tenant owner.");
+        }
+
+        // Owner identifiers carried by a VALID login token
+        // (Authorization: Bearer ...). HostAuthenticationFilter validates
+        // the OAuth token before this controller runs even though the
+        // controller is AllowAnonymous, so an authenticated identity here
+        // is proof of login; an absent/expired/forged token leaves the
+        // identity unauthenticated. Includes name, e-mail and subject id
+        // because tenants were provisioned with different owner formats
+        // over time (login, e-mail, device id).
+        private List<string> AuthenticatedOwnerIds()
+        {
+            var ids = new List<string>();
+            if (User == null || User.Identity == null || !User.Identity.IsAuthenticated)
+                return ids;
+            Action<string> add = value =>
+            {
+                if (!string.IsNullOrWhiteSpace(value)
+                    && !ids.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase))
+                    ids.Add(value.Trim());
+            };
+            add(User.Identity.Name);
+            var claimsIdentity = User.Identity as ClaimsIdentity;
+            if (claimsIdentity != null)
+            {
+                foreach (var claim in claimsIdentity.Claims)
+                {
+                    if (claim.Type == ClaimTypes.Email || claim.Type == "email"
+                        || claim.Type == ClaimTypes.Name || claim.Type == "name"
+                        || claim.Type == ClaimTypes.NameIdentifier || claim.Type == "sub")
+                        add(claim.Value);
+                }
+            }
+            return ids;
+        }
+
+        // A valid login Bearer token whose identity matches the TENANT's
+        // stored owner. Comparing against the request body's UserId (the
+        // previous check) rejected legitimate recovery whenever the app
+        // sent a different owner format than the one the tenant was
+        // created with, and it is the stored owner that must be matched.
+        private bool BearerMatchesTenantOwner(ReceptionistTenantRecord tenant)
+        {
+            if (tenant == null || string.IsNullOrWhiteSpace(tenant.OwnerUserId))
+                return false;
+            return AuthenticatedOwnerIds().Any(id =>
+                string.Equals(id, tenant.OwnerUserId.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+
+        private bool HasValidTenantKey(ReceptionistTenantRecord tenant)
+        {
+            var provided = ProvidedTenantApiKey();
+            return tenant != null
+                && !string.IsNullOrWhiteSpace(provided)
+                && FixedTimeEquals(provided.Trim(), tenant.ApiKey);
+        }
+
         private ReceptionistTenantRecord AuthorizeTenant(string tenantId)
         {
             var tenant = ReceptionistStore.Instance.GetTenant(tenantId);
             if (tenant == null) return null;
 
-            // The per-tenant x-api-key is mandatory. The shared app Api-Key
-            // (embedded in every app install) alone must never grant access
-            // to an arbitrary tenant. Both apps send x-api-key on every
-            // tenant route (iOS ReceptionistAPI.request, Android
-            // authedRequestBuilder).
-            var provided = ProvidedTenantApiKey();
-            if (!string.IsNullOrWhiteSpace(provided)
-                && FixedTimeEquals(provided, tenant.ApiKey))
-            {
+            // Tenant access requires the per-tenant x-api-key OR a valid
+            // login Bearer token matching the tenant owner. The shared app
+            // Api-Key (embedded in every app install) alone must never
+            // grant access to an arbitrary tenant, and neither may a
+            // UserId in a request body. The Bearer alternative is what
+            // lets an install whose stored x-api-key is stale or missing
+            // keep working (and recover the key via provision) instead of
+            // failing every tenant route with 401 "No connection".
+            if (HasValidTenantKey(tenant) || BearerMatchesTenantOwner(tenant))
                 return tenant;
-            }
 
             return null;
         }
 
-        // Proof that the caller owns an existing tenant, for provisioning:
-        // either the tenant's own x-api-key, or an authenticated OAuth
-        // identity (Authorization: Bearer ...) whose name/e-mail matches the
-        // tenant owner id. The shared app Api-Key + a guessed UserId is
-        // NOT proof and must not disclose the existing tenant key.
-        private bool HasTenantOwnershipProof(ReceptionistTenantRecord tenant, string ownerId)
+        // Proof that the caller owns an existing tenant, for provisioning /
+        // recovery: either the tenant's own x-api-key, or an authenticated
+        // OAuth identity matching the tenant's stored owner. The shared
+        // app Api-Key + a guessed UserId is NOT proof and must not
+        // disclose the existing tenant or its ApiKey.
+        private bool HasTenantOwnershipProof(ReceptionistTenantRecord tenant)
         {
-            var provided = ProvidedTenantApiKey();
-            if (!string.IsNullOrWhiteSpace(provided)
-                && FixedTimeEquals(provided, tenant.ApiKey))
-                return true;
-
-            if (User != null && User.Identity != null && User.Identity.IsAuthenticated
-                && !string.IsNullOrWhiteSpace(ownerId))
-            {
-                if (string.Equals(User.Identity.Name, ownerId, StringComparison.OrdinalIgnoreCase))
-                    return true;
-                var claimsIdentity = User.Identity as ClaimsIdentity;
-                if (claimsIdentity != null)
-                {
-                    foreach (var claim in claimsIdentity.Claims)
-                    {
-                        if ((claim.Type == ClaimTypes.Email || claim.Type == "email"
-                             || claim.Type == ClaimTypes.Name)
-                            && string.Equals(claim.Value, ownerId, StringComparison.OrdinalIgnoreCase))
-                            return true;
-                    }
-                }
-            }
-            return false;
+            return HasValidTenantKey(tenant) || BearerMatchesTenantOwner(tenant);
         }
 
         private string GetPublicHostBaseUrl()
@@ -183,32 +232,89 @@ namespace RoyalApps.Areas.api.Controllers
         [Route("api/tenants/provision")]
         public IHttpActionResult ProvisionTenant([FromBody] ReceptionistProvisionRequest req)
         {
-            if (!IsAppApiKeyValid())
-                return Unauthorized();
+            try
+            {
+                var authenticatedIds = AuthenticatedOwnerIds();
+                var hasBearer = authenticatedIds.Count > 0;
+                var bodyOwnerId = req != null && !string.IsNullOrWhiteSpace(req.UserId)
+                    ? req.UserId.Trim()
+                    : null;
 
-            var ownerId = req != null && !string.IsNullOrWhiteSpace(req.UserId)
-                ? req.UserId.Trim()
-                : (User != null && User.Identity != null && User.Identity.IsAuthenticated ? User.Identity.Name : null);
+                // Find an existing tenant first by the authenticated login
+                // identity (any owner format the token carries), then by
+                // the body UserId. Looking up by Bearer identity is what
+                // recovers a tenant created under the login/e-mail even
+                // when the app now sends a device id (or nothing) as
+                // UserId, which previously missed the tenant or failed
+                // the ownership check and surfaced as "No connection".
+                ReceptionistTenantRecord existing = null;
+                foreach (var id in authenticatedIds)
+                {
+                    existing = ReceptionistStore.Instance.GetTenantByOwner(id);
+                    if (existing != null) break;
+                }
+                if (existing == null && bodyOwnerId != null)
+                    existing = ReceptionistStore.Instance.GetTenantByOwner(bodyOwnerId);
 
-            // Existing tenant: never return it (or its ApiKey) on UserId
-            // alone. Require ownership proof (tenant x-api-key or matching
-            // authenticated OAuth identity). Linked devices do not call
-            // provision, so this only affects reinstall/recovery and
-            // attackers guessing a login/e-mail. Apps should send
-            // Authorization: Bearer <login token> on provision to recover.
-            var existing = !string.IsNullOrWhiteSpace(ownerId)
-                ? ReceptionistStore.Instance.GetTenantByOwner(ownerId)
-                : null;
-            if (existing != null && !HasTenantOwnershipProof(existing, ownerId))
-                return Unauthorized();
+                if (existing != null)
+                {
+                    // Recovery of an existing tenant (and disclosure of
+                    // its ApiKey) requires ownership proof: the tenant
+                    // x-api-key or a valid login Bearer matching the
+                    // tenant owner. The shared app Api-Key and/or the
+                    // body UserId alone are never enough. Note the shared
+                    // Api-Key is also no longer REQUIRED here, so recovery
+                    // still works if that shared key is rotated/removed
+                    // from server config, as long as Bearer or the tenant
+                    // key is presented.
+                    if (!HasTenantOwnershipProof(existing))
+                    {
+                        return JsonError(HttpStatusCode.Unauthorized,
+                            "tenant_recovery_requires_login",
+                            "This account already has a Receptionist tenant. Sign in and retry with the login Authorization Bearer token (or the tenant x-api-key) to recover it.");
+                    }
+                    return Ok(BuildTenantInfo(ApplyProvisionCountry(existing, req), true));
+                }
 
-            var tenant = existing ?? ReceptionistStore.Instance.ProvisionOrGetByOwner(
-                ownerId,
-                req != null ? req.BusinessName : null,
-                req != null ? req.OwnerName : null,
-                req != null ? req.Phone : null,
-                req != null ? req.Language : null);
+                // No existing tenant: creating one still requires either
+                // a valid login Bearer token or the shared app Api-Key
+                // (legacy installs that provision before login). A bare
+                // UserId with neither creates nothing.
+                if (!hasBearer && !IsAppApiKeyValid())
+                {
+                    return JsonError(HttpStatusCode.Unauthorized, "unauthorized",
+                        "Provisioning requires a login Authorization Bearer token or the app Api-Key.");
+                }
 
+                // With a Bearer token the tenant owner is the
+                // authenticated identity, never an arbitrary body UserId,
+                // so a caller cannot create/claim a tenant for someone
+                // else. Without one (legacy shared-key provision) keep
+                // the previous body-UserId behaviour.
+                var ownerId = hasBearer ? authenticatedIds[0] : bodyOwnerId;
+                var tenant = ReceptionistStore.Instance.ProvisionOrGetByOwner(
+                    ownerId,
+                    req != null ? req.BusinessName : null,
+                    req != null ? req.OwnerName : null,
+                    req != null ? req.Phone : null,
+                    req != null ? req.Language : null);
+                return Ok(BuildTenantInfo(ApplyProvisionCountry(tenant, req), true));
+            }
+            catch (Exception ex)
+            {
+                // Store/SQL failure must not look like "tenant gone" (401
+                // makes the apps unlink and lose the tenant key). 503
+                // JSON tells them to keep the link and retry.
+                Log.Error(ex, "Receptionist provision failed");
+                return JsonError(HttpStatusCode.ServiceUnavailable,
+                    "receptionist_unavailable",
+                    "Receptionist is temporarily unavailable. Please retry.");
+            }
+        }
+
+        private ReceptionistTenantRecord ApplyProvisionCountry(
+            ReceptionistTenantRecord tenant, ReceptionistProvisionRequest req)
+        {
             var provisionCountry = ReceptionistStore.NormalizeCountry(req != null ? req.Country : null);
             if (provisionCountry != null)
             {
@@ -216,7 +322,7 @@ namespace RoyalApps.Areas.api.Controllers
                 tenant.Region = ReceptionistStore.RegionForCountry(provisionCountry);
                 ReceptionistStore.Instance.SaveTenant(tenant);
             }
-            return Ok(BuildTenantInfo(tenant, true));
+            return tenant;
         }
 
         [HttpGet]
@@ -224,7 +330,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult GetTenant(string tenantId)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             return Ok(BuildTenantInfo(tenant, false));
         }
 
@@ -233,7 +339,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult SaveConfig(string tenantId, [FromBody] ReceptionistConfigDto config)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             if (config == null) return BadRequest("Missing config body.");
 
             if (string.IsNullOrWhiteSpace(config.VoiceName))
@@ -279,7 +385,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult RegisterPushToken(string tenantId, [FromBody] ReceptionistPushTokenRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             if (req == null || string.IsNullOrWhiteSpace(req.Token)) return BadRequest("Token is required.");
 
             var platform = (req.Platform ?? "ios").Trim().ToLowerInvariant();
@@ -301,7 +407,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult ListVoices(string tenantId)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             return Ok(ReceptionistStore.CuratedVoices);
         }
 
@@ -310,7 +416,7 @@ namespace RoyalApps.Areas.api.Controllers
         public async Task<IHttpActionResult> CreateLiveToken(string tenantId)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             // Paid gate: a live AI token for Auto / Auto Calendar needs a paid,
             // unexpired subscription with minutes left. Manual-mode testing is
             // not gated here; enabling Auto is gated in SaveConfig (402).
@@ -381,7 +487,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult ListCalls(string tenantId)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             return Ok(ReceptionistStore.Instance.ListCalls(tenant.TenantId));
         }
 
@@ -390,7 +496,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult UpdateCallStatus(string tenantId, string callId, [FromBody] ReceptionistUpdateCallStatusRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             if (req == null || string.IsNullOrWhiteSpace(req.Status)) return BadRequest("Status required.");
 
             var updated = ReceptionistStore.Instance.UpdateCallStatus(tenant.TenantId, callId, req.Status);
@@ -403,7 +509,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult ListBookings(string tenantId)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             return Ok(ReceptionistStore.Instance.ListBookings(tenant.TenantId));
         }
 
@@ -412,7 +518,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult GetForwarding(string tenantId)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             var number = string.IsNullOrWhiteSpace(tenant.TwilioNumber)
                 ? ReceptionistStore.DefaultTwilioNumber()
                 : tenant.TwilioNumber;
@@ -433,7 +539,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult VerifyForwarding(string tenantId, [FromUri] string since = null)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             DateTime sinceUtc;
             if (!DateTime.TryParse(since, out sinceUtc))
                 sinceUtc = DateTime.UtcNow.AddMinutes(-15);
@@ -449,7 +555,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult GetGoogleCalendarUrl(string tenantId)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             var clientId = ConfigurationManager.AppSettings["GoogleAppId"] ?? "";
             var redirectUri = GetPublicHostBaseUrl() + "/api/tenants/" + Uri.EscapeDataString(tenant.TenantId) + "/calendar/google/callback";
             var url = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -476,25 +582,39 @@ namespace RoyalApps.Areas.api.Controllers
         [Route("api/tenants/{tenantId}/billing/usage")]
         public IHttpActionResult GetUsage(string tenantId)
         {
-            var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
-            var left = Math.Max(0, tenant.MinutesLimit - tenant.MinutesUsed);
-            var isPaid = HasPaidSubscription(tenant);
-            return Ok(new ReceptionistUsageDto
+            try
             {
-                Allowed = isPaid,
-                Reason = isPaid ? null : (tenant.PaymentFailed ? "payment_failed" : (left <= 0 && !string.Equals(tenant.PlanId, "free", StringComparison.OrdinalIgnoreCase) ? "minutes_exhausted" : "payment_required")),
-                Plan = tenant.PlanId ?? "free",
-                MinutesUsed = tenant.MinutesUsed,
-                MinutesLeft = left,
-                Upgraded = isPaid,
-                PaymentFailed = tenant.PaymentFailed,
-                SubscriptionStatus = tenant.SubscriptionStatus,
-                PaidUntilUtc = tenant.PaidUntilUtc,
-                CancelAtPeriodEnd = tenant.CancelAtPeriodEnd,
-                Country = tenant.Country,
-                Region = tenant.Region ?? ReceptionistStore.RegionForCountry(tenant.Country)
-            });
+                var tenant = AuthorizeTenant(tenantId);
+                if (tenant == null) return TenantUnauthorized();
+                var left = Math.Max(0, tenant.MinutesLimit - tenant.MinutesUsed);
+                var isPaid = HasPaidSubscription(tenant);
+                return Ok(new ReceptionistUsageDto
+                {
+                    Allowed = isPaid,
+                    Reason = isPaid ? null : (tenant.PaymentFailed ? "payment_failed" : (left <= 0 && !string.Equals(tenant.PlanId, "free", StringComparison.OrdinalIgnoreCase) ? "minutes_exhausted" : "payment_required")),
+                    Plan = tenant.PlanId ?? "free",
+                    MinutesUsed = tenant.MinutesUsed,
+                    MinutesLeft = left,
+                    Upgraded = isPaid,
+                    PaymentFailed = tenant.PaymentFailed,
+                    SubscriptionStatus = tenant.SubscriptionStatus,
+                    PaidUntilUtc = tenant.PaidUntilUtc,
+                    CancelAtPeriodEnd = tenant.CancelAtPeriodEnd,
+                    Country = tenant.Country,
+                    Region = tenant.Region ?? ReceptionistStore.RegionForCountry(tenant.Country)
+                });
+            }
+            catch (Exception ex)
+            {
+                // Usage errors are always JSON: 401 tenant_unauthorized
+                // above, 503 here for store/SQL failures (never an empty
+                // or HTML 500 the apps render as "No connection", and
+                // never 401, which would make them unlink the tenant).
+                Log.Error(ex, "Receptionist usage failed");
+                return JsonError(HttpStatusCode.ServiceUnavailable,
+                    "receptionist_unavailable",
+                    "Receptionist is temporarily unavailable. Please retry.");
+            }
         }
 
         private static string ResolveCountry(ReceptionistTenantRecord tenant, string requested)
@@ -525,7 +645,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult SubscribeNative(string tenantId, [FromBody] ReceptionistCheckoutRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             var country = ResolveCountry(tenant, req != null ? req.Country : null);
             var plan = ReceptionistStore.FindPlan(req != null ? req.Plan : null, country);
             if (plan == null) return BadRequest("Invalid plan.");
@@ -647,7 +767,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult CreateCheckout(string tenantId, [FromBody] ReceptionistCheckoutRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             var country = ResolveCountry(tenant, req != null ? req.Country : null);
             var plan = ReceptionistStore.FindPlan(req != null ? req.Plan : null, country);
             if (plan == null) return BadRequest("Invalid plan.");
@@ -730,7 +850,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult CreatePix(string tenantId, [FromBody] ReceptionistPixRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             var plan = ReceptionistStore.FindPlan(req != null ? req.Plan : null, "BR");
             if (plan == null) return BadRequest("Invalid plan.");
 
@@ -807,7 +927,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult VerifyPayment(string tenantId, [FromBody] ReceptionistVerifyPaymentRequest req)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             var country = ResolveCountry(tenant, req != null ? req.Country : null);
             var plan = ReceptionistStore.FindPlan(req != null ? req.Plan : null, country);
             if (plan == null) return BadRequest("Invalid plan.");
@@ -867,7 +987,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult CancelSubscription(string tenantId)
         {
             var tenant = AuthorizeTenant(tenantId);
-            if (tenant == null) return Unauthorized();
+            if (tenant == null) return TenantUnauthorized();
             try
             {
                 if (!string.IsNullOrWhiteSpace(tenant.StripeSubscriptionId)
