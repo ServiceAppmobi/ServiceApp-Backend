@@ -38,8 +38,109 @@ namespace RoyalApps.Areas.API.Repostories
 
         public decimal RentBalance(Guid userCrmId, XrmServiceContext svcContext)
         {
-            var result = svcContext.ContactSet.Where(x => x.Id == userCrmId).Select(x => x.new_Saldo).FirstOrDefault();
-            return -result ?? 0;
+            // Apartment balance (new_lokal.new_saldo), negated exactly as
+            // AccountRepository.GetHomeScreenData displays PropertyBalance.
+            // Falls back to the contact balance (contact.new_saldo, the
+            // previous source) when the contact has no apartment or the
+            // apartment balance is empty.
+            var contact = svcContext.ContactSet.FirstOrDefault(x => x.Id == userCrmId);
+            if (contact == null)
+                return 0;
+            var apartment = ResolveApartment(contact, svcContext);
+            decimal? saldo = apartment != null && apartment.new_Saldo != null
+                ? apartment.new_Saldo
+                : contact.new_Saldo;
+            return -(saldo ?? 0);
+        }
+
+        /// <summary>
+        /// The logged user's apartment, derived server-side from the CRM
+        /// contact only - never from a client-supplied apartment id.
+        /// Primary relation: contact.new_lokal. Fallback: an apartment
+        /// (new_lokal) naming the contact as tenant/owner
+        /// (new_najemca1 / new_wasciciel / new_wlasciciel2 /
+        /// new_wlasciciel3), same relations as
+        /// AccountRepository.GetApartmentsInfo.
+        /// </summary>
+        private static new_lokal ResolveApartment(Contact contact, XrmServiceContext svcContext)
+        {
+            if (contact == null)
+                return null;
+            if (contact.new_Lokal != null)
+            {
+                var apartment = svcContext.new_lokalSet
+                    .FirstOrDefault(x => x.Id == contact.new_Lokal.Id);
+                if (apartment != null)
+                    return apartment;
+            }
+            Guid contactId = contact.Id;
+            return svcContext.new_lokalSet
+                .Where(l => l.new_Najemca1.Id == contactId
+                        || (l.new_wasciciel != null && l.new_wasciciel.Id == contactId)
+                        || (l.new_wlasciciel2 != null && l.new_wlasciciel2.Id == contactId)
+                        || (l.new_wlasciciel3 != null && l.new_wlasciciel3.Id == contactId))
+                .OrderBy(l => l.new_name)
+                .FirstOrDefault();
+        }
+
+        private static IList<new_czynsz> AdvancesForApartment(Guid apartmentId, XrmServiceContext svcContext)
+        {
+            // Advance payments (zaliczki) issued for this apartment.
+            return svcContext.new_czynszSet
+                .Where(x => x.new_Lokal1.Id == apartmentId)
+                .OrderByDescending(x => x.CreatedOn)
+                .ToList();
+        }
+
+        private static List<new_wplatyzaliczkiczynszowej> PaymentsForApartment(Guid apartmentId, XrmServiceContext svcContext)
+        {
+            // All payments for this apartment, whoever paid them - no
+            // contact filter and no date window.
+            return svcContext.new_wplatyzaliczkiczynszowejSet
+                .Where(x => x.new_Lokal.Id == apartmentId)
+                .OrderByDescending(x => x.CreatedOn)
+                .ToList()
+                .OrderByDescending(x => x.new_Datauregulowania ?? x.CreatedOn)
+                .ToList();
+        }
+
+        /// <summary>
+        /// Mobile Finances data for the CRM contact's apartment:
+        /// balance, advance payments and all apartment payments,
+        /// in one CRM context.
+        /// </summary>
+        public FinancesData GetFinances(Guid userCrmId)
+        {
+            CrmServiceClient connection = Connection;
+            using (OrganizationService proxy = new OrganizationService(connection))
+            {
+                using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
+                {
+                    return Finances(userCrmId, svcContext);
+                }
+            }
+        }
+
+        public FinancesData Finances(Guid userCrmId, XrmServiceContext svcContext)
+        {
+            var result = new FinancesData
+            {
+                AdvancePayments = new List<new_czynsz>(),
+                Payments = new List<new_wplatyzaliczkiczynszowej>()
+            };
+            var contact = svcContext.ContactSet.FirstOrDefault(x => x.Id == userCrmId);
+            if (contact == null)
+                return result;
+            result.Apartment = ResolveApartment(contact, svcContext);
+            decimal? saldo = result.Apartment != null && result.Apartment.new_Saldo != null
+                ? result.Apartment.new_Saldo
+                : contact.new_Saldo;
+            result.BalanceAmount = -(saldo ?? 0);
+            if (result.Apartment == null)
+                return result;
+            result.AdvancePayments = AdvancesForApartment(result.Apartment.Id, svcContext);
+            result.Payments = PaymentsForApartment(result.Apartment.Id, svcContext);
+            return result;
         }
 
         /// <summary>
@@ -61,12 +162,11 @@ namespace RoyalApps.Areas.API.Repostories
 
         public IList<new_czynsz> Rents(Guid userCrmId, XrmServiceContext svcContext)
         {
-            List<new_czynsz> rentList = new List<new_czynsz>();
-            var userCrmInfo = svcContext.ContactSet.FirstOrDefault(x => x.Id == userCrmId);
-            return userCrmInfo.new_Lokal == null ?
+            var contact = svcContext.ContactSet.FirstOrDefault(x => x.Id == userCrmId);
+            var apartment = ResolveApartment(contact, svcContext);
+            return apartment == null ?
                 new List<new_czynsz>() :
-                svcContext.new_czynszSet.Where(x => x.new_Lokal1.Id == userCrmInfo.new_Lokal.Id && x.CreatedOn > DateTime.Now.AddMonths(-13))
-                    .OrderByDescending(x => x.CreatedOn).ToList();
+                AdvancesForApartment(apartment.Id, svcContext);
         }
 
         /// <summary>
@@ -88,11 +188,13 @@ namespace RoyalApps.Areas.API.Repostories
 
         public List<new_wplatyzaliczkiczynszowej> PaidRents(Guid userCrmId, XrmServiceContext svcContext)
         {
-            var userCrmInfo = svcContext.ContactSet.FirstOrDefault(x => x.Id == userCrmId);
-            return userCrmInfo.new_Lokal == null ?
+            // All payments for the logged user's apartment (previously
+            // only this contact's payments from the last 13 months).
+            var contact = svcContext.ContactSet.FirstOrDefault(x => x.Id == userCrmId);
+            var apartment = ResolveApartment(contact, svcContext);
+            return apartment == null ?
                 new List<new_wplatyzaliczkiczynszowej>() :
-                svcContext.new_wplatyzaliczkiczynszowejSet.Where(x => x.new_Lokal.Id == userCrmInfo.new_Lokal.Id && x.new_Kontakt.Id == userCrmId && x.CreatedOn > DateTime.Now.AddMonths(-13))
-                    .OrderByDescending(x => x.CreatedOn).ToList();
+                PaymentsForApartment(apartment.Id, svcContext);
         }
 
         /// <summary>
@@ -297,5 +399,16 @@ namespace RoyalApps.Areas.API.Repostories
                 throw;
             }
         }
+    }
+
+    /// <summary>
+    /// CRM data behind mobile Finances for one contact's apartment.
+    /// </summary>
+    public class FinancesData
+    {
+        public new_lokal Apartment { get; set; }
+        public decimal BalanceAmount { get; set; }
+        public IList<new_czynsz> AdvancePayments { get; set; }
+        public List<new_wplatyzaliczkiczynszowej> Payments { get; set; }
     }
 }
