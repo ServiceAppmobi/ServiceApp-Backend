@@ -1,0 +1,18 @@
+# Copy to .github/workflows/net10.yml via browser/manual (GitHub App cannot
+# push workflow files). Builds/tests net10 only, no secrets needed.
+name: net10-mobile-api
+on:
+  push:
+    paths: ["net10/**"]
+  pull_request:
+    paths: ["net10/**"]
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - run: dotnet build net10/src/ServiceApp.MobileApi/ServiceApp.MobileApi.csproj -c Release
+      - run: dotnet test net10/tests/ServiceApp.MobileApi.Tests/ServiceApp.MobileApi.Tests.csproj -c Release
+      - run: docker build -t serviceapp-mobile-api net10

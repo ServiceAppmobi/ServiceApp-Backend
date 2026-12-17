@@ -1,0 +1,338 @@
+[
+ {
+  "region": "BR",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 97.0,
+  "currency": "BRL",
+  "priceId": "price_1UjolIJfsGTuLiItSPrghggm"
+ },
+ {
+  "region": "BR",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 197.0,
+  "currency": "BRL",
+  "priceId": "price_1UjolJJfsGTuLiItEd0EgcGK"
+ },
+ {
+  "region": "BR",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 397.0,
+  "currency": "BRL",
+  "priceId": "price_1UjolKJfsGTuLiIttHNspO5l"
+ },
+ {
+  "region": "CA",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 69.0,
+  "currency": "CAD",
+  "priceId": "price_1UkZ2oJfsGTuLiItgpsbOJz7"
+ },
+ {
+  "region": "CA",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 139.0,
+  "currency": "CAD",
+  "priceId": "price_1UkZ2oJfsGTuLiIthLoWMpGZ"
+ },
+ {
+  "region": "CA",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 269.0,
+  "currency": "CAD",
+  "priceId": "price_1UkZ2pJfsGTuLiItj40hWWd2"
+ },
+ {
+  "region": "CL",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 24900.0,
+  "currency": "CLP",
+  "priceId": "price_1UkZ3zJfsGTuLiIt1PTBfohc"
+ },
+ {
+  "region": "CL",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 49900.0,
+  "currency": "CLP",
+  "priceId": "price_1UkZ40JfsGTuLiItaluliUAX"
+ },
+ {
+  "region": "CL",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 99900.0,
+  "currency": "CLP",
+  "priceId": "price_1UkZ41JfsGTuLiIttD5GBJgn"
+ },
+ {
+  "region": "CO",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 79900.0,
+  "currency": "COP",
+  "priceId": "price_1UkZ43JfsGTuLiIth2wsmYJ1"
+ },
+ {
+  "region": "CO",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 159900.0,
+  "currency": "COP",
+  "priceId": "price_1UkZ44JfsGTuLiIt28x1ct1p"
+ },
+ {
+  "region": "CO",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 319900.0,
+  "currency": "COP",
+  "priceId": "price_1UkZ44JfsGTuLiItpmXY1z55"
+ },
+ {
+  "region": "EU_EAST",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 19.0,
+  "currency": "EUR",
+  "priceId": "price_1UkZ5JJfsGTuLiItOtKbWgN9"
+ },
+ {
+  "region": "EU_EAST",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 39.0,
+  "currency": "EUR",
+  "priceId": "price_1UkZ5JJfsGTuLiItcjmbBH5a"
+ },
+ {
+  "region": "EU_EAST",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 79.0,
+  "currency": "EUR",
+  "priceId": "price_1UkZ5KJfsGTuLiIt1JBNzYQr"
+ },
+ {
+  "region": "EU_WEST",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 29.0,
+  "currency": "EUR",
+  "priceId": "price_1UkZ49JfsGTuLiItALDaj4cb"
+ },
+ {
+  "region": "EU_WEST",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 59.0,
+  "currency": "EUR",
+  "priceId": "price_1UkZ49JfsGTuLiItPqBupzPD"
+ },
+ {
+  "region": "EU_WEST",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 119.0,
+  "currency": "EUR",
+  "priceId": "price_1UkZ4AJfsGTuLiItH1VWzToV"
+ },
+ {
+  "region": "GB",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 29.0,
+  "currency": "GBP",
+  "priceId": "price_1UkZ4BJfsGTuLiIt2E6Evhkk"
+ },
+ {
+  "region": "GB",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 59.0,
+  "currency": "GBP",
+  "priceId": "price_1UkZ5IJfsGTuLiIt8uUYlRoy"
+ },
+ {
+  "region": "GB",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 119.0,
+  "currency": "GBP",
+  "priceId": "price_1UkZ5IJfsGTuLiItwtte07WJ"
+ },
+ {
+  "region": "LATAM_USD",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 29.0,
+  "currency": "USD",
+  "priceId": "price_1UkZ3xJfsGTuLiItE77sT8xt"
+ },
+ {
+  "region": "LATAM_USD",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 59.0,
+  "currency": "USD",
+  "priceId": "price_1UkZ3yJfsGTuLiItEaAopHnH"
+ },
+ {
+  "region": "LATAM_USD",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 119.0,
+  "currency": "USD",
+  "priceId": "price_1UkZ3zJfsGTuLiItm0yKapEH"
+ },
+ {
+  "region": "MX",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 499.0,
+  "currency": "MXN",
+  "priceId": "price_1UkZ2qJfsGTuLiIt5bsiMhIf"
+ },
+ {
+  "region": "MX",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 999.0,
+  "currency": "MXN",
+  "priceId": "price_1UkZ2qJfsGTuLiItBDb5C9l6"
+ },
+ {
+  "region": "MX",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 1999.0,
+  "currency": "MXN",
+  "priceId": "price_1UkZ2rJfsGTuLiItaApuCbSu"
+ },
+ {
+  "region": "PE",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 69.0,
+  "currency": "PEN",
+  "priceId": "price_1UkZ45JfsGTuLiItXM47jxxy"
+ },
+ {
+  "region": "PE",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 139.0,
+  "currency": "PEN",
+  "priceId": "price_1UkZ46JfsGTuLiItDjrNuJuK"
+ },
+ {
+  "region": "PE",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 279.0,
+  "currency": "PEN",
+  "priceId": "price_1UkZ46JfsGTuLiIt15yhx5qJ"
+ },
+ {
+  "region": "PL",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 99.0,
+  "currency": "PLN",
+  "priceId": "price_1UkZ47JfsGTuLiItYql4CUPf"
+ },
+ {
+  "region": "PL",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 199.0,
+  "currency": "PLN",
+  "priceId": "price_1UkZ47JfsGTuLiIttMi1QE8v"
+ },
+ {
+  "region": "PL",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 399.0,
+  "currency": "PLN",
+  "priceId": "price_1UkZ48JfsGTuLiItiGQ5vgmV"
+ },
+ {
+  "region": "US",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 49.0,
+  "currency": "USD",
+  "priceId": "price_1UkZ2mJfsGTuLiItq3K5gvPy"
+ },
+ {
+  "region": "US",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 99.0,
+  "currency": "USD",
+  "priceId": "price_1UkZ2nJfsGTuLiIts1Kmhckk"
+ },
+ {
+  "region": "US",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 199.0,
+  "currency": "USD",
+  "priceId": "price_1UkZ2nJfsGTuLiIt5FNNmgv0"
+ },
+ {
+  "region": "UY",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 990.0,
+  "currency": "UYU",
+  "priceId": "price_1UkZ41JfsGTuLiItlZXI54zz"
+ },
+ {
+  "region": "UY",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 1990.0,
+  "currency": "UYU",
+  "priceId": "price_1UkZ42JfsGTuLiIt6WVUCb3L"
+ },
+ {
+  "region": "UY",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 3990.0,
+  "currency": "UYU",
+  "priceId": "price_1UkZ42JfsGTuLiItMetJWPCw"
+ },
+ {
+  "region": "WORLD_MID",
+  "tier": "starter",
+  "minutes": 100,
+  "amount": 19.0,
+  "currency": "USD",
+  "priceId": "price_1UkZ5LJfsGTuLiItvh7ju48M"
+ },
+ {
+  "region": "WORLD_MID",
+  "tier": "pro",
+  "minutes": 300,
+  "amount": 39.0,
+  "currency": "USD",
+  "priceId": "price_1UkZ5LJfsGTuLiItY5a808az"
+ },
+ {
+  "region": "WORLD_MID",
+  "tier": "scale",
+  "minutes": 800,
+  "amount": 79.0,
+  "currency": "USD",
+  "priceId": "price_1UkZ5MJfsGTuLiItb6CwaL9o"
+ }
+]
