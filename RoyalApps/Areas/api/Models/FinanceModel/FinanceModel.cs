@@ -20,6 +20,11 @@ namespace RoyalApps.Areas.API.Models
         /// </summary>
         public decimal BalanceAmount { get; set; }
         public string Currency { get; set; }
+        // Additive: country the apartment/property is in and its
+        // currency symbol (Currency is that country's currency).
+        public string Country { get; set; }
+        public string CountryCode { get; set; }
+        public string CurrencySymbol { get; set; }
         public string ApartmentId { get; set; }
         public string ApartmentName { get; set; }
 
@@ -105,6 +110,11 @@ namespace RoyalApps.Areas.API.Models
         public string apartmentName { get; set; }
         public decimal balanceAmount { get; set; }
         public string currency { get; set; }
+        // Additive: country the apartment/property is in; currency
+        // above is that country's currency (e.g. IE -> EUR, BR -> BRL).
+        public string country { get; set; }
+        public string countryCode { get; set; }
+        public string currencySymbol { get; set; }
         public string balance { get; set; }
         public RentHeader lastRent { get; set; }
         public List<AdvancePaymentModel> advancePayments { get; set; }

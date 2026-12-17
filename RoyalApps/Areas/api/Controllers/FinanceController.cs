@@ -58,9 +58,15 @@ namespace RoyalApps.Areas.API
             return communityApiRepository.CheckIfCommunityMember(userCrmId);
         }
 
-        private static string Currency()
+        // Currency of the country the apartment/property is in
+        // (resolved from CRM in FinanceApiRepository). The global
+        // AppSettings["Currency"] is only a fallback for an
+        // unknown/unmapped country.
+        private static string Currency(FinancesData finances)
         {
-            return System.Configuration.ConfigurationManager.AppSettings["Currency"];
+            return finances != null && !string.IsNullOrWhiteSpace(finances.Currency)
+                ? finances.Currency
+                : System.Configuration.ConfigurationManager.AppSettings["Currency"];
         }
 
         private static AdvancePaymentModel MapAdvance(new_czynsz instalment, string currency)
@@ -129,7 +135,7 @@ namespace RoyalApps.Areas.API
             }
 
             var finances = financeApiRepository.GetFinances(userCrmId);
-            var currency = Currency();
+            var currency = Currency(finances);
             var lastAdvance = finances.AdvancePayments.FirstOrDefault();
 
             var result = new FinancesModel
@@ -138,6 +144,9 @@ namespace RoyalApps.Areas.API
                 apartmentName = finances.Apartment != null ? finances.Apartment.new_name : null,
                 balanceAmount = finances.BalanceAmount,
                 currency = currency,
+                country = finances.Country,
+                countryCode = finances.CountryCode,
+                currencySymbol = finances.CurrencySymbol,
                 balance = string.Format("{0:N2} {1}", finances.BalanceAmount, currency),
                 lastRent = lastAdvance != null ? new RentHeader
                 {
@@ -173,12 +182,15 @@ namespace RoyalApps.Areas.API
 
             var finances = financeApiRepository.GetFinances(userCrmId);
             var instalment = finances.AdvancePayments.FirstOrDefault();
-            var currency = Currency();
+            var currency = Currency(finances);
             var result = new RentBalance()
             {
                 Balance = string.Format("{0:N2} {1}", finances.BalanceAmount, currency),
                 BalanceAmount = finances.BalanceAmount,
                 Currency = currency,
+                Country = finances.Country,
+                CountryCode = finances.CountryCode,
+                CurrencySymbol = finances.CurrencySymbol,
                 ApartmentId = finances.Apartment != null ? finances.Apartment.Id.ToString() : null,
                 ApartmentName = finances.Apartment != null ? finances.Apartment.new_name : null,
                 LastRent = instalment != null ?
@@ -211,8 +223,9 @@ namespace RoyalApps.Areas.API
                 return BadRequestApiResponse(CommonConsts.E298);
             }
 
-            var rents = financeApiRepository.GetRents(userCrmId);
-            var currency = Currency();
+            var finances = financeApiRepository.GetFinances(userCrmId);
+            var rents = finances.AdvancePayments;
+            var currency = Currency(finances);
 
             List<RentModel> rentList = new List<RentModel>();
 
@@ -254,8 +267,9 @@ namespace RoyalApps.Areas.API
                 return BadRequestApiResponse(CommonConsts.E298);
             }
 
-            var rents = financeApiRepository.GetPaidRents(userCrmId);
-            var currency = Currency();
+            var finances = financeApiRepository.GetFinances(userCrmId);
+            var rents = finances.Payments;
+            var currency = Currency(finances);
 
             List<RentPaidModel> rentList = new List<RentPaidModel>();
 
