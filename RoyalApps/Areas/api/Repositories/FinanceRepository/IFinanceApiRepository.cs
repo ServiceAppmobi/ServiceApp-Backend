@@ -54,6 +54,13 @@ namespace RoyalApps.Areas.API.Repostories
         /// <returns></returns>
         List<new_wplatyzaliczkiczynszowej> PaidRents(Guid userCrmId, XrmServiceContext svcContext);
 
+        /// <summary>
+        /// Apartment balance, advance payments and all payments for
+        /// the apartment of the given CRM contact (derived server-side).
+        /// </summary>
+        FinancesData GetFinances(Guid userCrmId);
+        FinancesData Finances(Guid userCrmId, XrmServiceContext svcContext);
+
         IList<new_wplatyzaliczkiczynszowej> GetIncomes(Guid chosenCommunityId, DateTime userPackageNarrow);
         IList<new_fakturawprowadzanie> GetBills(Guid chosenCommunityId, DateTime userPackageNarrow);
         IList<Invoice> GetInvoices(Guid chosenCommunityId, DateTime userPackageNarrow);

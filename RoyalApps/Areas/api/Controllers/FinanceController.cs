@@ -45,6 +45,116 @@ namespace RoyalApps.Areas.API
 
         #region Rachunki
 
+        // The apartment is always derived server-side from the logged
+        // user's CRM contact (see FinanceApiRepository.ResolveApartment).
+        // No client-supplied apartment/community id is accepted here,
+        // so one user cannot read another apartment's finances.
+        private bool TryGetFinanceUser(out Guid userCrmId)
+        {
+            userCrmId = Guid.Empty;
+            Aspnetuserdetails userDetail = homeApiRepository.LoggedUserDetails(UserId);
+            if (userDetail == null || !Guid.TryParse(userDetail.useridcrm, out userCrmId))
+                return false;
+            return communityApiRepository.CheckIfCommunityMember(userCrmId);
+        }
+
+        private static string Currency()
+        {
+            return System.Configuration.ConfigurationManager.AppSettings["Currency"];
+        }
+
+        private static AdvancePaymentModel MapAdvance(new_czynsz instalment, string currency)
+        {
+            return new AdvancePaymentModel
+            {
+                // new_sumalaczna is the advance total (set by AddAdvance,
+                // shown as GrandTotal on the web); new_kwotarachunku is
+                // the older bill amount used by the previous API.
+                amount = instalment.new_Sumalaczna ?? instalment.new_Kwotarachunku,
+                currency = currency,
+                paymentDate = instalment.new_Datauregulowanianaleznosci,
+                issuedDate = instalment.CreatedOn,
+                dueDate = null,
+                paymentDays = instalment.new_Terminplatnoci != null
+                    ? MapHelper.GetRentPaymentDays(instalment.new_Terminplatnoci.Value)
+                    : 0,
+                status = instalment.new_Statusrachunku != null
+                    && instalment.FormattedValues.ContainsKey("new_statusrachunku")
+                    ? instalment.FormattedValues["new_statusrachunku"]
+                    : null
+            };
+        }
+
+        private static string PayerName(new_wplatyzaliczkiczynszowej payment)
+        {
+            // new_nazwisko is the payer contact (set on payment create);
+            // new_kontakt is the linked contact on other records.
+            if (payment.new_Nazwisko != null && !string.IsNullOrEmpty(payment.new_Nazwisko.Name))
+                return payment.new_Nazwisko.Name;
+            if (payment.new_Kontakt != null && !string.IsNullOrEmpty(payment.new_Kontakt.Name))
+                return payment.new_Kontakt.Name;
+            return string.Empty;
+        }
+
+        private static ApartmentPaymentModel MapPayment(new_wplatyzaliczkiczynszowej payment, string currency)
+        {
+            return new ApartmentPaymentModel
+            {
+                amount = payment.new_Kwotawplaty,
+                currency = currency,
+                date = payment.new_Datauregulowania ?? payment.CreatedOn,
+                payerName = PayerName(payment),
+                paymentType = payment.new_Typlplatnosci != null
+                    ? MapHelper.GetPaymentType(payment.new_Typlplatnosci.Value)
+                    : string.Empty
+            };
+        }
+
+        /// <summary>
+        /// Mobile Finances: apartment balance and advance payments
+        /// (Balance tab) plus all payments for that apartment
+        /// (Payments tab), for the logged user's apartment only.
+        /// GET api/Finance/GetFinances
+        /// </summary>
+        [ApiAuthorize]
+        [SwaggerResponse(HttpStatusCode.OK, null, typeof(FinancesModel))]
+        [SwaggerResponse(HttpStatusCode.BadRequest, null, typeof(ErrorMessage))]
+        [SwaggerResponse(HttpStatusCode.Unauthorized, null, typeof(ErrorMessage))]
+        public IHttpActionResult GetFinances()
+        {
+            Guid userCrmId;
+            if (!TryGetFinanceUser(out userCrmId))
+            {
+                return BadRequestApiResponse(CommonConsts.E298);
+            }
+
+            var finances = financeApiRepository.GetFinances(userCrmId);
+            var currency = Currency();
+            var lastAdvance = finances.AdvancePayments.FirstOrDefault();
+
+            var result = new FinancesModel
+            {
+                apartmentId = finances.Apartment != null ? finances.Apartment.Id.ToString() : null,
+                apartmentName = finances.Apartment != null ? finances.Apartment.new_name : null,
+                balanceAmount = finances.BalanceAmount,
+                currency = currency,
+                balance = string.Format("{0:N2} {1}", finances.BalanceAmount, currency),
+                lastRent = lastAdvance != null ? new RentHeader
+                {
+                    CreateDate = lastAdvance.CreatedOn,
+                    Amount = string.Format("{0:N2} {1}",
+                        lastAdvance.new_Sumalaczna ?? lastAdvance.new_Kwotarachunku, currency),
+                    PaymentDate = lastAdvance.new_Datauregulowanianaleznosci
+                } : null,
+                advancePayments = finances.AdvancePayments
+                    .Select(x => MapAdvance(x, currency)).ToList(),
+                payments = finances.Payments
+                    .Select(x => MapPayment(x, currency)).ToList()
+            };
+
+            return Ok(result);
+        }
+
         /// <summary>
         /// Get user rent balance
         /// </summary>
@@ -55,30 +165,28 @@ namespace RoyalApps.Areas.API
         [SwaggerResponse(HttpStatusCode.Unauthorized, null, typeof(ErrorMessage))]
         public IHttpActionResult GetRentBalance()
         {
-            Aspnetuserdetails userDetail = homeApiRepository.LoggedUserDetails(UserId);
-
-            //TODO - ustalić czy blokujemy wyswietlanie jak pakiet dla spódzielni wygaśnie
-            // pobranie dostępnego pakietu dla konta
-            //var userPackageNarrow = GetUserPackageNarrow(userDetail, false);
-
-            if (!communityApiRepository.CheckIfCommunityMember(new Guid(userDetail.useridcrm)))
+            Guid userCrmId;
+            if (!TryGetFinanceUser(out userCrmId))
             {
                 return BadRequestApiResponse(CommonConsts.E298);
             }
 
-            var balance = financeApiRepository.GetRentBalance(new Guid(userDetail.useridcrm));
-            IList<new_czynsz> installmentList = financeApiRepository.GetRents(new Guid(userDetail.useridcrm));
-            var instalment = installmentList.OrderBy(x => x.CreatedOn).LastOrDefault();
-
-            var currency = System.Configuration.ConfigurationManager.AppSettings["Currency"];
+            var finances = financeApiRepository.GetFinances(userCrmId);
+            var instalment = finances.AdvancePayments.FirstOrDefault();
+            var currency = Currency();
             var result = new RentBalance()
             {
-                Balance = string.Format("{0:N2} {1}", balance, currency),
-                LastRent = instalment !=null?
+                Balance = string.Format("{0:N2} {1}", finances.BalanceAmount, currency),
+                BalanceAmount = finances.BalanceAmount,
+                Currency = currency,
+                ApartmentId = finances.Apartment != null ? finances.Apartment.Id.ToString() : null,
+                ApartmentName = finances.Apartment != null ? finances.Apartment.new_name : null,
+                LastRent = instalment != null ?
                 new RentHeader
                 {
                     CreateDate = instalment.CreatedOn,
-                    Amount = string.Format("{0:N2} {1}", instalment.new_Kwotarachunku, currency),
+                    Amount = string.Format("{0:N2} {1}",
+                        instalment.new_Sumalaczna ?? instalment.new_Kwotarachunku, currency),
                     PaymentDate = instalment.new_Datauregulowanianaleznosci
                 } : null
             };
@@ -87,7 +195,8 @@ namespace RoyalApps.Areas.API
         }
 
         /// <summary>
-        /// Get user rent list
+        /// Get user rent list (advance payments for the logged
+        /// user's apartment)
         /// </summary>
         /// <returns></returns>
         [ApiAuthorize]
@@ -96,39 +205,41 @@ namespace RoyalApps.Areas.API
         [SwaggerResponse(HttpStatusCode.Unauthorized, null, typeof(ErrorMessage))]
         public IHttpActionResult GetRents()
         {
-            Aspnetuserdetails userDetail = homeApiRepository.LoggedUserDetails(UserId);
-
-            //TODO - ustalić czy blokujemy wyswietlanie jak pakiet dla spódzielni wygaśnie
-            // pobranie dostępnego pakietu dla konta
-            //var userPackageNarrow = GetUserPackageNarrow(userDetail, false);
-
-            if (!communityApiRepository.CheckIfCommunityMember(new Guid(userDetail.useridcrm)))
+            Guid userCrmId;
+            if (!TryGetFinanceUser(out userCrmId))
             {
                 return BadRequestApiResponse(CommonConsts.E298);
             }
 
-            var rents = financeApiRepository.GetRents(new Guid(userDetail.useridcrm));
+            var rents = financeApiRepository.GetRents(userCrmId);
+            var currency = Currency();
 
             List<RentModel> rentList = new List<RentModel>();
 
-            foreach(var installment in rents)
+            foreach (var installment in rents)
             {
+                var advance = MapAdvance(installment, currency);
                 RentModel rentModel = new RentModel()
                 {
-                    amount = installment.new_Kwotarachunku,
+                    amount = advance.amount,
                     createDate = installment.CreatedOn,
-                    status = installment.new_Statusrachunku != null ? installment.FormattedValues["new_statusrachunku"] : null,
-                    paymentDays = MapHelper.GetRentPaymentDays(installment.new_Terminplatnoci.Value)
+                    status = advance.status,
+                    paymentDays = advance.paymentDays,
+                    currency = currency,
+                    paymentDate = advance.paymentDate,
+                    issuedDate = advance.issuedDate,
+                    dueDate = advance.dueDate
                 };
                 rentList.Add(rentModel);
             }
 
-            return Ok(rentList);                
+            return Ok(rentList);
         }
 
 
         /// <summary>
-        /// Get user paid rent list
+        /// Get paid rent list: all payments for the logged user's
+        /// apartment, amount/date/payer
         /// </summary>
         /// <returns></returns>
         [ApiAuthorize]
@@ -137,30 +248,30 @@ namespace RoyalApps.Areas.API
         [SwaggerResponse(HttpStatusCode.Unauthorized, null, typeof(ErrorMessage))]
         public IHttpActionResult GetPaidRents()
         {
-            Aspnetuserdetails userDetail = homeApiRepository.LoggedUserDetails(UserId);
-
-            //TODO - ustalić czy blokujemy wyswietlanie jak pakiet dla spódzielni wygaśnie
-            // pobranie dostępnego pakietu dla konta
-            //var userPackageNarrow = GetUserPackageNarrow(userDetail, false);
-
-            if (!communityApiRepository.CheckIfCommunityMember(new Guid(userDetail.useridcrm)))
+            Guid userCrmId;
+            if (!TryGetFinanceUser(out userCrmId))
             {
                 return BadRequestApiResponse(CommonConsts.E298);
             }
 
-            var rents = financeApiRepository.GetPaidRents(new Guid(userDetail.useridcrm));
+            var rents = financeApiRepository.GetPaidRents(userCrmId);
+            var currency = Currency();
 
             List<RentPaidModel> rentList = new List<RentPaidModel>();
 
             foreach (var installment in rents)
             {
+                var payment = MapPayment(installment, currency);
                 RentPaidModel rentModel = new RentPaidModel()
                 {
                     amount = installment.new_Kwotawplaty,
                     createDate = installment.CreatedOn,
-                    name = installment.new_Nazwisko != null ? installment.new_Nazwisko.Name : string.Empty,
+                    name = payment.payerName,
                     local = installment.new_Lokal != null ? installment.new_Lokal.Name : string.Empty,
-                    paymentType = installment.new_Typlplatnosci != null ? MapHelper.GetPaymentType(installment.new_Typlplatnosci.Value) : string.Empty
+                    paymentType = payment.paymentType,
+                    currency = currency,
+                    date = payment.date,
+                    payerName = payment.payerName
                 };
                 rentList.Add(rentModel);
             }
