@@ -83,5 +83,39 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         /// </summary>
         AcceptanceCancelResult CancelAcceptancePayment(string acceptanceId, string stripeCustomerId,
             Guid providerUserId, Guid orderId);
+
+        /// <summary>
+        /// Server-side Presupuesto price for a plan (INICIO 1 document /
+        /// COMPLETO 3 documents) and optional docs.serviceapp.mobi
+        /// country. Resolves the matching Stripe Price from the
+        /// configured price id or the Stripe product catalogue when
+        /// present, otherwise the server price catalogue. Null for an
+        /// unknown/mismatched plan.
+        /// </summary>
+        PresupuestoPriceInfo GetPresupuestoPrice(string plan, int? documentCount, string country);
+
+        /// <summary>
+        /// Create a Stripe card PaymentIntent for a Presupuesto plan at
+        /// the given server price, bound to the provider by metadata
+        /// (purpose=presupuesto). Never trusts a client-sent amount.
+        /// </summary>
+        PresupuestoPaymentData CreatePresupuestoPaymentIntent(string stripeCustomerId, Guid providerUserId,
+            PresupuestoPriceInfo price, string companyEmail, string clientEmail,
+            string documentNumber, string trade);
+
+        /// <summary>
+        /// Check whether a Presupuesto PaymentIntent was truly paid by
+        /// this provider at the server price bound into its metadata.
+        /// Only an outcome of "paid" may release the document.
+        /// </summary>
+        PresupuestoVerifyResult VerifyPresupuestoPayment(string paymentIntentId, string stripeCustomerId,
+            Guid providerUserId);
+
+        /// <summary>
+        /// Cancel a not-yet-paid Presupuesto PaymentIntent bound to
+        /// this provider. A succeeded intent is never cancelled.
+        /// </summary>
+        PresupuestoCancelResult CancelPresupuestoPayment(string paymentIntentId, string stripeCustomerId,
+            Guid providerUserId);
     }
 }

@@ -6,6 +6,7 @@ using System.Web;
 using RoyalApps.Areas.api.Models.PaymentModel;
 using RoyalApps.Areas.API.Models;
 using RoyalApps.Areas.api.Consts;
+using System.Configuration;
 using System.Globalization;
 using Microsoft.Xrm.Client;
 using Microsoft.Xrm.Client.Services;
@@ -1085,6 +1086,491 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         {
             return intent.Amount == price.AmountMinor
                 && string.Equals(intent.Currency, price.Currency, StringComparison.OrdinalIgnoreCase);
+        }
+
+
+        private const string PresupuestoPurpose = "presupuesto";
+
+        // Server price catalogue for Presupuesto + Garantía + Manual de
+        // Uso, mirroring docs.serviceapp.mobi (Social-Groups-Bot
+        // generate_docs_seo.py COUNTRIES) and the apps (INICIO 1
+        // documento 2.99 USD, COMPLETO 3 documentos 9.99 USD).
+        // Amounts are Stripe minor units: CLP is zero-decimal, the
+        // rest are hundredths (COP 7.900 pesos = 790000 centavos).
+        // CountryCode, Currency, InicioMinor, CompletoMinor.
+        private static readonly string[][] PresupuestoCatalogue =
+        {
+            new[] { "BR", "BRL", "1490", "4990" },
+            new[] { "CL", "CLP", "1990", "7990" },
+            new[] { "CO", "COP", "790000", "2990000" },
+            new[] { "PE", "PEN", "790", "2990" },
+            new[] { "UY", "UYU", "9900", "39900" },
+            // AR, BO, EC, GY, PY, SR, VE and every other/unknown
+            // country pay the USD price shown in the apps.
+            new[] { "", "USD", "299", "999" }
+        };
+
+        /// <summary>
+        /// Server-side Presupuesto price for a plan/country. A
+        /// configured Stripe price id (AppSettings/environment
+        /// Presupuesto_Price_Inicio[_CC] / Presupuesto_Price_Completo[_CC])
+        /// wins, then a matching active one-time Price on a
+        /// Presupuesto/ServiceApp Docs product in the Stripe catalogue
+        /// (the docs.serviceapp.mobi products), then the server price
+        /// catalogue above. The client never sets the amount.
+        /// </summary>
+        public PresupuestoPriceInfo GetPresupuestoPrice(string plan, int? documentCount, string country)
+        {
+            string normalizedPlan;
+            int normalizedCount;
+            if (!TryNormalizePresupuestoPlan(plan, documentCount, out normalizedPlan, out normalizedCount))
+                return null;
+
+            var countryCode = NormalizePresupuestoCountry(country);
+            var catalogue = PresupuestoCataloguePrice(normalizedPlan, normalizedCount, countryCode);
+
+            var configured = ConfiguredPresupuestoPrice(normalizedPlan, normalizedCount, countryCode);
+            if (configured != null)
+                return configured;
+
+            var discovered = DiscoverPresupuestoStripePrice(catalogue);
+            return discovered ?? catalogue;
+        }
+
+        public PresupuestoPaymentData CreatePresupuestoPaymentIntent(string stripeCustomerId, Guid providerUserId,
+            PresupuestoPriceInfo price, string companyEmail, string clientEmail,
+            string documentNumber, string trade)
+        {
+            if (price == null || string.IsNullOrWhiteSpace(stripeCustomerId))
+                return null;
+
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+            var metadata = new Dictionary<string, string>
+            {
+                ["purpose"] = PresupuestoPurpose,
+                ["provider_id"] = providerUserId.ToString(),
+                ["user_id"] = providerUserId.ToString(),
+                ["plan"] = price.Plan,
+                ["document_count"] = price.DocumentCount.ToString(CultureInfo.InvariantCulture),
+                ["country_code"] = price.CountryCode ?? string.Empty,
+                ["amount_minor"] = price.AmountMinor.ToString(CultureInfo.InvariantCulture),
+                ["currency"] = price.Currency,
+                ["price_source"] = price.Source ?? "catalogue",
+                ["company_email"] = TruncateMetadata(companyEmail),
+                ["client_email"] = TruncateMetadata(clientEmail),
+                ["document_number"] = TruncateMetadata(documentNumber),
+                ["trade"] = TruncateMetadata(trade)
+            };
+            if (!string.IsNullOrWhiteSpace(price.ProductId))
+                metadata["product_id"] = price.ProductId;
+            if (!string.IsNullOrWhiteSpace(price.PriceId))
+                metadata["price_id"] = price.PriceId;
+
+            var options = new PaymentIntentCreateOptions
+            {
+                Amount = price.AmountMinor,
+                Currency = price.Currency.ToLowerInvariant(),
+                Customer = stripeCustomerId,
+                PaymentMethodTypes = new List<string> { "card" },
+                Description = "ServiceApp Presupuesto " + price.Plan
+                    + " (" + price.DocumentCount + (price.DocumentCount == 1 ? " documento" : " documentos") + ")",
+                Metadata = metadata
+            };
+            if (!string.IsNullOrWhiteSpace(companyEmail))
+                options.ReceiptEmail = companyEmail.Trim();
+
+            var paymentIntent = new PaymentIntentService().Create(options);
+            return new PresupuestoPaymentData { PaymentIntent = paymentIntent, Price = price };
+        }
+
+        /// <summary>
+        /// Only a succeeded PaymentIntent whose server-written metadata
+        /// binds it to this provider (purpose=presupuesto, provider_id,
+        /// and the provider's Stripe customer when known) and whose
+        /// amount/currency match the price bound at creation counts as
+        /// paid. Idempotent: the same paid intent verifies again.
+        /// </summary>
+        public PresupuestoVerifyResult VerifyPresupuestoPayment(string paymentIntentId, string stripeCustomerId,
+            Guid providerUserId)
+        {
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+            PaymentIntent intent = null;
+            try
+            {
+                intent = new PaymentIntentService().Get(paymentIntentId.Trim());
+            }
+            catch (StripeException)
+            {
+                intent = null;
+            }
+
+            if (intent == null)
+            {
+                return new PresupuestoVerifyResult
+                {
+                    Outcome = "invalid",
+                    Message = "Presupuesto payment not found."
+                };
+            }
+
+            PresupuestoPriceInfo price;
+            if (!PresupuestoBindingMatches(intent, stripeCustomerId, providerUserId, out price))
+            {
+                return new PresupuestoVerifyResult
+                {
+                    Outcome = "invalid",
+                    PaymentIntentId = intent.Id,
+                    PaymentIntentStatus = intent.Status,
+                    Message = "The Presupuesto payment does not match this provider or plan."
+                };
+            }
+
+            if (!string.Equals(intent.Status, "succeeded", StringComparison.OrdinalIgnoreCase))
+            {
+                return new PresupuestoVerifyResult
+                {
+                    Outcome = "pending",
+                    PaymentIntentId = intent.Id,
+                    PaymentIntentStatus = intent.Status,
+                    Price = price,
+                    Message = "Payment not completed yet."
+                };
+            }
+
+            if (intent.Amount != price.AmountMinor
+                || !string.Equals(intent.Currency, price.Currency, StringComparison.OrdinalIgnoreCase))
+            {
+                return new PresupuestoVerifyResult
+                {
+                    Outcome = "invalid",
+                    PaymentIntentId = intent.Id,
+                    PaymentIntentStatus = intent.Status,
+                    Message = "The Presupuesto payment amount does not match the plan price."
+                };
+            }
+
+            return new PresupuestoVerifyResult
+            {
+                Outcome = "paid",
+                PaymentIntentId = intent.Id,
+                PaymentIntentStatus = intent.Status,
+                Price = price,
+                CompanyEmail = MetadataValue(intent, "company_email"),
+                ClientEmail = MetadataValue(intent, "client_email"),
+                DocumentNumber = MetadataValue(intent, "document_number")
+            };
+        }
+
+        public PresupuestoCancelResult CancelPresupuestoPayment(string paymentIntentId, string stripeCustomerId,
+            Guid providerUserId)
+        {
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+            var service = new PaymentIntentService();
+            PaymentIntent intent = null;
+            try
+            {
+                intent = service.Get(paymentIntentId.Trim());
+            }
+            catch (StripeException)
+            {
+                intent = null;
+            }
+
+            if (intent == null)
+                return new PresupuestoCancelResult { Success = false, Status = "not_found", Message = "Presupuesto payment not found." };
+
+            PresupuestoPriceInfo price;
+            if (!PresupuestoBindingMatches(intent, stripeCustomerId, providerUserId, out price))
+                return new PresupuestoCancelResult { Success = false, Status = "invalid", Message = "The Presupuesto payment does not match this provider." };
+
+            return new PresupuestoCancelResult { Success = true, Status = CancelIfCancelable(service, intent) };
+        }
+
+        private bool PresupuestoBindingMatches(PaymentIntent intent, string stripeCustomerId,
+            Guid providerUserId, out PresupuestoPriceInfo price)
+        {
+            price = null;
+            if (intent == null || intent.Metadata == null)
+                return false;
+            if (!string.Equals(MetadataValue(intent, "purpose"), PresupuestoPurpose, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!string.Equals(MetadataValue(intent, "provider_id"), providerUserId.ToString(), StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!string.IsNullOrWhiteSpace(intent.CustomerId)
+                && !string.IsNullOrWhiteSpace(stripeCustomerId)
+                && !string.Equals(intent.CustomerId, stripeCustomerId, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string plan;
+            int documentCount;
+            int metadataCount;
+            if (!int.TryParse(MetadataValue(intent, "document_count"), out metadataCount)
+                || !TryNormalizePresupuestoPlan(MetadataValue(intent, "plan"), metadataCount, out plan, out documentCount))
+                return false;
+
+            long amountMinor;
+            var currency = MetadataValue(intent, "currency");
+            if (!long.TryParse(MetadataValue(intent, "amount_minor"), out amountMinor)
+                || amountMinor <= 0 || string.IsNullOrWhiteSpace(currency))
+                return false;
+
+            var countryCode = NormalizePresupuestoCountry(MetadataValue(intent, "country_code"));
+            var source = MetadataValue(intent, "price_source");
+            var priceId = MetadataValue(intent, "price_id");
+            if (string.Equals(source, "catalogue", StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(source))
+            {
+                // Catalogue-priced intents must still match the server
+                // catalogue for their plan/country exactly.
+                var catalogue = PresupuestoCataloguePrice(plan, documentCount, countryCode);
+                if (catalogue.AmountMinor != amountMinor
+                    || !string.Equals(catalogue.Currency, currency, StringComparison.OrdinalIgnoreCase))
+                    return false;
+            }
+            else if (string.IsNullOrWhiteSpace(priceId))
+            {
+                // Stripe-priced intents must name the Price they used.
+                return false;
+            }
+
+            price = new PresupuestoPriceInfo
+            {
+                Plan = plan,
+                DocumentCount = documentCount,
+                CountryCode = countryCode,
+                AmountMinor = amountMinor,
+                Currency = currency.ToUpperInvariant(),
+                ProductId = MetadataValue(intent, "product_id"),
+                PriceId = priceId,
+                Source = source
+            };
+            return true;
+        }
+
+        private PresupuestoPriceInfo PresupuestoCataloguePrice(string plan, int documentCount, string countryCode)
+        {
+            foreach (var row in PresupuestoCatalogue)
+            {
+                if (string.Equals(row[0], countryCode, StringComparison.OrdinalIgnoreCase))
+                {
+                    return new PresupuestoPriceInfo
+                    {
+                        Plan = plan,
+                        DocumentCount = documentCount,
+                        CountryCode = countryCode,
+                        Currency = row[1],
+                        AmountMinor = long.Parse(plan == "COMPLETO" ? row[3] : row[2], CultureInfo.InvariantCulture),
+                        Source = "catalogue"
+                    };
+                }
+            }
+            // Unreachable: the USD row has an empty country code and
+            // NormalizePresupuestoCountry maps unknown countries to "".
+            return new PresupuestoPriceInfo
+            {
+                Plan = plan,
+                DocumentCount = documentCount,
+                CountryCode = string.Empty,
+                Currency = "USD",
+                AmountMinor = plan == "COMPLETO" ? 999 : 299,
+                Source = "catalogue"
+            };
+        }
+
+        private PresupuestoPriceInfo ConfiguredPresupuestoPrice(string plan, int documentCount, string countryCode)
+        {
+            var names = new List<string>();
+            if (!string.IsNullOrWhiteSpace(countryCode))
+                names.Add("Presupuesto_Price_" + plan + "_" + countryCode);
+            names.Add("Presupuesto_Price_" + plan);
+            names.Add("PresupuestoPrice" + (plan == "COMPLETO" ? "Completo" : "Inicio"));
+
+            foreach (var name in names)
+            {
+                var value = ConfigurationManager.AppSettings[name]
+                    ?? Environment.GetEnvironmentVariable(name)
+                    ?? Environment.GetEnvironmentVariable(name.ToUpperInvariant());
+                if (string.IsNullOrWhiteSpace(value)
+                    || value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0
+                    || value.Trim().StartsWith("__", StringComparison.Ordinal))
+                    continue;
+
+                var priceId = value.Trim();
+                if (!priceId.StartsWith("price_", StringComparison.Ordinal))
+                    continue;
+
+                try
+                {
+                    StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+                    var stripePrice = new PriceService().Get(priceId);
+                    var resolved = PresupuestoPriceFromStripePrice(stripePrice, plan, documentCount, countryCode, "configured_price");
+                    if (resolved != null)
+                        return resolved;
+                }
+                catch (Exception)
+                {
+                    // A broken configured id must not block payment;
+                    // catalogue discovery/fallback still applies.
+                }
+            }
+            return null;
+        }
+
+        // Find the docs.serviceapp.mobi Presupuesto product in the
+        // Stripe catalogue and its active one-time Price matching the
+        // server catalogue amount/currency for this plan/country, so
+        // the charge uses the existing Stripe Price. Any failure or
+        // no exact match returns null and the catalogue price is used.
+        private PresupuestoPriceInfo DiscoverPresupuestoStripePrice(PresupuestoPriceInfo catalogue)
+        {
+            try
+            {
+                StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+                var productService = new ProductService();
+                var priceService = new PriceService();
+                var options = new ProductListOptions { Limit = 100 };
+
+                do
+                {
+                    var products = productService.List(options);
+                    if (!products.Any())
+                        return null;
+
+                    foreach (var product in products.Data)
+                    {
+                        if (product == null || !product.Active || !IsPresupuestoProduct(product))
+                            continue;
+
+                        var prices = priceService.List(new PriceListOptions
+                        {
+                            Product = product.Id,
+                            Active = true,
+                            Limit = 100
+                        });
+                        foreach (var stripePrice in prices.Data)
+                        {
+                            var resolved = PresupuestoPriceFromStripePrice(
+                                stripePrice, catalogue.Plan, catalogue.DocumentCount, catalogue.CountryCode, "stripe_price");
+                            if (resolved != null
+                                && resolved.AmountMinor == catalogue.AmountMinor
+                                && string.Equals(resolved.Currency, catalogue.Currency, StringComparison.OrdinalIgnoreCase))
+                                return resolved;
+                        }
+                    }
+
+                    options.StartingAfter = products.Last().Id;
+                }
+                while (true);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        private static bool IsPresupuestoProduct(Stripe.Product product)
+        {
+            var text = ((product.Name ?? string.Empty) + " " + (product.Description ?? string.Empty)).ToLowerInvariant();
+            return text.Contains("presupuesto")
+                || text.Contains("orçamento")
+                || text.Contains("orcamento")
+                || text.Contains("serviceapp docs")
+                || text.Contains("docs.serviceapp");
+        }
+
+        private static PresupuestoPriceInfo PresupuestoPriceFromStripePrice(Price stripePrice,
+            string plan, int documentCount, string countryCode, string source)
+        {
+            if (stripePrice == null || !stripePrice.Active || stripePrice.Recurring != null
+                || !stripePrice.UnitAmountDecimal.HasValue || stripePrice.UnitAmountDecimal.Value <= 0
+                || string.IsNullOrWhiteSpace(stripePrice.Currency))
+                return null;
+
+            string productId = stripePrice.Product != null ? stripePrice.Product.Id : null;
+            if (string.IsNullOrWhiteSpace(productId) && stripePrice.RawJObject != null)
+            {
+                var productToken = stripePrice.RawJObject["product"];
+                productId = productToken != null && productToken.Type == JTokenType.String
+                    ? (string)productToken
+                    : (productToken != null ? (string)productToken["id"] : null);
+            }
+
+            return new PresupuestoPriceInfo
+            {
+                Plan = plan,
+                DocumentCount = documentCount,
+                CountryCode = countryCode,
+                AmountMinor = (long)stripePrice.UnitAmountDecimal.Value,
+                Currency = stripePrice.Currency.ToUpperInvariant(),
+                ProductId = productId,
+                PriceId = stripePrice.Id,
+                Source = source
+            };
+        }
+
+        private static bool TryNormalizePresupuestoPlan(string plan, int? documentCount,
+            out string normalizedPlan, out int normalizedCount)
+        {
+            normalizedPlan = null;
+            normalizedCount = 0;
+            var value = (plan ?? string.Empty).Trim().ToUpperInvariant();
+            if (value == "INICIO" || value == "START" || value == "BASIC" || value == "1")
+            {
+                normalizedPlan = "INICIO";
+                normalizedCount = 1;
+            }
+            else if (value == "COMPLETO" || value == "COMPLETE" || value == "COMPLETA" || value == "3")
+            {
+                normalizedPlan = "COMPLETO";
+                normalizedCount = 3;
+            }
+            else if (string.IsNullOrWhiteSpace(value) && documentCount.HasValue)
+            {
+                if (documentCount.Value == 1) { normalizedPlan = "INICIO"; normalizedCount = 1; }
+                else if (documentCount.Value == 3) { normalizedPlan = "COMPLETO"; normalizedCount = 3; }
+                else return false;
+            }
+            else
+            {
+                return false;
+            }
+
+            return !documentCount.HasValue || documentCount.Value == normalizedCount;
+        }
+
+        private static string NormalizePresupuestoCountry(string country)
+        {
+            var value = (country ?? string.Empty).Trim().ToUpperInvariant();
+            switch (value)
+            {
+                case "BR": case "BRAZIL": case "BRASIL": return "BR";
+                case "CL": case "CHILE": return "CL";
+                case "CO": case "COLOMBIA": return "CO";
+                case "PE": case "PERU": case "PERÚ": return "PE";
+                case "UY": case "URUGUAY": return "UY";
+                case "AR": case "ARGENTINA": return "AR";
+                case "BO": case "BOLIVIA": return "BO";
+                case "EC": case "ECUADOR": return "EC";
+                case "GY": case "GUYANA": return "GY";
+                case "PY": case "PARAGUAY": return "PY";
+                case "SR": case "SURINAME": return "SR";
+                case "VE": case "VENEZUELA": return "VE";
+                default: return string.Empty;
+            }
+        }
+
+        private static string MetadataValue(PaymentIntent intent, string key)
+        {
+            string value;
+            return intent != null && intent.Metadata != null
+                && intent.Metadata.TryGetValue(key, out value) && value != null
+                ? value : string.Empty;
+        }
+
+        private static string TruncateMetadata(string value)
+        {
+            var trimmed = string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+            return trimmed.Length > 500 ? trimmed.Substring(0, 500) : trimmed;
         }
 
         private string TryGetCurrencysymbols(string ISOCurrencySymbol)

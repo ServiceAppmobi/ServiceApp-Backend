@@ -659,6 +659,7 @@
     <Compile Include="Areas\api\Controllers\DictionariesController.cs" />
     <Compile Include="Areas\api\Controllers\PaymentController.cs" />
     <Compile Include="Areas\api\Controllers\ProviderController.cs" />
+    <Compile Include="Areas\api\Controllers\PresupuestoController.cs" />
     <Compile Include="Areas\api\Controllers\RegisterController.cs" />
     <Compile Include="Areas\api\Controllers\CommunityController.cs" />
     <Compile Include="Areas\api\Controllers\RealEstateController.cs" />
@@ -732,6 +733,7 @@
     <Compile Include="Areas\api\Models\PaymentModel\PaymentIntentResponse.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\StripePaymentIntentData.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\AcceptanceCheckoutModels.cs" />
+    <Compile Include="Areas\api\Models\PaymentModel\PresupuestoPaymentModels.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\PromotionPaymentIntentData.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\PaymentMethodRequest.cs" />
     <Compile Include="Areas\api\Models\PaymentModel\StripePriceInfo.cs" />
