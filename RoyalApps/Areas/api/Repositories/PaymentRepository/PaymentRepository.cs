@@ -13,6 +13,7 @@ using NHibernate;
 using RoyalApps.Areas.api.Helpers;
 using RoyalApps.Areas.api.Models.ResponseModel;
 using Stripe;
+using Newtonsoft.Json.Linq;
 using Xrm;
 using RoyalApps.Areas.api.Models.Consts;
 using RoyalApps.Areas.API.Repostories;
@@ -171,6 +172,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         /// <returns></returns>
         public ResponseModel CreatePaymentIntent(string stripeCustomerid, Guid providerUserId, Guid orderId)
         {
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
             var connection = Connection;
             using (var proxy = new OrganizationService(connection))
             {
@@ -181,8 +183,26 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                         .Select(x => x.Id)
                         .FirstOrDefault();
                     var order = svcContext.CreateQuery<new_zlecenieuslugi>()
-                        .FirstOrDefault(x => x.Id == orderId && x.new_Firmaprzyjmujacazlecenie != null && x.new_Firmaprzyjmujacazlecenie.Id == accountId);
-                    if (order == null || order.new_Panstwo == null)
+                        .FirstOrDefault(x => x.Id == orderId);
+                    // Authorized when the order is already assigned to this
+                    // provider, or when it is still pending for this provider
+                    // (new_z info sent to the provider account). The pending
+                    // case is the acceptance checkout: the intent is created
+                    // before acceptance and the order must not be accepted
+                    // until the payment succeeds. An inactive info record
+                    // (rejected here or accepted by another provider) does
+                    // not authorize a new intent.
+                    var inactiveStatuscode = new Microsoft.Xrm.Sdk.OptionSetValue((int)OrderInfoHelper.OrderInfoStatus.Inactive);
+                    var isPendingForProvider = accountId != Guid.Empty && svcContext.CreateQuery<new_z>().Any(
+                        x => x.new_Informacjawysanado != null
+                        && x.new_Informacjawysanado.Id == accountId
+                        && x.new_InformacjawysanadofirmId != null
+                        && x.new_InformacjawysanadofirmId.Id == orderId
+                        && (x.statuscode == null || x.statuscode.Value != inactiveStatuscode.Value));
+                    var isAssignedToProvider = order != null
+                        && order.new_Firmaprzyjmujacazlecenie != null
+                        && order.new_Firmaprzyjmujacazlecenie.Id == accountId;
+                    if (order == null || order.new_Panstwo == null || (!isPendingForProvider && !isAssignedToProvider))
                         return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560, message: "The order or its country could not be found.");
 
                     var countryName = order.new_Panstwo.Name;
@@ -208,6 +228,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                         Metadata = new Dictionary<string, string>
                         {
                             ["order_id"] = orderId.ToString(),
+                            ["provider_id"] = providerUserId.ToString(),
                             ["country"] = countryName,
                             ["purpose"] = "service_request_acceptance"
                         },
@@ -484,6 +505,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         /// <returns></returns>
         public ResponseModel GetEphemeralKey(string stripeCustomerId)
         {
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
             var ephemeralKeyOptions = new EphemeralKeyCreateOptions
             {
                 Customer = stripeCustomerId,
@@ -605,6 +627,464 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                    string.Equals(product.Description, "Acceptance of an Service Request", StringComparison.OrdinalIgnoreCase)
                 ? product
                 : null;
+        }
+
+        private const string AcceptancePurpose = "service_request_acceptance";
+
+        /// <summary>
+        /// Return the provider's Stripe customer id, creating and persisting
+        /// a Stripe customer first when the account has none (or it was
+        /// deleted in Stripe), mirroring AccountRepository.AddUser.
+        /// </summary>
+        public string EnsureStripeCustomer(Aspnetuserdetails userDetails)
+        {
+            if (userDetails == null)
+                return null;
+
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+            var service = new CustomerService();
+
+            if (!string.IsNullOrWhiteSpace(userDetails.StripeCustomerId))
+            {
+                try
+                {
+                    var existing = service.Get(userDetails.StripeCustomerId);
+                    var deletedToken = existing != null && existing.RawJObject != null
+                        ? existing.RawJObject["deleted"] : null;
+                    var isDeleted = deletedToken != null
+                        && deletedToken.Type == JTokenType.Boolean
+                        && (bool)deletedToken;
+                    if (existing != null && !isDeleted)
+                        return existing.Id;
+                }
+                catch (StripeException ex)
+                {
+                    if (ex.StripeError == null
+                        || !string.Equals(ex.StripeError.Code, "resource_missing", StringComparison.OrdinalIgnoreCase))
+                        throw;
+                    // Stored customer no longer exists in Stripe: create a new one below.
+                }
+            }
+
+            var name = ((userDetails.username ?? string.Empty) + " " + (userDetails.usersurname ?? string.Empty)).Trim();
+            var options = new CustomerCreateOptions();
+            if (!string.IsNullOrWhiteSpace(name))
+                options.Name = name;
+            if (!string.IsNullOrWhiteSpace(userDetails.useremail))
+                options.Email = userDetails.useremail;
+            if (!string.IsNullOrWhiteSpace(userDetails.userphone))
+                options.Phone = userDetails.userphone;
+
+            var customer = service.Create(options);
+            if (customer == null || string.IsNullOrWhiteSpace(customer.Id))
+                return null;
+
+            try
+            {
+                using (var tran = _session.BeginTransaction())
+                {
+                    userDetails.StripeCustomerId = customer.Id;
+                    _session.Update(userDetails);
+                    tran.Commit();
+                }
+            }
+            catch (Exception)
+            {
+                // The customer exists in Stripe and can be used for this
+                // checkout even if persisting its id failed; the next
+                // checkout will ensure a customer again.
+                userDetails.StripeCustomerId = customer.Id;
+            }
+
+            return customer.Id;
+        }
+
+        /// <summary>
+        /// Current acceptance-fee price for an order country, or null when no
+        /// Stripe acceptance product/price is configured for it.
+        /// </summary>
+        public AcceptancePriceInfo GetAcceptancePrice(string countryName)
+        {
+            if (string.IsNullOrWhiteSpace(countryName))
+                return null;
+
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+            var product = GetAcceptanceProduct(countryName);
+            if (product == null)
+                return null;
+
+            var price = GetStripePrice(product.Id);
+            if (price == null || !price.UnitAmountDecimal.HasValue || price.UnitAmountDecimal.Value <= 0)
+                return null;
+
+            return new AcceptancePriceInfo
+            {
+                AmountMinor = (long)price.UnitAmountDecimal.Value,
+                Currency = (price.Currency ?? string.Empty).ToUpperInvariant(),
+                ProductId = product.Id,
+                PriceId = price.Id,
+                CountryName = countryName
+            };
+        }
+
+        /// <summary>
+        /// Create a separate PIX PaymentIntent for the acceptance fee of a
+        /// Brazil/BRL order, following the Receptionist CreatePix pattern.
+        /// The card intent from AcceptanceCheckout stays untouched; the apps
+        /// verify with that original acceptanceId, so
+        /// <see cref="VerifyAcceptancePayment"/> also looks for this PIX
+        /// intent on the same Stripe customer.
+        /// </summary>
+        public ResponseModel CreateAcceptancePixPaymentIntent(string stripeCustomerId, Guid providerUserId, Guid orderId,
+            string countryName, string payerName, string payerEmail, string taxId)
+        {
+            var price = GetAcceptancePrice(countryName);
+            if (price == null)
+                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                    message: "No Stripe acceptance product is configured for the order country.");
+            if (!string.Equals(price.Currency, "BRL", StringComparison.OrdinalIgnoreCase))
+                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                    message: "PIX is only available for Brazil (BRL) orders.");
+
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+            var options = new PaymentIntentCreateOptions
+            {
+                Amount = price.AmountMinor,
+                Currency = "brl",
+                Customer = stripeCustomerId,
+                PaymentMethodTypes = new List<string> { "pix" },
+                Confirm = true,
+                Metadata = new Dictionary<string, string>
+                {
+                    ["purpose"] = AcceptancePurpose,
+                    ["order_id"] = orderId.ToString(),
+                    ["provider_id"] = providerUserId.ToString(),
+                    ["country"] = countryName,
+                    ["method"] = "pix",
+                    ["tax_id"] = taxId ?? string.Empty
+                }
+            };
+            options.AddExtraParam("payment_method_data[type]", "pix");
+            options.AddExtraParam("payment_method_data[billing_details][name]",
+                !string.IsNullOrWhiteSpace(payerName) ? payerName : "ServiceApp User");
+            if (!string.IsNullOrWhiteSpace(payerEmail))
+                options.AddExtraParam("payment_method_data[billing_details][email]", payerEmail);
+
+            var paymentIntent = new PaymentIntentService().Create(options);
+
+            string pixCode = string.Empty;
+            string qrImageUrl = null;
+            long? expiresAt = null;
+            var nextAction = paymentIntent.RawJObject != null
+                ? paymentIntent.RawJObject["next_action"] as JObject : null;
+            var pixDisplay = nextAction != null
+                ? nextAction["pix_display_qr_code"] as JObject : null;
+            if (pixDisplay != null)
+            {
+                pixCode = (string)pixDisplay["data"] ?? string.Empty;
+                qrImageUrl = (string)pixDisplay["image_url_png"] ?? (string)pixDisplay["image_url_svg"];
+                if (pixDisplay["expires_at"] != null)
+                    expiresAt = (long)pixDisplay["expires_at"];
+            }
+
+            return ResponseHelper.CreateResponseModel(CommonConsts.OK, null, null, new AcceptancePixData
+            {
+                PaymentIntent = paymentIntent,
+                PixCode = pixCode,
+                QrImageUrl = qrImageUrl,
+                ExpiresAt = expiresAt,
+                AmountMinor = price.AmountMinor,
+                Currency = price.Currency
+            });
+        }
+
+        /// <summary>
+        /// Check whether the acceptance fee for an order was truly paid.
+        /// Only a succeeded PaymentIntent whose metadata binds it to this
+        /// order and provider (provider_id, or the provider's Stripe
+        /// customer for intents created before provider_id existed) and
+        /// whose amount/currency match the current acceptance price counts
+        /// as paid. Because the apps verify a PIX payment with the original
+        /// card acceptanceId, the provider's Stripe customer is also searched
+        /// for a succeeded matching intent (the PIX one).
+        /// </summary>
+        public AcceptanceVerifyResult VerifyAcceptancePayment(string acceptanceId, string stripeCustomerId,
+            Guid providerUserId, Guid orderId, string countryName)
+        {
+            var price = GetAcceptancePrice(countryName);
+            if (price == null)
+            {
+                return new AcceptanceVerifyResult
+                {
+                    Outcome = "invalid",
+                    Message = "No Stripe acceptance product is configured for the order country."
+                };
+            }
+
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+            var service = new PaymentIntentService();
+
+            var givenFound = false;
+            var givenBindingMatches = false;
+            var givenAmountMismatch = false;
+            string givenStatus = null;
+
+            if (!string.IsNullOrWhiteSpace(acceptanceId))
+            {
+                PaymentIntent given = null;
+                try
+                {
+                    given = service.Get(acceptanceId.Trim());
+                }
+                catch (StripeException)
+                {
+                    given = null;
+                }
+
+                if (given != null)
+                {
+                    givenFound = true;
+                    givenStatus = given.Status;
+                    givenBindingMatches = AcceptanceBindingMatches(given, stripeCustomerId, providerUserId, orderId);
+                    if (givenBindingMatches
+                        && string.Equals(given.Status, "succeeded", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (AcceptanceAmountMatches(given, price))
+                        {
+                            return new AcceptanceVerifyResult
+                            {
+                                Outcome = "paid",
+                                PaymentIntentId = given.Id,
+                                PaymentIntentStatus = given.Status
+                            };
+                        }
+                        givenAmountMismatch = true;
+                    }
+                }
+            }
+
+            // PIX fallback: the PIX intent is a different PaymentIntent than
+            // the card acceptanceId the apps verify with.
+            var paidIntent = FindSucceededAcceptanceIntent(service, stripeCustomerId, providerUserId, orderId, price);
+            if (paidIntent != null)
+            {
+                return new AcceptanceVerifyResult
+                {
+                    Outcome = "paid",
+                    PaymentIntentId = paidIntent.Id,
+                    PaymentIntentStatus = paidIntent.Status
+                };
+            }
+
+            if (givenAmountMismatch)
+            {
+                return new AcceptanceVerifyResult
+                {
+                    Outcome = "invalid",
+                    PaymentIntentStatus = givenStatus,
+                    Message = "The acceptance payment amount does not match the current acceptance fee."
+                };
+            }
+
+            if (givenBindingMatches)
+            {
+                return new AcceptanceVerifyResult
+                {
+                    Outcome = "pending",
+                    PaymentIntentStatus = givenStatus,
+                    Message = "Payment not completed yet."
+                };
+            }
+
+            if (string.IsNullOrWhiteSpace(acceptanceId))
+            {
+                return new AcceptanceVerifyResult
+                {
+                    Outcome = "pending",
+                    Message = "Payment not completed yet."
+                };
+            }
+
+            return new AcceptanceVerifyResult
+            {
+                Outcome = "invalid",
+                PaymentIntentStatus = givenStatus,
+                Message = givenFound
+                    ? "The acceptance payment does not match this order."
+                    : "Acceptance payment not found."
+            };
+        }
+
+        /// <summary>
+        /// Cancel the acceptance PaymentIntent when it is cancelable and its
+        /// metadata binds it to this order/provider. Other still-payable
+        /// acceptance intents for the same order/provider (e.g. an unpaid
+        /// PIX intent) are cancelled too. A succeeded intent is left alone
+        /// and an accepted order is never un-accepted here.
+        /// </summary>
+        public AcceptanceCancelResult CancelAcceptancePayment(string acceptanceId, string stripeCustomerId,
+            Guid providerUserId, Guid orderId)
+        {
+            StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+            var service = new PaymentIntentService();
+
+            string resultStatus = "canceled";
+
+            if (!string.IsNullOrWhiteSpace(acceptanceId))
+            {
+                PaymentIntent given = null;
+                try
+                {
+                    given = service.Get(acceptanceId.Trim());
+                }
+                catch (StripeException)
+                {
+                    given = null;
+                }
+
+                if (given == null)
+                {
+                    return new AcceptanceCancelResult
+                    {
+                        Success = false,
+                        Status = "not_found",
+                        Message = "Acceptance payment not found."
+                    };
+                }
+
+                if (!AcceptanceBindingMatches(given, stripeCustomerId, providerUserId, orderId))
+                {
+                    return new AcceptanceCancelResult
+                    {
+                        Success = false,
+                        Status = "invalid",
+                        Message = "The acceptance payment does not match this order."
+                    };
+                }
+
+                resultStatus = CancelIfCancelable(service, given);
+            }
+
+            // Best effort: also cancel any other still-payable acceptance
+            // intent for this order/provider on the same Stripe customer.
+            if (!string.IsNullOrWhiteSpace(stripeCustomerId))
+            {
+                try
+                {
+                    var intents = service.List(new PaymentIntentListOptions
+                    {
+                        Customer = stripeCustomerId,
+                        Limit = 100
+                    });
+                    foreach (var intent in intents.Data)
+                    {
+                        if (string.Equals(intent.Id, acceptanceId, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                        if (AcceptanceBindingMatches(intent, stripeCustomerId, providerUserId, orderId))
+                            CancelIfCancelable(service, intent);
+                    }
+                }
+                catch (Exception)
+                {
+                    // Cancelling the extra intents must not fail the request.
+                }
+            }
+
+            return new AcceptanceCancelResult { Success = true, Status = resultStatus };
+        }
+
+        private PaymentIntent FindSucceededAcceptanceIntent(PaymentIntentService service, string stripeCustomerId,
+            Guid providerUserId, Guid orderId, AcceptancePriceInfo price)
+        {
+            if (string.IsNullOrWhiteSpace(stripeCustomerId))
+                return null;
+
+            try
+            {
+                var intents = service.List(new PaymentIntentListOptions
+                {
+                    Customer = stripeCustomerId,
+                    Limit = 100
+                });
+                foreach (var intent in intents.Data)
+                {
+                    if (string.Equals(intent.Status, "succeeded", StringComparison.OrdinalIgnoreCase)
+                        && AcceptanceBindingMatches(intent, stripeCustomerId, providerUserId, orderId)
+                        && AcceptanceAmountMatches(intent, price))
+                    {
+                        return intent;
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // The given intent was already checked; a failed search only
+                // means no additional paid intent could be confirmed.
+            }
+            return null;
+        }
+
+        private string CancelIfCancelable(PaymentIntentService service, PaymentIntent intent)
+        {
+            if (string.Equals(intent.Status, "succeeded", StringComparison.OrdinalIgnoreCase))
+                return "succeeded";
+            if (string.Equals(intent.Status, "canceled", StringComparison.OrdinalIgnoreCase))
+                return "canceled";
+
+            try
+            {
+                var canceled = service.Cancel(intent.Id);
+                return canceled != null && !string.IsNullOrWhiteSpace(canceled.Status)
+                    ? canceled.Status : "canceled";
+            }
+            catch (StripeException)
+            {
+                // e.g. already processing/succeeded in the meantime: report
+                // the last known status instead of failing the cancel call.
+                return intent.Status;
+            }
+        }
+
+        private bool AcceptanceBindingMatches(PaymentIntent intent, string stripeCustomerId,
+            Guid providerUserId, Guid orderId)
+        {
+            if (intent == null || intent.Metadata == null)
+                return false;
+
+            string purpose;
+            string metadataOrderId;
+            if (!intent.Metadata.TryGetValue("purpose", out purpose)
+                || !string.Equals(purpose, AcceptancePurpose, StringComparison.OrdinalIgnoreCase))
+                return false;
+            if (!intent.Metadata.TryGetValue("order_id", out metadataOrderId)
+                || !string.Equals(metadataOrderId, orderId.ToString(), StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            // The intent must belong to this provider's Stripe customer when
+            // both are known.
+            if (!string.IsNullOrWhiteSpace(intent.CustomerId)
+                && !string.IsNullOrWhiteSpace(stripeCustomerId)
+                && !string.Equals(intent.CustomerId, stripeCustomerId, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            string metadataProviderId;
+            if (intent.Metadata.TryGetValue("provider_id", out metadataProviderId)
+                && !string.IsNullOrWhiteSpace(metadataProviderId))
+            {
+                return string.Equals(metadataProviderId, providerUserId.ToString(), StringComparison.OrdinalIgnoreCase);
+            }
+
+            // Intents created before provider_id metadata existed are bound
+            // to the provider through the Stripe customer instead.
+            return !string.IsNullOrWhiteSpace(intent.CustomerId)
+                && !string.IsNullOrWhiteSpace(stripeCustomerId)
+                && string.Equals(intent.CustomerId, stripeCustomerId, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private bool AcceptanceAmountMatches(PaymentIntent intent, AcceptancePriceInfo price)
+        {
+            return intent.Amount == price.AmountMinor
+                && string.Equals(intent.Currency, price.Currency, StringComparison.OrdinalIgnoreCase);
         }
 
         private string TryGetCurrencysymbols(string ISOCurrencySymbol)
