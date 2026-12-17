@@ -164,4 +164,7 @@ public class InMemoryTenantRepository : ITenantRepository
             linkage.AddOwnerId(id);
         return linkage;
     }
+    // Stage 5B: phone-number tenant lookup (Twilio webhook) in dev/tests.
+    public List<ReceptionistTenant> AllTenants() =>
+        _byId.Values.OrderByDescending(t => t.CreatedAtUtc).ToList();
 }

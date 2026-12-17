@@ -139,3 +139,72 @@ helpers not ported, provider role needs token accountTypeId populated
 - Tenant store: dbo.ReceptionistTenants in DefaultConnection (legacy DDL/
   columns, MERGE save, 5s connect / 8s command timeouts); in-memory only
   when no SQL is configured (dev/tests).
+
+## Stage 5B Receptionist calls/bookings/voices/live-token/Twilio
+- Routes: GET /api/tenants/{id}/voices, POST /api/tenants/{id}/live-token,
+  POST /api/tenants/{id}/voice-preview, GET /api/tenants/{id}/calls,
+  PATCH /api/tenants/{id}/calls/{callId}, GET /api/tenants/{id}/bookings,
+  GET+POST /api/receptionist/twilio/voice (TwiML application/xml),
+  WebSocket /Areas/api/Receptionist/TwilioMediaStreamHandler.ashx (legacy
+  IIS path, so the TwiML stream URL and Twilio config need no change at
+  cutover) + alias /api/receptionist/twilio/stream. Non-WebSocket stream
+  request -> 400 text "WebSocket connection required for Twilio Media
+  Streams." (legacy exact).
+- Auth legacy-exact: AllowAnonymous controller, no global Api-Key; tenant
+  access = x-api-key OR Bearer matching tenant owner; 401
+  {error:"tenant_unauthorized",message,action:"sign_in"} (voice-preview
+  keeps legacy bare 401). Store failure -> 503 receptionist_unavailable
+  (legacy: unhandled 500).
+- Formats: voices [{id,name,gender,style,languages[8]}] x7 curated
+  (Aoede/Kore/Leda/Zephyr/Puck/Charon/Fenrir); live-token {token,model:
+  "models/gemini-4-live",voice_name,voice_language,websocket_url
+  (BidiGenerateContentConstrained?access_token=),system_instruction,
+  expires_at} via POST v1beta/auth_tokens uses=1, 15m/2m expiries;
+  voice-preview audio/wav 24kHz PCM16 (defaults: tenant voice/language,
+  owner greeting exact else standard greeting naming no company/service;
+  old ServiceApp default greetings treated as unset); calls [{id,name,
+  service,time,dateLabel,status,phone,duration,summary,calendar_note,
+  recording_url,transcript[{speaker,role,text}]}] newest first limit 50;
+  PATCH {status} -> {updated:true,status:<sent>}, stored status normalised
+  answered|missed|callback (invalid -> answered), missing status 400
+  {message:"Status required."}, unknown/other-tenant call 404; bookings
+  [{id,caller_name,caller_phone,caller_email,starts_at,mode,status,notes}]
+  newest first limit 50. Live-token 402 {error:"payment_required",message,
+  plan} when mode != manual and no paid subscription/minutes left; Gemini
+  failure 502 {error:<message>} (incl. "GeminiApiKey is not configured on
+  the backend.").
+- Config keys unchanged: GeminiApiKey (alias GEMINI_API_KEY),
+  ReceptionistDefaultVoice, TwilioAccountSid, TwilioAuthToken,
+  TwilioPhoneNumber, HostUrl, DefaultConnection. No secret values in repo.
+- Twilio webhook: X-Twilio-Signature HMAC-SHA1 over URL + sorted POST
+  params, candidate URLs for TLS termination/X-Forwarded-Host/HostUrl,
+  enforced when TwilioAuthToken is configured (skipped only when
+  unconfigured, legacy dev behaviour — must be set before cutover);
+  invalid -> 403 TwiML Hangup. Tenant resolution: ?tenantId, else
+  ForwardedFrom, else To; unknown -> default-twilio tenant. AI answers
+  only paid + mode != manual -> TwiML Connect/Stream with tenantId/
+  callerPhone/callSid parameters; otherwise Dial transfer_number if set,
+  else Hangup. Store failure -> 503 Hangup TwiML.
+- Media-stream bridge: mu-law 8kHz <-> PCM16 (8kHz in, 24kHz out
+  downsampled), setup payload + tools create_booking/request_callback/
+  transfer_to_owner, greeting trigger, barge-in clear, input/output
+  transcripts merged per speaker, booking saved (ai_phone/confirmed,
+  notes "service • address notes"), SMS confirmation text and
+  sms_confirmation gate as legacy (Twilio REST, no SDK), call persisted
+  with summary/calendar_note and minutes billed ceil(duration/60) min 1,
+  14-minute cap.
+- Safety divergences from legacy (wire contract unchanged): phone lookup
+  matches owner transfer number first, then a Twilio number owned by
+  exactly one tenant — legacy SQL fell back to the most recently updated
+  tenant, so shared/unknown numbers were answered as a random tenant;
+  default-twilio tenant is provisioned without a transfer number (legacy
+  set it to the called number, Dialling itself); the media stream
+  validates tenant exists + paid + Auto/Auto Calendar before connecting
+  Gemini (legacy answered any direct WebSocket with a guessed tenantId);
+  SaveCall/SaveBooking are idempotent by id (no double minute billing /
+  duplicate-key throw on replay; booking id deterministic per call);
+  transfer tool result no longer echoes the owner's number to the model.
+  Transfer still does not move the live call (legacy gap, unchanged).
+- Unverified live: real Gemini Live session, real Twilio call/media
+  stream, SQL Server calls/bookings tables (no live credentials/SQL in
+  this stage); contract tests use fakes/in-memory + local HTTP smoke.

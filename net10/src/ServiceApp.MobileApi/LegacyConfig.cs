@@ -26,6 +26,13 @@ public class LegacyConfig
     public string? StripeWebhookSecret => Get("Stripe_Webhook_Secret", "STRIPE_WEBHOOK_SECRET")?.Trim();
     public string? GoogleApiKey => Get("GoogleAPIkey"); // legacy appSettings name (geocoding)
     public string? TwilioPhoneNumber => Get("TwilioPhoneNumber")?.Trim();
+    // Stage 5B Receptionist voice/Twilio: same appSettings names as legacy
+    // (GeminiLiveHelper.GetGeminiApiKey also accepts GEMINI_API_KEY).
+    public string? GeminiApiKey => Get("GeminiApiKey", "GEMINI_API_KEY")?.Trim();
+    public string? TwilioAccountSid => Get("TwilioAccountSid")?.Trim();
+    public string? TwilioAuthToken => Get("TwilioAuthToken")?.Trim();
+    public string? HostUrl => Get("HostUrl")?.Trim();
+    public string? ReceptionistDefaultVoice => Get("ReceptionistDefaultVoice")?.Trim();
     // Legacy ReceptionistStore.DefaultTwilioNumber().
     public string DefaultTwilioNumber =>
         string.IsNullOrWhiteSpace(TwilioPhoneNumber) ? "+19546338254" : TwilioPhoneNumber;
@@ -48,5 +55,6 @@ public class LegacyConfig
     public object Presence() => new {
         apiKey = ApiKey != null, validateApiKey = ValidateApiKey,
         defaultConnection = HasSql, microsoftDynamicsCRM = HasDynamics,
-        stripe = StripeAccount != null, stripeWebhook = StripeWebhookSecret != null };
+        stripe = StripeAccount != null, stripeWebhook = StripeWebhookSecret != null,
+        gemini = GeminiApiKey != null, twilio = TwilioAuthToken != null };
 }

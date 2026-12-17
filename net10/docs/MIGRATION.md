@@ -63,3 +63,17 @@ legacy schema. plans.json (42 prices) restored — it was missing from the
 stage-3 copy — and verified identical to the legacy catalog. Next: pix/
 verify/cancel, calls/bookings/voices/live-token (402 helper ready),
 parallel-run contract diff before DNS/webhook cutover.
+
+## Stage 5B done (Receptionist calls/bookings/voices/live-token/Twilio)
+Voices, live-token (402 gate), voice-preview WAV, calls list/PATCH status,
+bookings list, Twilio voice webhook (signature, TwiML Dial/Hangup/Stream)
+and the Twilio Media Streams <-> Gemini Live WebSocket bridge (mu-law
+transcoding, tools, transcripts, SMS confirmation, minute billing) ported
+from legacy ReceptionistController/GeminiLiveHelper/GeminiTwilioBridge/
+ReceptionistStore with identical routes/JSON/config key names; SQL calls/
+bookings tables keep legacy DDL. Safety divergences documented in
+API-CONTRACT.md (no most-recent-tenant phone fallback, stream tenant
+validated paid/auto before Gemini, idempotent call/booking saves).
+Next: remaining stage-5 parts, parallel-run contract diff, set
+GeminiApiKey + TwilioAuthToken/TwilioAccountSid on the Linux host before
+any Twilio webhook/DNS cutover.

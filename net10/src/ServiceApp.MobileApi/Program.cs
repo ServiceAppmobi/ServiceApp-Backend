@@ -32,6 +32,22 @@ builder.Services.AddSingleton<IStripeClient>(sp => new StripeRestClient(
     sp.GetRequiredService<IHttpClientFactory>(),
     sp.GetRequiredService<LegacyConfig>()));
 builder.Services.AddSingleton<BillingService>();
+// Stage 5B Receptionist calls/bookings/voices/live-token/Twilio.
+builder.Services.AddHttpClient("gemini", c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddHttpClient("twilio", c => c.Timeout = TimeSpan.FromSeconds(20));
+builder.Services.AddSingleton<IReceptionistActivityRepository>(sp =>
+    sp.GetRequiredService<LegacyConfig>().HasSql
+        ? new SqlReceptionistActivityRepository(
+            sp.GetRequiredService<LegacyConfig>(),
+            sp.GetRequiredService<ITenantRepository>())
+        : new InMemoryReceptionistActivityRepository(
+            sp.GetRequiredService<ITenantRepository>(),
+            sp.GetRequiredService<ITenantRepository>() is InMemoryTenantRepository mem
+                ? mem.AllTenants : null));
+builder.Services.AddSingleton<IGeminiLiveClient>(sp => new GeminiLiveClient(
+    sp.GetRequiredService<IHttpClientFactory>(),
+    sp.GetRequiredService<LegacyConfig>()));
+builder.Services.AddSingleton<ReceptionistVoiceService>();
 var app = builder.Build();
 
 // Legacy: GET /api/Account/healthCheck -> 200 "Hello from the other side!"
@@ -275,5 +291,6 @@ app.MapPost("/api/billing/stripe-webhook", async (HttpRequest req, BillingServic
         req.Headers["Stripe-Signature"].FirstOrDefault()));
 });
 app.MapMarketplace(); // stage 4A: Service/Provider/Client/Dictionaries/Notifications
+app.MapReceptionistVoice(); // stage 5B: voices/live-token/calls/bookings/Twilio
 app.Run();
 public partial class Program { }
