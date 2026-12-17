@@ -225,7 +225,7 @@ namespace RoyalApps.Areas.API
         }
 
         /// <summary>
-        /// Weryfikacja drogą SMS konto do rejestracji
+        /// Weryfikacja konta do rejestracji: WhatsApp (szablon authentication) jako pierwszy kanał, SMS jako fallback
         /// </summary>
         /// <param name="request"></param>
         /// <returns></returns>
@@ -260,7 +260,7 @@ namespace RoyalApps.Areas.API
                 if (!string.IsNullOrEmpty(request.Phone))
                 {
                     new_kodweryfikacyjny codeVerification = registerApiRepository.GetActualCodeVerification();
-                    resultSendSMS = SmsHelper.SendSMS(request.Phone, $"{msg} {codeVerification.new_Kodweryfikacyjny}", client);
+                    resultSendSMS = SmsHelper.SendVerificationCode(request.Phone, codeVerification.new_Kodweryfikacyjny, $"{msg} {codeVerification.new_Kodweryfikacyjny}", client);
                 }
             }
 
