@@ -5,8 +5,8 @@ The console/MVC portal is intentionally omitted. Goal: identical API contract
 (endpoints, JSON, auth headers, tokens) so iOS/Android need **no changes**;
 cutover is a DNS switch to the same hostname.
 
-Status: stage 5B (4A+4B+4C + Receptionist calls/bookings/voices/
-live-token/Twilio integrated). Health, auth/register, marketplace
+Status: stage 5B+5C (Receptionist calls/bookings/voices/live-token/Twilio
++ Community/Finance/Payment/Checkout/RealEstate integrated). Health, auth/register, marketplace
 core (Service/Provider/Client/Dictionaries/Notifications), GetUserData CRM
 profile, Receptionist tenant provision, billing plans/usage/
 subscribe-native/checkout, Stripe webhook, 402 gate; contract tests.

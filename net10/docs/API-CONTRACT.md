@@ -208,3 +208,80 @@ helpers not ported, provider role needs token accountTypeId populated
 - Unverified live: real Gemini Live session, real Twilio call/media
   stream, SQL Server calls/bookings tables (no live credentials/SQL in
   this stage); contract tests use fakes/in-memory + local HTTP smoke.
+
+## Stage 5C Community/Finance/Payment/Checkout/RealEstate (35 actions)
+- Community (12): GET CheckIfCommunityMember (bool), GetContactDetails
+  (CommunityModel or 400 code 298), GetCommunityBoardMembers
+  [{position,fullName,phone,email}] (empty -> 298), GetAnnouncements,
+  GetFailureReports (photoUrl = first annotation documentbody), POST
+  RegisterFailureReport (204; codes 502/299/300/301/298/302, incident +
+  annotation photo), POST GetCommunity/GetCommunityInfo/
+  GetCommunityFinanceInfo/GetCommunityMembers/GetCommunityManagement
+  (old {status,messages,data} envelope, error envelope codes 054-058),
+  POST advances/add (+ conventional AddAdvance alias; 200, codes 502/552/524).
+  Class-level ApiAuthorize: Api-Key 401/503 + Bearer 401/501 on all.
+  Legacy quirks kept: GetContactDetails nr = address; CommunityModel field
+  names incl. exterlnalSpaveGarages; board/management privacy flags
+  (new_udostpni*) gate surname/email/phone.
+- Finance (7): GET GetRentBalance {balance,lastRent{amount,createDate,
+  paymentDate}} ("{0:N2} {Currency}", config key Currency, balance =
+  -contact new_saldo), GetRents [{amount,createDate,status,paymentDays}],
+  GetPaidRents [{amount,createDate,paymentType,name,local}] (all 298 when
+  not a community member; last 13 months), POST GetIncomes/GetBills/
+  GetInvoices/GetProfits (envelope, error codes 061-064, MapHelper Polish
+  labels verbatim).
+- RealEstate (4): POST GetLocals/GetBasements/GetGarages/GetParkings
+  (envelope, error codes 067-070). Legacy bug kept: GetGarages reads
+  basements (new_piwnica) and maps them onto GarageModel.
+- Payment (7): POST create-payment-intent / use-payment-intent/{id} /
+  create-promotion-payment-intent (+ conventional-name aliases),
+  POST webhook, GET list-payment-methods, GET info-credit-card,
+  POST BeginPayment (legacy stub, provider-only, 200). Shapes:
+  {clientSecret,ephemeralKey,customerId,amount,currency,productId,priceId},
+  promotion {response,recipientsCount,validUntil} (5 days, metadata
+  purpose=service_promotion), info {currency(symbol),amount,productId,
+  priceId,last4,brand} (zero-decimal rule), use-payment-intent error ->
+  200 {isAcceptPayment:false,message}, success/list -> raw Stripe JSON.
+  Validation 400 {message} verbatim; missing user details 400 code 515;
+  no payment methods/customer 518; no product/price 560. Acceptance
+  products: configured ids for BR/MX/ES/CA/US/AR/BO/CL/CO/EC/GY/PY/PE/SR/
+  UY/VE, else search description+unit_label=country. Stripe via REST,
+  keys Stripe_Account/Stripe_Webhook_Secret (LegacyConfig fallbacks).
+  Webhook is AllowAnonymous (signature only, no Api-Key); bad signature
+  400 {message}. Promotion push sending is still the stage-4A gap:
+  recipients/devices are resolved, nothing is sent yet.
+- Checkout (5, Braintree): GET GetClientToken[?customerId=] -> {token} or
+  200 "" on any gateway failure (legacy catch); POST Checkout (exchange
+  rate openexchangerates base=currency, EUR amount = Amount/100*Rates[EUR],
+  sale submit-for-settlement; success {transactionId,status} PascalCase,
+  failure 400 JSON string "Error: <code> - <message>\n", bad rate 400
+  "Can't convert currency"; invoice created when the pending order has a
+  customer); POST CreateInvoice (fixed amount 100); GET
+  GetBraintreeTransactionHistory?customerId= -> [{id,status,amount,
+  currencyIsoCode,createdAt,customerId}] (legacy returned the raw Braintree
+  collection; shape simplified, verify against apps). Braintree via XML
+  REST, config BraintreeEnvironment/MerchantId/PublicKey/PrivateKey +
+  OpenExchangeRateAppId, same names as legacy.
+- Auth reconstruction (legacy ApiControllerBase is a broken symlink):
+  Api-Key on all routes except the Stripe webhook; Bearer where legacy had
+  [ApiAuthorize] (Community class-level, Finance rents, Payment
+  promotion/info/BeginPayment, Checkout token-with-customer/sale/history);
+  provider-only also accepts CRM new_stanowisko=100000006 when the token
+  account type is empty. Payment create/use/list and Checkout CreateInvoice
+  had no [ApiAuthorize]: missing/invalid Bearer -> 400 code 515, as legacy
+  LoggedUserDetails(null) did. Old-style Finance/RealEstate: invalid token
+  -> 204 (legacy returned null). CheckIsAdmin reconstructed as CRM
+  PropertyManager (100000000) or matching token claim; non-admins are
+  pinned to their own UserCommunityId, Finance old-style additionally
+  requires selectedCommunityId = own community (or admin+switchAdmin) and
+  narrows history to 13 months for non-admins (GetUserPackageNarrow is in
+  the missing base class) - verify live before cutover. Error envelopes no
+  longer leak exception text (legacy sent InnerException.ToString()).
+  Checkout CreateInvoice uses the CRM contact id (legacy passed the SQL
+  user id, which could never match a contact).
+- CRM entities/fields as legacy repositories (account/contact/incident/
+  new_ogoszenia/new_ksiegowy/new_czynsz/new_wplatyzaliczkiczynszowej/
+  new_fakturawprowadzanie/invoice/new_przychod/new_lokal/new_piwnica/
+  new_miejsceparkingowe); SQL only LoggedUserDetails
+  (AspNetUserDetails UserIdCrm/UserCommunityId/StripeCustomerId).
+  No live CRM/Stripe/Braintree verification yet.

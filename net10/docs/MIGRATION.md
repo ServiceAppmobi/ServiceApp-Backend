@@ -77,3 +77,12 @@ validated paid/auto before Gemini, idempotent call/booking saves).
 Next: remaining stage-5 parts, parallel-run contract diff, set
 GeminiApiKey + TwilioAuthToken/TwilioAccountSid on the Linux host before
 any Twilio webhook/DNS cutover.
+
+## Stage 5C done (Community/Finance/Payment/Checkout/RealEstate)
+35 legacy actions ported in CommunityFinance.cs + PaymentCheckout.cs
+(Dataverse + SQL user details, Stripe/Braintree/exchange-rate via REST,
+same config key names, contract tests in Stage5CTests.cs). Remaining
+before cutover: push sending (incl. service-promotion webhook), live
+contract diff vs legacy (esp. reconstructed CheckIsAdmin/
+GetUserPackageNarrow, Braintree history shape, dates), Receptionist
+pix/verify/cancel, Account remainder.

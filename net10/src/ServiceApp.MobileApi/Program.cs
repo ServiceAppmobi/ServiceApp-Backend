@@ -291,6 +291,8 @@ app.MapPost("/api/billing/stripe-webhook", async (HttpRequest req, BillingServic
         req.Headers["Stripe-Signature"].FirstOrDefault()));
 });
 app.MapMarketplace(); // stage 4A: Service/Provider/Client/Dictionaries/Notifications
+app.MapCommunityFinance(); // stage 5C: Community/Finance/RealEstate
+app.MapPaymentCheckout(); // stage 5C: Payment (Stripe) / Checkout (Braintree)
 app.MapReceptionistVoice(); // stage 5B: voices/live-token/calls/bookings/Twilio
 app.Run();
 public partial class Program { }
