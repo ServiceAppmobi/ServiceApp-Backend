@@ -5,6 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="plans.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Update="plans.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

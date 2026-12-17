@@ -20,3 +20,11 @@ Twilio, Gemini, Firebase, APNs, SharePoint, Facebook/Google/Apple login.
 Secret values live only on the server / GitHub secrets, never in this repo.
 
 Cost target: Linux container on EC2/EB/ECS ARM, est. US$18-45/mo vs Windows.
+
+## Stage 2 done
+CI-ready build fix (Content Update), global.json, .dockerignore, workflow template
+in ci/ (copy to .github/workflows via browser), LegacyConfig same key names,
+data-layer interfaces (SQL DefaultConnection, Dynamics MicrosoftDynamicsCRM),
+auth/account contract above, contract tests. Next: confirm live CRM connection
+string parameter names, plug SqlClient + Dataverse ServiceClient, Identity
+password-hash compatibility, social verification, register flow.

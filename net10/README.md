@@ -17,3 +17,5 @@ curl "localhost:8080/api/billing/plans?country=BR"
 ```
 Secrets come only from environment variables (same names as legacy Web.config
 appSettings). Never commit secret values. See .env.example.
+
+Build: `cd net10 && docker build -t serviceapp-mobile-api .`

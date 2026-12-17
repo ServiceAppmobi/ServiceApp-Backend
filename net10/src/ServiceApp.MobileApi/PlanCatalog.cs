@@ -23,6 +23,10 @@ public class PlanCatalog
         ["TT"]="LATAM_USD",["BS"]="LATAM_USD",["BB"]="LATAM_USD",["AR"]="LATAM_USD",
         ["BO"]="LATAM_USD",["EC"]="LATAM_USD",["PY"]="LATAM_USD",["VE"]="LATAM_USD",
     };
+    private static readonly Dictionary<string,string> Iso3 = new() {
+        ["BRA"]="BR",["MEX"]="MX",["POL"]="PL",["USA"]="US",["GBR"]="GB",["CAN"]="CA",
+        ["CHL"]="CL",["COL"]="CO",["PER"]="PE",["URY"]="UY",["DEU"]="DE",["ESP"]="ES",
+        ["FRA"]="FR",["ITA"]="IT",["NLD"]="NL",["PRT"]="PT" };
     public PlanCatalog()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "plans.json");
@@ -33,7 +37,7 @@ public class PlanCatalog
     public IReadOnlyList<Plan> ForCountry(string? country)
     {
         var code = (country ?? "").Trim().ToUpperInvariant();
-        if (code.Length == 3) code = code[..2]; // BRA -> BR, legacy normalisation
+        if (code.Length == 3) code = Iso3.TryGetValue(code, out var iso2) ? iso2 : code[..2];
         var region = CountryRegion.TryGetValue(code, out var r) ? r : "WORLD_MID";
         return _plans.Where(p => p.Region == region).OrderBy(p => p.Minutes).ToList();
     }
