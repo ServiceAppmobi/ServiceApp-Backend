@@ -38,3 +38,28 @@ verification identical to legacy, RegisterCustomer/GetLoginExists/
 RegisterCustomerInSql/CheckVerificationCode with legacy validation codes.
 In-memory repos remain dev/test only when DefaultConnection is absent.
 Next: marketplace core, Receptionist, profile/GetUserData CRM fields.
+
+## Stage 4A done (marketplace core)
+Marketplace.cs: 34 Service/Provider/Client/Dictionaries/Notifications
+actions behind IMarketplaceRepository (Dataverse + in-memory dev/test),
+legacy routes/JSON/error codes/config keys, contract tests. Next: push
+adapter (Firebase/APNs), Places insertion, Community/Finance/Payment/
+Checkout/RealEstate, live contract diff vs legacy.
+
+## Stage 4B done (GetUserData CRM)
+GET /api/Account/GetUserData implemented from Dataverse (contact, po_creditcard,
+account, provided services + translations, apartments, country
+aiReceptionist) with exact legacy UserProfile JSON; see API-CONTRACT.md.
+Contract tests in UserProfileTests.cs; also fixed a missing using in
+ContractTests.cs that stopped the stage-3 tests compiling.
+
+## Stage 4C done
+Receptionist tenant provision/recovery, usage, subscribe-native, hosted
+checkout and Stripe webhook ported from legacy ReceptionistController/
+ReceptionistStore (main) with identical formats, 402 paid gate on config
+auto/calendar, Stripe over REST with the same config key names, idempotent
+provision/customer/subscription/webhook handling, SQL tenant store with
+legacy schema. plans.json (42 prices) restored — it was missing from the
+stage-3 copy — and verified identical to the legacy catalog. Next: pix/
+verify/cancel, calls/bookings/voices/live-token (402 helper ready),
+parallel-run contract diff before DNS/webhook cutover.

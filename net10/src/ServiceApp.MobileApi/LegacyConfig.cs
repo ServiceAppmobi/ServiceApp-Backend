@@ -19,8 +19,16 @@ public class LegacyConfig
     // Legacy connection string names; CI/deploy env aliases map onto them.
     public string? DefaultConnection => Get("ConnectionStrings:DefaultConnection", "DefaultConnection", "SQL_CONNECTION_STRING");
     public string? MicrosoftDynamicsCRM => Get("ConnectionStrings:MicrosoftDynamicsCRM", "MicrosoftDynamicsCRM", "CRM_CONNECTION_STRING");
-    public string? StripeAccount => Get("Stripe_Account", "Stripe_Secret_Key", "STRIPE_SECRET_KEY");
-    public string? StripeWebhookSecret => Get("Stripe_Webhook_Secret", "STRIPE_WEBHOOK_SECRET");
+    // Legacy ReceptionistController.GetStripeKey(): same names, same order,
+    // placeholders ignored (Get filters REPLACE_ON_SERVER / __...).
+    public string? StripeAccount => Get("Stripe_Account", "Stripe_Secret_Key", "StripeSecretKey",
+        "STRIPE_SECRET_KEY", "Stripe_Api_Key")?.Trim();
+    public string? StripeWebhookSecret => Get("Stripe_Webhook_Secret", "STRIPE_WEBHOOK_SECRET")?.Trim();
+    public string? GoogleApiKey => Get("GoogleAPIkey"); // legacy appSettings name (geocoding)
+    public string? TwilioPhoneNumber => Get("TwilioPhoneNumber")?.Trim();
+    // Legacy ReceptionistStore.DefaultTwilioNumber().
+    public string DefaultTwilioNumber =>
+        string.IsNullOrWhiteSpace(TwilioPhoneNumber) ? "+19546338254" : TwilioPhoneNumber;
     public List<string> Audiences(params string[] keys)
     {
         var result = new List<string>();

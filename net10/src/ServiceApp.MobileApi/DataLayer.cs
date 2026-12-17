@@ -21,8 +21,66 @@ public interface IMobileAccountRepository
 }
 public interface ITenantRepository
 {
+    // Stage-1/3 summary shape, kept for existing callers/tests.
     Tenant ProvisionOrGetByOwner(string ownerUserId);
     bool Authorize(string tenantId, string? tenantApiKey);
+    // Stage 4C: legacy ReceptionistStore tenant operations.
+    ReceptionistTenant ProvisionOrGetByOwner(string? ownerUserId, string? businessName,
+        string? ownerName, string? phone, string? language);
+    ReceptionistTenant? GetTenant(string? tenantId);
+    ReceptionistTenant? GetTenantByOwner(string? ownerUserId);
+    ReceptionistTenant? FindTenantByStripeSubscriptionId(string? subscriptionId);
+    ReceptionistTenant? FindTenantByStripeCustomerId(string? customerId);
+    void SaveTenant(ReceptionistTenant tenant);
+    ReceptionistAccountLinkage GetAccountLinkage(IEnumerable<string> authenticatedIds);
+}
+
+public static class TenantFactory
+{
+    public static string NormalizeDigits(string? phone) =>
+        string.IsNullOrWhiteSpace(phone) ? "" : new string(phone.Where(char.IsDigit).ToArray());
+    public static string NormalizeBcp47(string? lang)
+    {
+        if (string.IsNullOrWhiteSpace(lang)) return "pt-BR";
+        var l = lang.Trim().ToLowerInvariant();
+        if (l.StartsWith("pt")) return "pt-BR";
+        if (l.StartsWith("es")) return "es-ES";
+        if (l.StartsWith("fr")) return "fr-FR";
+        if (l.StartsWith("pl")) return "pl-PL";
+        if (l.StartsWith("de")) return "de-DE";
+        if (l.StartsWith("it")) return "it-IT";
+        if (l.StartsWith("nl")) return "nl-NL";
+        if (l.StartsWith("en")) return "en-US";
+        return lang.Trim();
+    }
+    public static ReceptionistTenant Create(string? ownerUserId, string? businessName,
+        string? ownerName, string? phone, string? language, string defaultTwilioNumber)
+    {
+        var cfg = ReceptionistConfig.CreateDefault();
+        if (!string.IsNullOrWhiteSpace(businessName)) cfg.BusinessName = businessName.Trim();
+        if (!string.IsNullOrWhiteSpace(ownerName)) cfg.OwnerName = ownerName.Trim();
+        if (!string.IsNullOrWhiteSpace(phone)) cfg.TransferNumber = phone.Trim();
+        if (!string.IsNullOrWhiteSpace(language)) cfg.VoiceLanguage = NormalizeBcp47(language);
+        return new ReceptionistTenant
+        {
+            TenantId = Guid.NewGuid().ToString("D"),
+            OwnerUserId = ownerUserId,
+            ApiKey = Guid.NewGuid().ToString("N"),
+            TwilioNumber = defaultTwilioNumber,
+            PlanId = "free",
+            MinutesUsed = 0,
+            MinutesLimit = 15,
+            PaymentFailed = false,
+            CreatedAtUtc = DateTime.UtcNow,
+            Config = cfg
+        };
+    }
+    public static bool FixedTimeEquals(string? a, string? b)
+    {
+        if (a == null || b == null) return false;
+        return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+            System.Text.Encoding.UTF8.GetBytes(a), System.Text.Encoding.UTF8.GetBytes(b));
+    }
 }
 public interface IDataverseClientFactory { bool IsConfigured { get; } }
 public interface ISqlConnectionFactory { bool IsConfigured { get; } }
@@ -40,16 +98,70 @@ public class InMemoryAccountRepository : IMobileAccountRepository
         => Task.FromResult(new MobileUser(Guid.NewGuid().ToString(), login, email, "", crmId));
 }
 public record Tenant(string TenantId, string ApiKey, string UserId);
+// In-memory only when DefaultConnection is absent (dev/tests), as legacy.
 public class InMemoryTenantRepository : ITenantRepository
 {
-    private readonly ConcurrentDictionary<string, Tenant> _byId = new();
-    private readonly ConcurrentDictionary<string, Tenant> _byOwner = new();
-    public Tenant ProvisionOrGetByOwner(string ownerUserId) =>
-        _byOwner.GetOrAdd(ownerUserId, owner =>
+    private readonly ConcurrentDictionary<string, ReceptionistTenant> _byId =
+        new(StringComparer.OrdinalIgnoreCase);
+    private readonly string _defaultTwilioNumber;
+    private readonly object _provisionLock = new();
+    public InMemoryTenantRepository() : this("+19546338254") { }
+    public InMemoryTenantRepository(string defaultTwilioNumber) =>
+        _defaultTwilioNumber = defaultTwilioNumber;
+
+    public Tenant ProvisionOrGetByOwner(string ownerUserId)
+    {
+        var t = ProvisionOrGetByOwner(ownerUserId, null, null, null, null);
+        return new Tenant(t.TenantId, t.ApiKey, t.OwnerUserId ?? "");
+    }
+    public bool Authorize(string tenantId, string? tenantApiKey)
+    {
+        var t = GetTenant(tenantId);
+        return t != null && !string.IsNullOrWhiteSpace(tenantApiKey)
+            && TenantFactory.FixedTimeEquals(tenantApiKey.Trim(), t.ApiKey);
+    }
+    public ReceptionistTenant ProvisionOrGetByOwner(string? ownerUserId, string? businessName,
+        string? ownerName, string? phone, string? language)
+    {
+        lock (_provisionLock)
         {
-            var t = new Tenant(Guid.NewGuid().ToString("N"), Guid.NewGuid().ToString("N"), owner);
-            _byId[t.TenantId] = t; return t;
-        });
-    public bool Authorize(string tenantId, string? tenantApiKey) =>
-        !string.IsNullOrEmpty(tenantApiKey) && _byId.TryGetValue(tenantId, out var t) && t.ApiKey == tenantApiKey;
+            if (!string.IsNullOrWhiteSpace(ownerUserId))
+            {
+                var existing = GetTenantByOwner(ownerUserId);
+                if (existing != null) return existing;
+            }
+            var record = TenantFactory.Create(ownerUserId, businessName, ownerName,
+                phone, language, _defaultTwilioNumber);
+            SaveTenant(record);
+            return record;
+        }
+    }
+    public ReceptionistTenant? GetTenant(string? tenantId) =>
+        !string.IsNullOrWhiteSpace(tenantId) && _byId.TryGetValue(tenantId, out var t) ? t : null;
+    public ReceptionistTenant? GetTenantByOwner(string? ownerUserId) =>
+        string.IsNullOrWhiteSpace(ownerUserId) ? null
+        : _byId.Values.OrderBy(t => t.CreatedAtUtc)
+            .FirstOrDefault(t => string.Equals(t.OwnerUserId, ownerUserId,
+                StringComparison.OrdinalIgnoreCase));
+    public ReceptionistTenant? FindTenantByStripeSubscriptionId(string? subscriptionId) =>
+        string.IsNullOrWhiteSpace(subscriptionId) ? null
+        : _byId.Values.FirstOrDefault(t =>
+            string.Equals(t.StripeSubscriptionId, subscriptionId, StringComparison.Ordinal));
+    public ReceptionistTenant? FindTenantByStripeCustomerId(string? customerId) =>
+        string.IsNullOrWhiteSpace(customerId) ? null
+        : _byId.Values.FirstOrDefault(t =>
+            string.Equals(t.StripeCustomerId, customerId, StringComparison.Ordinal));
+    public void SaveTenant(ReceptionistTenant tenant)
+    {
+        if (tenant == null) return;
+        tenant.Config ??= ReceptionistConfig.CreateDefault();
+        _byId[tenant.TenantId] = tenant;
+    }
+    public ReceptionistAccountLinkage GetAccountLinkage(IEnumerable<string> authenticatedIds)
+    {
+        var linkage = new ReceptionistAccountLinkage();
+        foreach (var id in authenticatedIds ?? Enumerable.Empty<string>())
+            linkage.AddOwnerId(id);
+        return linkage;
+    }
 }

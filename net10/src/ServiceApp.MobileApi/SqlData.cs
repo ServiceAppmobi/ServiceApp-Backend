@@ -61,28 +61,3 @@ public class SqlAccountRepository : IMobileAccountRepository
         return new MobileUser(id, login, email, "", crmId);
     }
 }
-public class SqlTenantRepository : ITenantRepository
-{
-    private readonly SqlConnectionFactory _sql;
-    public SqlTenantRepository(SqlConnectionFactory sql) => _sql = sql;
-    public Tenant ProvisionOrGetByOwner(string ownerUserId)
-    {
-        using var conn = _sql.Create(); conn.Open();
-        using (var cmd = new SqlCommand("SELECT TOP 1 TenantId,ApiKey,OwnerUserId FROM dbo.ReceptionistTenants WHERE OwnerUserId=@o ORDER BY CreatedAtUtc ASC", conn))
-        { cmd.Parameters.AddWithValue("@o", ownerUserId); using var r = cmd.ExecuteReader();
-          if (r.Read()) return new Tenant(r.GetString(0), r.GetString(1), r.GetString(2)); }
-        var t = new Tenant(Guid.NewGuid().ToString("D"), Guid.NewGuid().ToString("N"), ownerUserId);
-        using var ins = new SqlCommand("INSERT INTO dbo.ReceptionistTenants(TenantId,OwnerUserId,ApiKey,PlanId,MinutesUsed,MinutesLimit,PaymentFailed,CancelAtPeriodEnd) VALUES(@t,@o,@k,'free',0,0,0,0)", conn);
-        ins.Parameters.AddWithValue("@t",t.TenantId); ins.Parameters.AddWithValue("@o",ownerUserId); ins.Parameters.AddWithValue("@k",t.ApiKey);
-        ins.ExecuteNonQuery(); return t;
-    }
-    public bool Authorize(string tenantId, string? tenantApiKey)
-    {
-        if (string.IsNullOrEmpty(tenantApiKey)) return false;
-        using var conn = _sql.Create(); conn.Open();
-        using var cmd = new SqlCommand("SELECT ApiKey FROM dbo.ReceptionistTenants WHERE TenantId=@t", conn);
-        cmd.Parameters.AddWithValue("@t", tenantId);
-        var key = cmd.ExecuteScalar() as string;
-        return key != null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(tenantApiKey));
-    }
-}

@@ -10,6 +10,12 @@ builder.Services.AddSingleton<DataverseClientFactory>();
 builder.Services.AddSingleton<IDataverseClientFactory>(sp => sp.GetRequiredService<DataverseClientFactory>());
 builder.Services.AddSingleton<IDataverseRepository, DataverseRepository>();
 builder.Services.AddHttpClient<SocialAuth>();
+builder.Services.AddHttpClient<MarketplaceGoogle>();
+// Marketplace core (stage 4A): Dataverse when MicrosoftDynamicsCRM configured.
+builder.Services.AddSingleton<IMarketplaceRepository>(sp =>
+    sp.GetRequiredService<LegacyConfig>().HasDynamics
+        ? new DataverseMarketplaceRepository(sp.GetRequiredService<DataverseClientFactory>())
+        : new InMemoryMarketplaceRepository());
 // Real SQL when DefaultConnection configured (production), in-memory only dev/test.
 builder.Services.AddSingleton<IMobileAccountRepository>(sp =>
     sp.GetRequiredService<LegacyConfig>().HasSql
@@ -17,8 +23,15 @@ builder.Services.AddSingleton<IMobileAccountRepository>(sp =>
         : new InMemoryAccountRepository());
 builder.Services.AddSingleton<ITenantRepository>(sp =>
     sp.GetRequiredService<LegacyConfig>().HasSql
-        ? new SqlTenantRepository(sp.GetRequiredService<SqlConnectionFactory>())
-        : new InMemoryTenantRepository());
+        ? new SqlTenantRepository(sp.GetRequiredService<SqlConnectionFactory>(),
+            sp.GetRequiredService<LegacyConfig>())
+        : new InMemoryTenantRepository(
+            sp.GetRequiredService<LegacyConfig>().DefaultTwilioNumber));
+builder.Services.AddHttpClient("stripe");
+builder.Services.AddSingleton<IStripeClient>(sp => new StripeRestClient(
+    sp.GetRequiredService<IHttpClientFactory>(),
+    sp.GetRequiredService<LegacyConfig>()));
+builder.Services.AddSingleton<BillingService>();
 var app = builder.Build();
 
 // Legacy: GET /api/Account/healthCheck -> 200 "Hello from the other side!"
@@ -26,8 +39,9 @@ app.MapGet("/api/Account/healthCheck", (HttpRequest req, LegacyConfig cfg) =>
     Auth.HasAppKey(req, cfg) ? Results.Ok("Hello from the other side!") : ApiError.ApiKeyUnauthorized());
 app.MapGet("/health", (LegacyConfig cfg) => Results.Ok(new { status = "ok", config = cfg.Presence() }));
 
+// Legacy ReceptionistController.ListPlans: full plan DTOs, default BR.
 app.MapGet("/api/billing/plans", (string? country, PlanCatalog catalog) =>
-    Results.Ok(catalog.ForCountry(country)));
+    Results.Ok(catalog.PlansForCountry(country)));
 
 // ---- Auth/account: identical legacy contract (see docs/API-CONTRACT.md) ----
 app.MapPost("/api/Account/Token", async (HttpRequest req, LegacyConfig cfg,
@@ -136,41 +150,130 @@ app.MapGet("/api/Account/TokenTest", (HttpRequest req, LegacyConfig cfg, TokenSe
 app.MapGet("/api/Authentication/IsTokenValid", (HttpRequest req, LegacyConfig cfg, TokenService tokens) =>
     !Auth.HasAppKey(req, cfg) ? ApiError.ApiKeyUnauthorized()
     : tokens.Validate(Auth.Bearer(req)) != null ? Results.NoContent() : ApiError.Bad("280", "Token is not valid."));
-app.MapGet("/api/Account/GetUserData", (HttpRequest req, LegacyConfig cfg, TokenService tokens) =>
+app.MapGet("/api/Account/GetUserData", async (HttpRequest req, LegacyConfig cfg, TokenService tokens,
+    IMobileAccountRepository accounts, IDataverseRepository crm) =>
 {
     if (!Auth.HasAppKey(req, cfg)) return ApiError.ApiKeyUnauthorized();
     var c = tokens.Validate(Auth.Bearer(req));
     if (c == null) return ApiError.TokenUnauthorized();
-    // Legacy UserProfile field names; CRM/SQL fields fill in stage 3.
-    return Results.Ok(new { userId = c.UserId, name = (string?)null, lastName = (string?)null,
-        image = (string?)null, email = (string?)null, street = (string?)null, streetId = (string?)null,
-        number = (string?)null, postalCode = (string?)null, postalCodeId = (string?)null,
-        city = (string?)null, cityId = (string?)null, country = (string?)null, countryId = (string?)null,
-        aiReceptionist = false, phone = (string?)null, companyName = (string?)null, nip = (string?)null,
-        companyDescription = (string?)null, accountType = c.AccountTypeId, accountName = (string?)null,
-        companyBusinessAreaId = (string?)null, companyBusinessArea = (string?)null,
-        providedServices = Array.Empty<object>(), creditCard = (object?)null,
-        lng = (double?)null, lat = (double?)null, orderAcceptingFee = false,
-        priceList = (string?)null, convertBalance = false, apartments = Array.Empty<object>() });
+    // Legacy: LoggedUserDetails(UserId).useridcrm -> CRM contact. A missing
+    // SQL row / unparsable CRM id / missing contact was an unhandled 500;
+    // here it is the stage-wide 400 {code:"500"} shape, no detail leaked.
+    var user = await accounts.FindByIdAsync(c.UserId);
+    if (user == null || !Guid.TryParse(user.UserIdCrm, out var contactId))
+        return ApiError.Bad("500", "User profile is not available.");
+    if (!cfg.HasDynamics) return ApiError.Bad("500", "CRM is not configured.");
+    try
+    {
+        var culture = req.Headers["Culture"].FirstOrDefault();
+        var profile = await crm.GetUserProfileAsync(contactId, culture);
+        if (profile == null) return ApiError.Bad("500", "User profile is not available.");
+        return Results.Json(UserProfileMapper.Build(profile, culture));
+    }
+    catch { return ApiError.Bad("500", "User profile is not available."); }
 });
 
-// ---- Tenants/Receptionist: Api-Key + Bearer to provision, x-api-key per tenant ----
-app.MapPost("/api/tenants", (HttpRequest req, LegacyConfig cfg, TokenService tokens, ITenantRepository tenants) =>
+// ---- Tenants/Receptionist billing (stage 4C, legacy ReceptionistController) ----
+// Legacy controller is AllowAnonymous: no global Api-Key on these routes.
+// Tenant access = per-tenant x-api-key OR Bearer matching the tenant owner;
+// provision creation also accepts the shared app Api-Key (legacy installs).
+TenantAuthContext TenantAuth(HttpRequest req, LegacyConfig cfg, TokenService tokens)
 {
-    if (!Auth.HasAppKey(req, cfg)) return ApiError.ApiKeyUnauthorized();
-    var c = tokens.Validate(Auth.Bearer(req));
-    if (c == null) return ApiError.TokenUnauthorized();
-    return Results.Ok(tenants.ProvisionOrGetByOwner(c.UserId));
+    var claims = tokens.Validate(Auth.Bearer(req));
+    var ids = new List<string>();
+    if (claims != null)
+    {
+        // Legacy canonical owner = token user name; id GUID also recognised.
+        if (!string.IsNullOrWhiteSpace(claims.UserName)) ids.Add(claims.UserName.Trim());
+        if (!string.IsNullOrWhiteSpace(claims.UserId)
+            && !ids.Contains(claims.UserId.Trim(), StringComparer.OrdinalIgnoreCase))
+            ids.Add(claims.UserId.Trim());
+    }
+    var expected = cfg.ApiKey;
+    var providedAppKey = req.Headers["Api-Key"].FirstOrDefault();
+    var appKeyValid = !string.IsNullOrWhiteSpace(expected)
+        && providedAppKey != null
+        && TenantFactory.FixedTimeEquals(providedAppKey, expected.Trim());
+    return new TenantAuthContext(ids,
+        req.Headers["x-api-key"].FirstOrDefault(),
+        !string.IsNullOrWhiteSpace(Auth.Bearer(req)), appKeyValid);
+}
+IResult Billing(BillingResult r) =>
+    r.Body == null ? Results.StatusCode(r.Status) : Results.Json(r.Body, statusCode: r.Status);
+async Task<JsonElement?> ReadJsonBody(HttpRequest req)
+{
+    try
+    {
+        var raw = await new StreamReader(req.Body).ReadToEndAsync();
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        return JsonSerializer.Deserialize<JsonElement>(raw);
+    }
+    catch { return null; }
+}
+string? BodyStr(JsonElement? body, params string[] names)
+{
+    if (body == null || body.Value.ValueKind != JsonValueKind.Object) return null;
+    foreach (var prop in body.Value.EnumerateObject())
+        if (names.Any(n => string.Equals(n, prop.Name, StringComparison.OrdinalIgnoreCase))
+            && prop.Value.ValueKind == JsonValueKind.String)
+            return prop.Value.GetString();
+    return null;
+}
+async Task<IResult> Provision(HttpRequest req, LegacyConfig cfg, TokenService tokens,
+    BillingService billing)
+{
+    var body = await ReadJsonBody(req);
+    var provisionReq = new ReceptionistProvisionRequest(
+        BodyStr(body, "user_id", "userId"), BodyStr(body, "email"),
+        BodyStr(body, "business_name", "businessName"),
+        BodyStr(body, "owner_name", "ownerName"), BodyStr(body, "phone"),
+        BodyStr(body, "language"), BodyStr(body, "country"));
+    return Billing(await billing.ProvisionAsync(provisionReq, TenantAuth(req, cfg, tokens)));
+}
+app.MapPost("/api/tenants/provision", Provision);
+// Stage-1 skeleton alias, now returning the legacy tenant-info format.
+app.MapPost("/api/tenants", Provision);
+app.MapGet("/api/tenants/{tenantId}", (string tenantId, HttpRequest req, LegacyConfig cfg,
+    TokenService tokens, BillingService billing) =>
+    Billing(billing.GetTenant(tenantId, TenantAuth(req, cfg, tokens))));
+app.MapPut("/api/tenants/{tenantId}/config", async (string tenantId, HttpRequest req,
+    LegacyConfig cfg, TokenService tokens, BillingService billing) =>
+{
+    ReceptionistConfig? config = null;
+    try
+    {
+        var raw = await new StreamReader(req.Body).ReadToEndAsync();
+        if (!string.IsNullOrWhiteSpace(raw))
+            config = JsonSerializer.Deserialize<ReceptionistConfig>(raw,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+    }
+    catch { config = null; }
+    return Billing(await billing.SaveConfigAsync(tenantId, config,
+        TenantAuth(req, cfg, tokens)));
 });
-bool TenantOk(string id, HttpRequest req, LegacyConfig cfg, ITenantRepository t) =>
-    Auth.HasAppKey(req, cfg) && t.Authorize(id, req.Headers["x-api-key"].FirstOrDefault());
-app.MapGet("/api/tenants/{tenantId}/billing/usage", (string tenantId, HttpRequest req, LegacyConfig cfg, ITenantRepository t) =>
-    TenantOk(tenantId, req, cfg, t) ? Results.Ok(new { tenantId, minutesUsed = 0, minutesIncluded = 0 }) : ApiError.TokenUnauthorized());
-app.MapPost("/api/tenants/{tenantId}/billing/subscribe-native", (string tenantId, HttpRequest req, LegacyConfig cfg, ITenantRepository t) =>
-    TenantOk(tenantId, req, cfg, t) ? Results.StatusCode(501) : ApiError.TokenUnauthorized());
-app.MapPost("/api/tenants/{tenantId}/billing/checkout", (string tenantId, HttpRequest req, LegacyConfig cfg, ITenantRepository t) =>
-    TenantOk(tenantId, req, cfg, t) ? Results.StatusCode(501) : ApiError.TokenUnauthorized());
-app.MapPost("/api/billing/stripe-webhook", (HttpRequest req) =>
-    string.IsNullOrEmpty(req.Headers["Stripe-Signature"]) ? Results.BadRequest() : Results.StatusCode(501));
+app.MapGet("/api/tenants/{tenantId}/billing/usage", (string tenantId, HttpRequest req,
+    LegacyConfig cfg, TokenService tokens, BillingService billing) =>
+    Billing(billing.GetUsage(tenantId, TenantAuth(req, cfg, tokens))));
+async Task<ReceptionistCheckoutRequest> CheckoutReq(HttpRequest req)
+{
+    var body = await ReadJsonBody(req);
+    return new ReceptionistCheckoutRequest(BodyStr(body, "plan"),
+        BodyStr(body, "country"), BodyStr(body, "email"));
+}
+app.MapPost("/api/tenants/{tenantId}/billing/subscribe-native",
+    async (string tenantId, HttpRequest req, LegacyConfig cfg, TokenService tokens,
+        BillingService billing) => Billing(await billing.SubscribeNativeAsync(
+            tenantId, await CheckoutReq(req), TenantAuth(req, cfg, tokens))));
+app.MapPost("/api/tenants/{tenantId}/billing/checkout",
+    async (string tenantId, HttpRequest req, LegacyConfig cfg, TokenService tokens,
+        BillingService billing) => Billing(await billing.CreateCheckoutAsync(
+            tenantId, await CheckoutReq(req), TenantAuth(req, cfg, tokens))));
+app.MapPost("/api/billing/stripe-webhook", async (HttpRequest req, BillingService billing) =>
+{
+    var payload = await new StreamReader(req.Body).ReadToEndAsync();
+    return Billing(await billing.StripeWebhookAsync(payload,
+        req.Headers["Stripe-Signature"].FirstOrDefault()));
+});
+app.MapMarketplace(); // stage 4A: Service/Provider/Client/Dictionaries/Notifications
 app.Run();
 public partial class Program { }

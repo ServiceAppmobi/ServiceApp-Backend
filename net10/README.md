@@ -5,8 +5,11 @@ The console/MVC portal is intentionally omitted. Goal: identical API contract
 (endpoints, JSON, auth headers, tokens) so iOS/Android need **no changes**;
 cutover is a DNS switch to the same hostname.
 
-Status: scaffold (stage 1). Health + billing plans live; tenant/Receptionist
-skeleton; contract tests. See docs/MIGRATION.md.
+Status: stage 4 (4A+4B+4C integrated). Health, auth/register, marketplace
+core (Service/Provider/Client/Dictionaries/Notifications), GetUserData CRM
+profile, Receptionist tenant provision, billing plans/usage/
+subscribe-native/checkout, Stripe webhook, 402 gate; contract tests.
+See docs/MIGRATION.md.
 
 ## Run
 ```
