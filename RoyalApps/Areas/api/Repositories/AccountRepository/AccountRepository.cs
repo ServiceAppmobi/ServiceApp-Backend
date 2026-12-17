@@ -233,7 +233,34 @@ namespace RoyalApps.Areas.api.Repositories.INotificationsRepository
                         var country = apartment.new_Pastwo?.Name;
                         result.ApartmentAddress = $"{postCode}, {country}, {street}";
 
+                        // Currency of the country this apartment is in
+                        // (new_lokal.new_Pastwo -> new_panstwo), e.g.
+                        // Ireland EUR / Brazil BRL; AppSettings only
+                        // when the country is unknown/unmapped.
                         var currency = System.Configuration.ConfigurationManager.AppSettings["Currency"];
+                        try
+                        {
+                            string countryCode, countryCurrency, currencySymbol;
+                            string countryValue = country;
+                            if (apartment.new_Pastwo != null)
+                            {
+                                Guid countryId = apartment.new_Pastwo.Id;
+                                var countryEntity = svcContext.new_panstwoSet
+                                    .FirstOrDefault(x => x.Id == countryId);
+                                if (countryEntity != null
+                                    && !string.IsNullOrWhiteSpace(countryEntity.new_KodPanstwa))
+                                    countryValue = countryEntity.new_KodPanstwa;
+                            }
+                            if (CountryCurrency.TryResolve(countryValue,
+                                    out countryCode, out countryCurrency, out currencySymbol)
+                                || CountryCurrency.TryResolve(country,
+                                    out countryCode, out countryCurrency, out currencySymbol))
+                                currency = countryCurrency;
+                        }
+                        catch (Exception)
+                        {
+                            // Keep the configured fallback currency.
+                        }
                         result.PropertyBalance = apartment.new_Saldo != null ? $"{0 - apartment.new_Saldo.Value:N2} {currency}" : $"0 {currency}";
                         result.MonthlyRent = apartment.new_Sumalaczna != null ? $"{apartment.new_Sumalaczna:N2} {currency}" : $"0 {currency}";
 
@@ -333,13 +360,20 @@ namespace RoyalApps.Areas.api.Repositories.INotificationsRepository
             {
                 using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
                 {
-                    var balance = _financeApiRepository.RentBalance(userId, svcContext);
-                    var installmentList = _financeApiRepository.Rents(userId, svcContext);
-                    var instalment = installmentList.OrderBy(x => x.CreatedOn).LastOrDefault();
-                    var currency = System.Configuration.ConfigurationManager.AppSettings["Currency"];
+                    var finances = _financeApiRepository.Finances(userId, svcContext);
+                    var balance = finances.BalanceAmount;
+                    var instalment = finances.AdvancePayments.FirstOrDefault();
+                    var currency = !string.IsNullOrWhiteSpace(finances.Currency)
+                        ? finances.Currency
+                        : System.Configuration.ConfigurationManager.AppSettings["Currency"];
                     var rentBalance = new RentBalance()
                     {
                         Balance = string.Format("{0:N2} {1}", balance, currency),
+                        BalanceAmount = balance,
+                        Currency = currency,
+                        Country = finances.Country,
+                        CountryCode = finances.CountryCode,
+                        CurrencySymbol = finances.CurrencySymbol,
                         LastRent = instalment != null ?
                         new RentHeader
                         {
@@ -348,7 +382,7 @@ namespace RoyalApps.Areas.api.Repositories.INotificationsRepository
                             PaymentDate = instalment.new_Datauregulowanianaleznosci
                         } : null
                     };
-                    var paidRents = _financeApiRepository.PaidRents(userId, svcContext);
+                    var paidRents = finances.Payments;
                     List<RentPaidModel> rentList = new List<RentPaidModel>();
                     paidRents.ForEach(installment =>
                         rentList.Add(new RentPaidModel()

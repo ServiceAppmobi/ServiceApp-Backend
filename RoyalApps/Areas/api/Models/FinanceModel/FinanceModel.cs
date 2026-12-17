@@ -20,6 +20,11 @@ namespace RoyalApps.Areas.API.Models
         /// </summary>
         public decimal BalanceAmount { get; set; }
         public string Currency { get; set; }
+        // Additive: country the apartment/property is in and its
+        // currency symbol (Currency is that country's currency).
+        public string Country { get; set; }
+        public string CountryCode { get; set; }
+        public string CurrencySymbol { get; set; }
         public string ApartmentId { get; set; }
         public string ApartmentName { get; set; }
 
@@ -70,6 +75,11 @@ namespace RoyalApps.Areas.API.Models
     /// </summary>
     public class AdvancePaymentModel
     {
+        // Additive: CRM record id and raw status option value
+        // (100000000 to pay, 100000001 unpaid, 100000002 overpaid,
+        // 100000003 underpaid, 100000004 paid; null when unset).
+        public string id { get; set; }
+        public int? statusCode { get; set; }
         public decimal? amount { get; set; }
         public string currency { get; set; }
         public DateTime? paymentDate { get; set; }
@@ -105,6 +115,11 @@ namespace RoyalApps.Areas.API.Models
         public string apartmentName { get; set; }
         public decimal balanceAmount { get; set; }
         public string currency { get; set; }
+        // Additive: country the apartment/property is in; currency
+        // above is that country's currency (e.g. IE -> EUR, BR -> BRL).
+        public string country { get; set; }
+        public string countryCode { get; set; }
+        public string currencySymbol { get; set; }
         public string balance { get; set; }
         public RentHeader lastRent { get; set; }
         public List<AdvancePaymentModel> advancePayments { get; set; }
