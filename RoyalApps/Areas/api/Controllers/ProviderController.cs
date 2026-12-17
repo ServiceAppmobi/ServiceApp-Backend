@@ -1,4 +1,5 @@
-﻿using/**/ErrorMessage=RoyalApps.Areas.api.Models.PaymentModel.ErrorMessage;
+﻿using/**/CommonHelper=RoyalApps.Areas.api.Helpers.CommonHelper;
+using/**/ErrorMessage=RoyalApps.Areas.api.Models.PaymentModel.ErrorMessage;
 using RoyalApps.Areas.API.Models;
 using RoyalApps.Model;
 using RoyalApps.Areas.API.Repostories;
