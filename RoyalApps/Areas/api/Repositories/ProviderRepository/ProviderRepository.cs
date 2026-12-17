@@ -8,6 +8,7 @@ using Microsoft.Xrm.Tooling.Connector;
 using RoyalApps.Areas.api.Consts;
 using RoyalApps.Areas.api.Models.AccountModel;
 using RoyalApps.Areas.api.Models.OrderModel;
+using RoyalApps.Areas.api.Models.PaymentModel;
 using RoyalApps.Areas.api.Models.ServiceModel;
 using RoyalApps.Areas.API.Models;
 using System;
@@ -1013,6 +1014,75 @@ namespace RoyalApps.Areas.api.Repositories.ProviderRepository
             var distance = companyLocation.GetDistanceTo(userLocation) / 1000;
 
             return $"{distance.ToString("0.#")} km".Replace(",",".");
+        }
+
+        /// <summary>
+        /// Read-only acceptance state for the checkout endpoints. A pending
+        /// order belongs to the provider through its new_z info record
+        /// (new_Informacjawysanado = provider account,
+        /// new_InformacjawysanadofirmId = order); an order already accepted
+        /// by this provider belongs through
+        /// new_Firmaprzyjmujacazlecenie. Nothing is changed here, so the
+        /// order is not accepted before the acceptance fee is paid.
+        /// </summary>
+        public AcceptanceOrderState GetAcceptanceState(Guid userId, Guid orderId)
+        {
+            CrmServiceClient connection = Connection;
+            using (OrganizationService proxy = new OrganizationService(connection))
+            {
+                XrmServiceContext svcContext = new XrmServiceContext(proxy);
+
+                var state = new AcceptanceOrderState();
+
+                var accountId = svcContext.CreateQuery<Account>().Where(x => x.PrimaryContactId.Id == userId)
+                    .Select(x => x.Id).FirstOrDefault();
+                state.AccountId = accountId;
+
+                var serviceOrder = svcContext.CreateQuery<new_zlecenieuslugi>().Where(x => x.Id == orderId).FirstOrDefault();
+                if (serviceOrder == null || accountId == Guid.Empty)
+                    return state;
+
+                state.Found = true;
+                state.CountryName = serviceOrder.new_Panstwo != null ? serviceOrder.new_Panstwo.Name : null;
+
+                var serviceOrderInfo = svcContext.CreateQuery<new_z>().Where(
+                    x => x.new_Informacjawysanado != null
+                    && x.new_Informacjawysanado.Id == accountId
+                    && x.new_InformacjawysanadofirmId != null
+                    && x.new_InformacjawysanadofirmId.Id == orderId).FirstOrDefault();
+
+                var acceptedByThisProvider = serviceOrder.new_Firmaprzyjmujacazlecenie != null
+                    && serviceOrder.new_Firmaprzyjmujacazlecenie.Id == accountId;
+
+                state.AlreadyAccepted = acceptedByThisProvider
+                    && ((serviceOrder.new_Potwierdzenieprzyjeciazlecenia != null
+                            && serviceOrder.new_Potwierdzenieprzyjeciazlecenia == true)
+                        || (serviceOrderInfo != null
+                            && serviceOrderInfo.new_Potwierdzenieprzyjecia != null
+                            && serviceOrderInfo.new_Potwierdzenieprzyjecia == true));
+
+                state.BelongsToProvider = serviceOrderInfo != null || acceptedByThisProvider;
+
+                var inactiveStatuscode = new OptionSetValue((int)OrderInfoHelper.OrderInfoStatus.Inactive);
+                state.IsInactive = !state.AlreadyAccepted
+                    && serviceOrderInfo != null
+                    && serviceOrderInfo.statuscode != null
+                    && serviceOrderInfo.statuscode.Value == inactiveStatuscode.Value;
+
+                state.IsUnavailable = !state.AlreadyAccepted
+                    && serviceOrder.statuscode != null
+                    && (serviceOrder.statuscode.Value == new OptionSetValue((int)OrderHelper.OrderStatus.Closed).Value
+                        || serviceOrder.statuscode.Value == new OptionSetValue((int)OrderHelper.OrderStatus.Deleted).Value
+                        || serviceOrder.statuscode.Value == new OptionSetValue((int)OrderHelper.OrderStatus.Rejected).Value);
+
+                var contactPaymentRequired = svcContext.ContactSet
+                    .Where(x => x.Id == userId)
+                    .Select(x => x.new_Oplatazaprzyjeciezlecenia)
+                    .FirstOrDefault() == true;
+                state.PaymentRequired = IsPaymentRequired(proxy, contactPaymentRequired, serviceOrder.new_Panstwo);
+
+                return state;
+            }
         }
 
         private bool IsPaymentRequired(OrganizationService proxy, bool contactPaymentRequired, EntityReference country)

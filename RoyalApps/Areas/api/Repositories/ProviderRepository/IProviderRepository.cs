@@ -1,5 +1,6 @@
 ﻿using RoyalApps.Areas.api.Models.AccountModel;
 using RoyalApps.Areas.api.Models.OrderModel;
+using RoyalApps.Areas.api.Models.PaymentModel;
 using RoyalApps.Areas.api.Models.ServiceModel;
 using RoyalApps.Areas.API.Models;
 using System;
@@ -97,5 +98,13 @@ namespace RoyalApps.Areas.api.Repositories.ProviderRepository
         /// </summary>
         /// <returns></returns>
         OrderAcceptCost GetOrderAcceptCost(Guid userId);
+
+        /// <summary>
+        /// CRM state of an order for one provider (belongs / already accepted /
+        /// unavailable / inactive / acceptance payment required / country),
+        /// without changing anything. Used by the acceptance checkout so the
+        /// order is only accepted after the acceptance fee is paid.
+        /// </summary>
+        AcceptanceOrderState GetAcceptanceState(Guid userId, Guid orderId);
     }
 }
