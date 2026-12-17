@@ -973,6 +973,167 @@ VALUES (@BookingId, @TenantId, @CallerName, @CallerPhone, @CallerEmail, @StartsA
             }
         }
 
+        // Server-side identity linkage for an AUTHENTICATED login, resolved
+        // from the account tables by the token's own identifiers (user id
+        // GUID / user name / e-mail claim) -- never from request-body
+        // values, which any caller holding the shared app Api-Key could
+        // forge. Tenants were historically provisioned with whatever the
+        // app sent as user_id (login, e-mail, phone, iOS IDFV GUID,
+        // "android-<id>"), while a login token carries the AspNetUsers
+        // UserName + Id GUID and often no e-mail claim at all, so the
+        // stored owner frequently does not literally match any claim.
+        // The account row bridges those formats: it knows the same
+        // person's e-mail, phone and Stripe customer/subscription.
+        public sealed class ReceptionistAccountLinkage
+        {
+            // Every owner format this account may have provisioned with.
+            public readonly List<string> OwnerIds = new List<string>();
+            public string Email;
+            public string Phone;
+            public string StripeCustomerId;
+            public string StripeSubscriptionId;
+
+            internal void AddOwnerId(string value)
+            {
+                if (!string.IsNullOrWhiteSpace(value)
+                    && !OwnerIds.Contains(value.Trim(), StringComparer.OrdinalIgnoreCase))
+                    OwnerIds.Add(value.Trim());
+            }
+        }
+
+        // Best-effort: any failure (account tables in another database,
+        // SQL down, schema drift) returns just the authenticated ids so
+        // provisioning falls back to the previous behaviour instead of
+        // failing. Never throws.
+        public ReceptionistAccountLinkage GetAccountLinkage(IEnumerable<string> authenticatedIds)
+        {
+            var linkage = new ReceptionistAccountLinkage();
+            var ids = (authenticatedIds ?? Enumerable.Empty<string>())
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Select(id => id.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(8)
+                .ToList();
+            foreach (var id in ids) linkage.AddOwnerId(id);
+            if (ids.Count == 0) return linkage;
+
+            try
+            {
+                EnsureSchema();
+                if (!_sqlAvailable) return linkage;
+                var connStr = GetConnectionStringWithTimeout();
+                if (string.IsNullOrEmpty(connStr)) return linkage;
+
+                using (var conn = new SqlConnection(connStr))
+                {
+                    conn.Open();
+                    // AspNetUserDetails: UserId/UserName/UserEmail/UserPhone
+                    // plus the account's Stripe ids (see
+                    // AspNetUserDetailsMap). Guarded by OBJECT_ID so a
+                    // database without the table is a no-op, not an error.
+                    QueryAccountLinkage(conn, ids,
+                        "AspNetUserDetails", new[] { "UserId", "UserName" },
+                        "SELECT TOP 5 UserId, UserName, UserEmail, UserPhone, StripeCustomerId, StripeSubscriptionId "
+                        + "FROM dbo.AspNetUserDetails WHERE UserId IN ({0}) OR UserName IN ({0}) OR UserEmail IN ({0})",
+                        r =>
+                        {
+                            linkage.AddOwnerId(r["UserId"]);
+                            linkage.AddOwnerId(r["UserName"]);
+                            linkage.AddOwnerId(r["UserEmail"]);
+                            linkage.AddOwnerId(r["UserPhone"]);
+                            linkage.AddOwnerId(NormalizeDigits(r["UserPhone"]));
+                            if (string.IsNullOrWhiteSpace(linkage.Email))
+                                linkage.Email = r["UserEmail"];
+                            if (string.IsNullOrWhiteSpace(linkage.Phone))
+                                linkage.Phone = r["UserPhone"];
+                            if (string.IsNullOrWhiteSpace(linkage.StripeCustomerId))
+                                linkage.StripeCustomerId = r["StripeCustomerId"];
+                            if (string.IsNullOrWhiteSpace(linkage.StripeSubscriptionId))
+                                linkage.StripeSubscriptionId = r["StripeSubscriptionId"];
+                        });
+                    // AspNetUsers (Identity): Id/UserName/Email/PhoneNumber.
+                    QueryAccountLinkage(conn, ids,
+                        "AspNetUsers", new[] { "Id", "UserName" },
+                        "SELECT TOP 5 Id, UserName, Email, PhoneNumber "
+                        + "FROM dbo.AspNetUsers WHERE Id IN ({0}) OR UserName IN ({0}) OR Email IN ({0})",
+                        r =>
+                        {
+                            linkage.AddOwnerId(r["Id"]);
+                            linkage.AddOwnerId(r["UserName"]);
+                            linkage.AddOwnerId(r["Email"]);
+                            linkage.AddOwnerId(r["PhoneNumber"]);
+                            linkage.AddOwnerId(NormalizeDigits(r["PhoneNumber"]));
+                            if (string.IsNullOrWhiteSpace(linkage.Email))
+                                linkage.Email = r["Email"];
+                            if (string.IsNullOrWhiteSpace(linkage.Phone))
+                                linkage.Phone = r["PhoneNumber"];
+                        });
+                }
+            }
+            catch (Exception ex)
+            {
+                // Linkage is an optimisation for recovery, never a gate:
+                // log and continue with the token's own identifiers.
+                Log.Warn(ex, "ReceptionistStore: account linkage lookup failed; continuing with token identifiers only.");
+            }
+            return linkage;
+        }
+
+        // Applies readRow to at most ONE account row: the row matching a
+        // strong identifier (user id GUID or user name) from the token,
+        // or -- only when there is exactly one -- a row matching the
+        // token e-mail. Merging several accounts' identifiers could let
+        // one login claim another account's tenant, so ambiguity means
+        // no linkage from this table (token identifiers still apply).
+        private static void QueryAccountLinkage(
+            SqlConnection conn, List<string> ids,
+            string table, string[] strongColumns, string sqlTemplate,
+            Action<Dictionary<string, string>> readRow)
+        {
+            try
+            {
+                using (var check = new SqlCommand(
+                    "SELECT OBJECT_ID('dbo." + table + "', 'U')", conn))
+                {
+                    check.CommandTimeout = SqlCommandTimeoutSeconds;
+                    if (check.ExecuteScalar() == DBNull.Value) return;
+                }
+                var placeholders = string.Join(", ", ids.Select((id, i) => "@id" + i));
+                var rows = new List<Dictionary<string, string>>();
+                using (var cmd = new SqlCommand(string.Format(sqlTemplate, placeholders), conn))
+                {
+                    cmd.CommandTimeout = SqlCommandTimeoutSeconds;
+                    for (var i = 0; i < ids.Count; i++)
+                        cmd.Parameters.AddWithValue("@id" + i, ids[i]);
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            var row = new Dictionary<string, string>(
+                                StringComparer.OrdinalIgnoreCase);
+                            for (var f = 0; f < r.FieldCount; f++)
+                                row[r.GetName(f)] = r.IsDBNull(f) ? null : r.GetValue(f).ToString();
+                            rows.Add(row);
+                        }
+                    }
+                }
+                if (rows.Count == 0) return;
+                var strong = rows.Where(row => strongColumns.Any(col =>
+                    row.ContainsKey(col) && row[col] != null
+                    && ids.Contains(row[col].Trim(), StringComparer.OrdinalIgnoreCase))).ToList();
+                Dictionary<string, string> chosen = null;
+                if (strong.Count == 1) chosen = strong[0];
+                else if (strong.Count == 0 && rows.Count == 1) chosen = rows[0];
+                if (chosen != null) readRow(chosen);
+                else Log.Warn("ReceptionistStore: ambiguous account linkage rows in "
+                    + table + " (" + rows.Count + "); skipping linkage from it.");
+            }
+            catch (Exception ex)
+            {
+                Log.Warn(ex, "ReceptionistStore: account linkage query on " + table + " failed; skipping it.");
+            }
+        }
+
         private static ReceptionistTenantRecord ReadTenant(IDataRecord r)
         {
             var cfgJson = r["ConfigJson"] as string;

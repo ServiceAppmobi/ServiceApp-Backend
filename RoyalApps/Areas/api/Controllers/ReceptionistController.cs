@@ -117,15 +117,19 @@ namespace RoyalApps.Areas.api.Controllers
         // "log in again to recover your tenant" apart from a server outage
         // and, crucially, keep the stored tenant link on 503 instead of
         // unlinking it as if the tenant were gone.
-        private IHttpActionResult JsonError(HttpStatusCode status, string error, string message)
+        private IHttpActionResult JsonError(HttpStatusCode status, string error, string message,
+            string action = null)
         {
-            return Content(status, new { error = error, message = message });
+            // "action" is additive: newer apps can route the user (e.g.
+            // straight to sign-in) instead of showing a dead-end error.
+            return Content(status, new { error = error, message = message, action = action });
         }
 
         private IHttpActionResult TenantUnauthorized()
         {
             return JsonError(HttpStatusCode.Unauthorized, "tenant_unauthorized",
-                "Tenant credentials are missing or invalid. Send the tenant x-api-key or a login Authorization Bearer token for the tenant owner.");
+                "Please sign in again to access your Receptionist account.",
+                "sign_in");
         }
 
         // Owner identifiers carried by a VALID login token
@@ -167,11 +171,12 @@ namespace RoyalApps.Areas.api.Controllers
         // previous check) rejected legitimate recovery whenever the app
         // sent a different owner format than the one the tenant was
         // created with, and it is the stored owner that must be matched.
-        private bool BearerMatchesTenantOwner(ReceptionistTenantRecord tenant)
+        private bool BearerMatchesTenantOwner(ReceptionistTenantRecord tenant,
+            List<string> authenticatedIds = null)
         {
             if (tenant == null || string.IsNullOrWhiteSpace(tenant.OwnerUserId))
                 return false;
-            return AuthenticatedOwnerIds().Any(id =>
+            return (authenticatedIds ?? AuthenticatedOwnerIds()).Any(id =>
                 string.Equals(id, tenant.OwnerUserId.Trim(), StringComparison.OrdinalIgnoreCase));
         }
 
@@ -207,9 +212,229 @@ namespace RoyalApps.Areas.api.Controllers
         // OAuth identity matching the tenant's stored owner. The shared
         // app Api-Key + a guessed UserId is NOT proof and must not
         // disclose the existing tenant or its ApiKey.
-        private bool HasTenantOwnershipProof(ReceptionistTenantRecord tenant)
+        private bool HasTenantOwnershipProof(ReceptionistTenantRecord tenant,
+            List<string> authenticatedIds = null)
         {
-            return HasValidTenantKey(tenant) || BearerMatchesTenantOwner(tenant);
+            return HasValidTenantKey(tenant) || BearerMatchesTenantOwner(tenant, authenticatedIds);
+        }
+
+        // ---- Self-heal helpers for stale/device tenant owners ----
+        // Historically OwnerUserId is whatever the app sent as user_id at
+        // first provision: login, e-mail, phone, iOS identifierForVendor
+        // GUID or "android-<ANDROID_ID>". A login token instead carries
+        // the AspNetUsers UserName + Id GUID (OWIN opaque token, not a
+        // JWT; e-mail claim only when IdentityUser.Email is set), so a
+        // perfectly valid sign-in often does not literally match the
+        // stored owner. That mismatch must self-heal for the signed-in
+        // user -- it must never disclose or hand over a tenant on the
+        // shared app Api-Key + body UserId alone.
+
+        private static bool LooksLikeEmail(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return false;
+            var v = value.Trim();
+            var at = v.IndexOf('@');
+            return at > 0 && at < v.Length - 1 && v.IndexOf('.', at) > at + 1
+                && v.IndexOf(' ') < 0;
+        }
+
+        // Owner formats that are not a login identity: safe to relink to a
+        // signed-in account when an independent identifier (account /
+        // Stripe e-mail, account Stripe ids) proves it is theirs.
+        private static bool IsDeviceLikeOwner(string owner)
+        {
+            if (string.IsNullOrWhiteSpace(owner)) return true;
+            var o = owner.Trim();
+            if (o.StartsWith("android-", StringComparison.OrdinalIgnoreCase)
+                || o.StartsWith("ios-", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(o, "default-twilio", StringComparison.OrdinalIgnoreCase))
+                return true;
+            Guid guid;
+            return Guid.TryParse(o, out guid);
+        }
+
+        private static string OwnerFormat(string owner)
+        {
+            if (string.IsNullOrWhiteSpace(owner)) return "empty";
+            if (LooksLikeEmail(owner)) return "email";
+            if (IsDeviceLikeOwner(owner)) return "device/guid";
+            return "login/other";
+        }
+
+        private bool HasAuthorizationHeader()
+        {
+            return Request != null && Request.Headers != null
+                && Request.Headers.Authorization != null
+                && !string.IsNullOrWhiteSpace(Request.Headers.Authorization.Parameter);
+        }
+
+        // Can this signed-in account safely claim/relink a tenant whose
+        // stored owner does not match the login? Only on independent
+        // server-side proof, never on body user_id/e-mail:
+        //  1. the account row (AspNetUserDetails) for the authenticated
+        //     user points at the same Stripe customer/subscription, or
+        //  2. the tenant's Stripe customer e-mail equals an e-mail the
+        //     authenticated account is known by (token claim, user name
+        //     or account row), and the stored owner is not a different
+        //     e-mail address (a different account identity).
+        // stripeCheckInconclusive is set when a paid tenant could not be
+        // checked because Stripe was transiently unreachable, so the
+        // caller can ask for a retry instead of stranding the
+        // subscription on the old tenant by creating a fresh one.
+        private bool CanRelinkTenantToLogin(ReceptionistTenantRecord tenant,
+            ReceptionistStore.ReceptionistAccountLinkage linkage,
+            List<string> authenticatedEmails, out bool stripeCheckInconclusive)
+        {
+            stripeCheckInconclusive = false;
+            if (tenant == null) return false;
+
+            if (linkage != null)
+            {
+                if (!string.IsNullOrWhiteSpace(linkage.StripeCustomerId)
+                    && string.Equals(linkage.StripeCustomerId.Trim(), tenant.StripeCustomerId,
+                        StringComparison.Ordinal))
+                    return true;
+                if (!string.IsNullOrWhiteSpace(linkage.StripeSubscriptionId)
+                    && string.Equals(linkage.StripeSubscriptionId.Trim(), tenant.StripeSubscriptionId,
+                        StringComparison.Ordinal))
+                    return true;
+            }
+
+            var hasStripeIds = !string.IsNullOrWhiteSpace(tenant.StripeCustomerId)
+                || (!string.IsNullOrWhiteSpace(tenant.StripeSubscriptionId)
+                    && tenant.StripeSubscriptionId.StartsWith("sub_", StringComparison.Ordinal));
+            if (!hasStripeIds || authenticatedEmails == null || authenticatedEmails.Count == 0)
+                return false;
+            // A different e-mail owner is a different account: even a
+            // Stripe e-mail match must not steal that tenant.
+            if (LooksLikeEmail(tenant.OwnerUserId)
+                && !authenticatedEmails.Contains(tenant.OwnerUserId.Trim(),
+                    StringComparer.OrdinalIgnoreCase))
+                return false;
+
+            var stripeKey = GetStripeKey();
+            if (string.IsNullOrWhiteSpace(stripeKey))
+            {
+                Log.Warn("Receptionist provision: Stripe key not configured; cannot verify "
+                    + "existing tenant " + tenant.TenantId + " for relink.");
+                return false;
+            }
+
+            try
+            {
+                StripeConfiguration.ApiKey = stripeKey;
+                var customerId = tenant.StripeCustomerId;
+                if (string.IsNullOrWhiteSpace(customerId)
+                    && tenant.StripeSubscriptionId.StartsWith("sub_", StringComparison.Ordinal))
+                {
+                    var sub = new SubscriptionService().Get(tenant.StripeSubscriptionId.Trim());
+                    customerId = sub != null ? sub.CustomerId : null;
+                }
+                if (string.IsNullOrWhiteSpace(customerId)) return false;
+                var customer = new CustomerService().Get(customerId.Trim());
+                if (customer == null) return false;
+                var deleted = customer.RawJObject != null
+                    && customer.RawJObject["deleted"] != null
+                    && (bool)customer.RawJObject["deleted"];
+                if (deleted || string.IsNullOrWhiteSpace(customer.Email)) return false;
+                return authenticatedEmails.Contains(customer.Email.Trim(),
+                    StringComparer.OrdinalIgnoreCase);
+            }
+            catch (StripeException ex)
+            {
+                var status = (int)ex.HttpStatusCode;
+                // 404 = customer/subscription gone (conclusive no match);
+                // 401/403 = server Stripe config problem (retrying will
+                // not help, do not block the signed-in user). 429/5xx are
+                // transient: ask for a retry rather than strand a paid
+                // subscription.
+                stripeCheckInconclusive = status == 429 || status >= 500;
+                Log.Warn(ex, "Receptionist provision: Stripe relink check failed for tenant "
+                    + tenant.TenantId + " (HTTP " + status + ").");
+                return false;
+            }
+            catch (Exception ex)
+            {
+                stripeCheckInconclusive = true;
+                Log.Warn(ex, "Receptionist provision: Stripe relink check failed for tenant "
+                    + tenant.TenantId + ".");
+                return false;
+            }
+        }
+
+        // Discovery counterpart of CanRelinkTenantToLogin for the case
+        // where the body user_id does not point at the old tenant at all
+        // (e.g. app now sends the login, old tenant owner is a device
+        // id): find a tenant through the account's Stripe ids (DB only)
+        // or through a Stripe customer registered with the authenticated
+        // account's e-mail. Best-effort: failures return null and the
+        // caller creates a fresh tenant for the login, so a Stripe
+        // outage never blocks sign-in provisioning.
+        private ReceptionistTenantRecord FindRelinkableTenantForLogin(
+            ReceptionistStore.ReceptionistAccountLinkage linkage,
+            List<string> authenticatedEmails)
+        {
+            try
+            {
+                if (linkage != null)
+                {
+                    var byCustomer = ReceptionistStore.Instance
+                        .FindTenantByStripeCustomerId(linkage.StripeCustomerId);
+                    if (byCustomer != null) return byCustomer;
+                    var bySubscription = ReceptionistStore.Instance
+                        .FindTenantByStripeSubscriptionId(linkage.StripeSubscriptionId);
+                    if (bySubscription != null) return bySubscription;
+                }
+
+                if (authenticatedEmails == null || authenticatedEmails.Count == 0)
+                    return null;
+                var stripeKey = GetStripeKey();
+                if (string.IsNullOrWhiteSpace(stripeKey)) return null;
+                StripeConfiguration.ApiKey = stripeKey;
+                foreach (var email in authenticatedEmails)
+                {
+                    var customers = new CustomerService().List(new CustomerListOptions
+                    {
+                        Email = email,
+                        Limit = 10
+                    });
+                    if (customers == null || customers.Data == null) continue;
+                    foreach (var customer in customers.Data)
+                    {
+                        var tenant = ReceptionistStore.Instance
+                            .FindTenantByStripeCustomerId(customer.Id);
+                        if (tenant == null) continue;
+                        // Never take a tenant owned by a different e-mail.
+                        if (LooksLikeEmail(tenant.OwnerUserId)
+                            && !authenticatedEmails.Contains(tenant.OwnerUserId.Trim(),
+                                StringComparer.OrdinalIgnoreCase))
+                            continue;
+                        return tenant;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Warn(ex, "Receptionist provision: relinkable-tenant discovery failed; "
+                    + "continuing without it.");
+            }
+            return null;
+        }
+
+        private ReceptionistTenantRecord RelinkTenantOwner(
+            ReceptionistTenantRecord tenant, string canonicalOwner, string reason)
+        {
+            if (tenant != null && !string.IsNullOrWhiteSpace(canonicalOwner)
+                && !string.Equals(tenant.OwnerUserId, canonicalOwner,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Info("Receptionist provision: relinking tenant " + tenant.TenantId
+                    + " owner format " + OwnerFormat(tenant.OwnerUserId)
+                    + " to signed-in login (" + reason + ").");
+                tenant.OwnerUserId = canonicalOwner;
+                ReceptionistStore.Instance.SaveTenant(tenant);
+            }
+            return tenant;
         }
 
         private string GetPublicHostBaseUrl()
@@ -236,54 +461,168 @@ namespace RoyalApps.Areas.api.Controllers
             {
                 var authenticatedIds = AuthenticatedOwnerIds();
                 var hasBearer = authenticatedIds.Count > 0;
+                // Canonical owner for anything this login creates/claims:
+                // the token's user name, never a body-supplied user_id.
+                var canonicalOwner = hasBearer ? authenticatedIds[0] : null;
                 var bodyOwnerId = req != null && !string.IsNullOrWhiteSpace(req.UserId)
                     ? req.UserId.Trim()
                     : null;
+                // NOTE: req.Email is deliberately never used as ownership
+                // proof -- it is an unauthenticated body value. Only the
+                // token and server-side account/Stripe records count.
 
-                // Find an existing tenant first by the authenticated login
-                // identity (any owner format the token carries), then by
-                // the body UserId. Looking up by Bearer identity is what
-                // recovers a tenant created under the login/e-mail even
-                // when the app now sends a device id (or nothing) as
-                // UserId, which previously missed the tenant or failed
-                // the ownership check and surfaced as "No connection".
+                // Bridge token identifiers to every owner format this
+                // account may have provisioned with (e-mail/phone/GUID
+                // from the account tables). Best-effort, never throws.
+                var linkage = hasBearer
+                    ? ReceptionistStore.Instance.GetAccountLinkage(authenticatedIds)
+                    : null;
+                var ownerIds = linkage != null ? linkage.OwnerIds : authenticatedIds;
+                var authenticatedEmails = ownerIds
+                    .Where(LooksLikeEmail)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+                if (linkage != null && LooksLikeEmail(linkage.Email)
+                    && !authenticatedEmails.Contains(linkage.Email.Trim(),
+                        StringComparer.OrdinalIgnoreCase))
+                    authenticatedEmails.Add(linkage.Email.Trim());
+
+                // 1) Tenant already owned by this login (any known format).
                 ReceptionistTenantRecord existing = null;
-                foreach (var id in authenticatedIds)
+                foreach (var id in ownerIds)
                 {
                     existing = ReceptionistStore.Instance.GetTenantByOwner(id);
                     if (existing != null) break;
                 }
-                if (existing == null && bodyOwnerId != null)
-                    existing = ReceptionistStore.Instance.GetTenantByOwner(bodyOwnerId);
+
+                // Tenant the body user_id points at, if it is a different
+                // one (stale/device owner from an earlier install).
+                ReceptionistTenantRecord bodyTenant = null;
+                if (bodyOwnerId != null
+                    && !ownerIds.Contains(bodyOwnerId, StringComparer.OrdinalIgnoreCase))
+                    bodyTenant = ReceptionistStore.Instance.GetTenantByOwner(bodyOwnerId);
 
                 if (existing != null)
                 {
-                    // Recovery of an existing tenant (and disclosure of
-                    // its ApiKey) requires ownership proof: the tenant
-                    // x-api-key or a valid login Bearer matching the
-                    // tenant owner. The shared app Api-Key and/or the
-                    // body UserId alone are never enough. Note the shared
-                    // Api-Key is also no longer REQUIRED here, so recovery
-                    // still works if that shared key is rotated/removed
-                    // from server config, as long as Bearer or the tenant
-                    // key is presented.
-                    if (!HasTenantOwnershipProof(existing))
+                    // A fresh free tenant under the login must not shadow
+                    // the paid tenant this device/account actually used:
+                    // if the body tenant is paid, the login tenant is
+                    // not, and the paid one is provably this account's,
+                    // return the paid one so the app links to it. Its
+                    // owner is left unchanged here (the login already has
+                    // a tenant row; the app links by tenant id + key).
+                    if (hasBearer && bodyTenant != null
+                        && !string.Equals(bodyTenant.TenantId, existing.TenantId,
+                            StringComparison.OrdinalIgnoreCase)
+                        && HasPaidSubscription(bodyTenant)
+                        && !HasPaidSubscription(existing))
                     {
-                        return JsonError(HttpStatusCode.Unauthorized,
-                            "tenant_recovery_requires_login",
-                            "This account already has a Receptionist tenant. Sign in and retry with the login Authorization Bearer token (or the tenant x-api-key) to recover it.");
+                        bool inconclusive;
+                        if (CanRelinkTenantToLogin(bodyTenant, linkage,
+                                authenticatedEmails, out inconclusive))
+                        {
+                            Log.Info("Receptionist provision: returning paid tenant "
+                                + bodyTenant.TenantId + " (owner format "
+                                + OwnerFormat(bodyTenant.OwnerUserId)
+                                + ") instead of free login tenant " + existing.TenantId + ".");
+                            return Ok(BuildTenantInfo(
+                                ApplyProvisionCountry(bodyTenant, req), true));
+                        }
                     }
+                    // Normalise a variant owner format (e-mail/phone/GUID)
+                    // to the login user name so future Bearer-only calls
+                    // match without account-table lookups.
+                    RelinkTenantOwner(existing, canonicalOwner, "owner format variant");
                     return Ok(BuildTenantInfo(ApplyProvisionCountry(existing, req), true));
                 }
 
-                // No existing tenant: creating one still requires either
-                // a valid login Bearer token or the shared app Api-Key
-                // (legacy installs that provision before login). A bare
-                // UserId with neither creates nothing.
+                if (bodyTenant != null)
+                {
+                    // The install still holds the tenant's own key: proof
+                    // enough, and with a login present relink the stale
+                    // owner to it so the tenant survives reinstalls.
+                    if (HasValidTenantKey(bodyTenant))
+                    {
+                        RelinkTenantOwner(bodyTenant, canonicalOwner, "tenant key + login");
+                        return Ok(BuildTenantInfo(
+                            ApplyProvisionCountry(bodyTenant, req), true));
+                    }
+
+                    if (!hasBearer)
+                    {
+                        // Shared app Api-Key + body UserId alone must never
+                        // disclose or hand over an existing tenant. The
+                        // only safe recovery is signing in (or the tenant
+                        // key). Distinguish an expired sign-in in the
+                        // message; the error code stays stable for apps.
+                        return JsonError(HttpStatusCode.Unauthorized,
+                            "tenant_recovery_requires_login",
+                            HasAuthorizationHeader()
+                                ? "Your sign-in has expired. Please sign in again, then reopen My Receptionist -- your account will be recovered automatically."
+                                : "Please sign in, then reopen My Receptionist -- your existing account will be recovered automatically.",
+                            "sign_in");
+                    }
+
+                    // Signed in, but the stored owner is a device id or
+                    // another stale format that does not match the login.
+                    // This used to dead-end in 401
+                    // tenant_recovery_requires_login even though the user
+                    // WAS signed in. Self-heal instead: relink the old
+                    // tenant (preserving subscription/customer/config)
+                    // when server-side proof says it is this account's;
+                    // otherwise fall through and create a fresh tenant
+                    // for the login, leaving the old tenant untouched --
+                    // never steal another user's tenant.
+                    bool stripeInconclusive;
+                    if (CanRelinkTenantToLogin(bodyTenant, linkage,
+                            authenticatedEmails, out stripeInconclusive))
+                    {
+                        RelinkTenantOwner(bodyTenant, canonicalOwner,
+                            "account/Stripe linkage");
+                        return Ok(BuildTenantInfo(
+                            ApplyProvisionCountry(bodyTenant, req), true));
+                    }
+                    if (stripeInconclusive)
+                    {
+                        return JsonError(HttpStatusCode.ServiceUnavailable,
+                            "receptionist_unavailable",
+                            "We could not verify your existing subscription just now. Please retry in a moment -- your account and subscription are safe.",
+                            "retry");
+                    }
+                    Log.Warn("Receptionist provision: signed-in user has no tenant; body "
+                        + "user_id points at tenant " + bodyTenant.TenantId
+                        + " with owner format " + OwnerFormat(bodyTenant.OwnerUserId)
+                        + " that could not be proven theirs. Creating a fresh tenant "
+                        + "for the login and leaving that tenant untouched.");
+                    // fall through to creation for the login
+                }
+                else if (hasBearer)
+                {
+                    // No tenant under the login and none under the body
+                    // user_id: the old tenant may still exist under a
+                    // device owner the app no longer sends. Preserve it
+                    // when the account/Stripe records identify it.
+                    var relinkable = FindRelinkableTenantForLogin(
+                        linkage, authenticatedEmails);
+                    if (relinkable != null)
+                    {
+                        RelinkTenantOwner(relinkable, canonicalOwner,
+                            "account/Stripe discovery");
+                        return Ok(BuildTenantInfo(
+                            ApplyProvisionCountry(relinkable, req), true));
+                    }
+                }
+
+                // No existing tenant to recover: creating one still
+                // requires either a valid login Bearer token or the
+                // shared app Api-Key (legacy installs that provision
+                // before login). A bare UserId with neither creates
+                // nothing.
                 if (!hasBearer && !IsAppApiKeyValid())
                 {
                     return JsonError(HttpStatusCode.Unauthorized, "unauthorized",
-                        "Provisioning requires a login Authorization Bearer token or the app Api-Key.");
+                        "Please sign in to set up your Receptionist account.",
+                        "sign_in");
                 }
 
                 // With a Bearer token the tenant owner is the
@@ -291,7 +630,7 @@ namespace RoyalApps.Areas.api.Controllers
                 // so a caller cannot create/claim a tenant for someone
                 // else. Without one (legacy shared-key provision) keep
                 // the previous body-UserId behaviour.
-                var ownerId = hasBearer ? authenticatedIds[0] : bodyOwnerId;
+                var ownerId = hasBearer ? canonicalOwner : bodyOwnerId;
                 var tenant = ReceptionistStore.Instance.ProvisionOrGetByOwner(
                     ownerId,
                     req != null ? req.BusinessName : null,
@@ -308,7 +647,8 @@ namespace RoyalApps.Areas.api.Controllers
                 Log.Error(ex, "Receptionist provision failed");
                 return JsonError(HttpStatusCode.ServiceUnavailable,
                     "receptionist_unavailable",
-                    "Receptionist is temporarily unavailable. Please retry.");
+                    "Receptionist is temporarily unavailable. Please retry in a moment.",
+                    "retry");
             }
         }
 
