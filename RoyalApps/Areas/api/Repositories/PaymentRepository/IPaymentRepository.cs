@@ -45,5 +45,43 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         /// <param name="json">raw webhook request body</param>
         /// <param name="stripeSignatureHeader">value of the Stripe-Signature header</param>
         void HandleStripeWebhookEvent(string json, string stripeSignatureHeader);
+
+        /// <summary>
+        /// Return the provider's Stripe customer id, creating and persisting
+        /// a Stripe customer first when the account has none (or it was
+        /// deleted in Stripe). Returns null when no customer can be ensured.
+        /// </summary>
+        string EnsureStripeCustomer(Aspnetuserdetails userDetails);
+
+        /// <summary>
+        /// Current acceptance-fee price for an order country, or null when no
+        /// Stripe acceptance product/price is configured for it.
+        /// </summary>
+        AcceptancePriceInfo GetAcceptancePrice(string countryName);
+
+        /// <summary>
+        /// Create a separate PIX PaymentIntent for the acceptance fee of a
+        /// Brazil/BRL order. Response data is <see cref="AcceptancePixData"/>.
+        /// </summary>
+        ResponseModel CreateAcceptancePixPaymentIntent(string stripeCustomerId, Guid providerUserId, Guid orderId,
+            string countryName, string payerName, string payerEmail, string taxId);
+
+        /// <summary>
+        /// Check whether the acceptance fee for an order was truly paid.
+        /// The given PaymentIntent is checked first; because the apps verify
+        /// a PIX payment with the original card acceptanceId, a succeeded
+        /// matching PIX intent on the same Stripe customer is also accepted.
+        /// Only an outcome of "paid" may accept the order.
+        /// </summary>
+        AcceptanceVerifyResult VerifyAcceptancePayment(string acceptanceId, string stripeCustomerId,
+            Guid providerUserId, Guid orderId, string countryName);
+
+        /// <summary>
+        /// Cancel the acceptance PaymentIntent (and any other still-payable
+        /// acceptance intent for the same order/provider) when it is
+        /// cancelable. Never un-accepts an order.
+        /// </summary>
+        AcceptanceCancelResult CancelAcceptancePayment(string acceptanceId, string stripeCustomerId,
+            Guid providerUserId, Guid orderId);
     }
 }
