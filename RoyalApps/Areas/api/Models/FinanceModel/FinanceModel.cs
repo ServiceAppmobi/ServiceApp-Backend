@@ -75,6 +75,11 @@ namespace RoyalApps.Areas.API.Models
     /// </summary>
     public class AdvancePaymentModel
     {
+        // Additive: CRM record id and raw status option value
+        // (100000000 to pay, 100000001 unpaid, 100000002 overpaid,
+        // 100000003 underpaid, 100000004 paid; null when unset).
+        public string id { get; set; }
+        public int? statusCode { get; set; }
         public decimal? amount { get; set; }
         public string currency { get; set; }
         public DateTime? paymentDate { get; set; }

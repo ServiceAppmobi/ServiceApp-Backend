@@ -69,10 +69,30 @@ namespace RoyalApps.Areas.API
                 : System.Configuration.ConfigurationManager.AppSettings["Currency"];
         }
 
+        // Same labels as the web Finances/Rent.cshtml status switch,
+        // used when CRM returns no formatted status value.
+        private static string AdvanceStatusLabel(Microsoft.Xrm.Sdk.OptionSetValue status)
+        {
+            if (status == null)
+                return null;
+            switch (status.Value)
+            {
+                case 100000000: return "Do zapłaty";
+                case 100000001: return "Niezapłacone";
+                case 100000002: return "Nadpłata";
+                case 100000003: return "Niedopłata";
+                case 100000004: return "Zapłacone";
+                default: return null;
+            }
+        }
+
         private static AdvancePaymentModel MapAdvance(new_czynsz instalment, string currency)
         {
             return new AdvancePaymentModel
             {
+                id = instalment.Id.ToString(),
+                statusCode = instalment.new_Statusrachunku != null
+                    ? (int?)instalment.new_Statusrachunku.Value : null,
                 // new_sumalaczna is the advance total (set by AddAdvance,
                 // shown as GrandTotal on the web); new_kwotarachunku is
                 // the older bill amount used by the previous API.
@@ -87,7 +107,7 @@ namespace RoyalApps.Areas.API
                 status = instalment.new_Statusrachunku != null
                     && instalment.FormattedValues.ContainsKey("new_statusrachunku")
                     ? instalment.FormattedValues["new_statusrachunku"]
-                    : null
+                    : AdvanceStatusLabel(instalment.new_Statusrachunku)
             };
         }
 

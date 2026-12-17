@@ -167,7 +167,11 @@ namespace RoyalApps.Areas.API.Repostories
 
         private static IList<new_czynsz> AdvancesForApartment(Guid apartmentId, XrmServiceContext svcContext)
         {
-            // Advance payments (zaliczki) issued for this apartment.
+            // ALL generated advance-pay records (new_czynsz, as created
+            // by CommunityApiRepository.AddAdvance with new_Lokal1 =
+            // this apartment) for the Balance tab list: newest first,
+            // no limit and no status/date/package filter, so generated
+            // and unpaid advances are never dropped.
             return svcContext.new_czynszSet
                 .Where(x => x.new_Lokal1.Id == apartmentId)
                 .OrderByDescending(x => x.CreatedOn)
