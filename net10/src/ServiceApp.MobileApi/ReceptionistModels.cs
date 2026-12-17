@@ -73,6 +73,12 @@ public class ReceptionistTenantInfoDto
 public record ReceptionistProvisionRequest(string? UserId, string? Email, string? BusinessName,
     string? OwnerName, string? Phone, string? Language, string? Country);
 public record ReceptionistCheckoutRequest(string? Plan, string? Country, string? Email);
+// Legacy ReceptionistPixRequest {plan,payerName,payerEmail,taxId} and
+// ReceptionistVerifyPaymentRequest {paymentIntentId,subscriptionId,plan,country}.
+public record ReceptionistPixRequest(string? Plan, string? PayerName,
+    string? PayerEmail, string? TaxId);
+public record ReceptionistVerifyPaymentRequest(string? PaymentIntentId,
+    string? SubscriptionId, string? Plan, string? Country);
 
 public class ReceptionistPlanDto
 {

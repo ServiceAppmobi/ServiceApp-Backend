@@ -1,7 +1,7 @@
 using System.Text.Json;
 namespace ServiceApp.MobileApi;
 
-// Stage 4C: Receptionist tenant provisioning + billing, ported from legacy
+// Stage 4C/5A: Receptionist tenant provisioning + billing, ported from legacy
 // ReceptionistController (main) with identical routes, JSON formats, error
 // bodies and gate/idempotency rules. Stripe calls go through IStripeClient
 // (REST). Mutating operations are serialised in-process so a double-tap /
@@ -569,6 +569,176 @@ public class BillingService
                 return Ok(new { url = checkoutUrl });
             }
             catch (Exception ex) { return new BillingResult(502, new { error = ex.Message }); }
+        }
+        finally { _gate.Release(); }
+    }
+
+    // ---- PIX (Brazil only, legacy CreatePix) ----
+    // A PIX PaymentIntent cannot auto-renew: this pays for ONE month
+    // manually. Card subscription is the auto-renewing route.
+    public async Task<BillingResult> CreatePixAsync(string tenantId,
+        ReceptionistPixRequest? req, TenantAuthContext auth)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            ReceptionistTenant? tenant;
+            try { tenant = AuthorizeTenant(tenantId, auth); }
+            catch (Exception) { return Unavailable(); }
+            if (tenant == null) return TenantUnauthorized();
+            var plan = _catalog.FindPlan(req?.Plan, "BR");
+            if (plan == null) return BadRequestMessage("Invalid plan.");
+            try
+            {
+                var customerId = await EnsureStripeCustomerAsync(tenant, req?.PayerEmail);
+                var metadata = BillingMetadata(tenant, plan, "BR");
+                metadata["tax_id"] = req?.TaxId ?? "";
+                var pi = await _stripe.CreatePixPaymentIntentAsync(customerId,
+                    plan.AmountMinor, metadata,
+                    !string.IsNullOrWhiteSpace(req?.PayerName)
+                        ? req!.PayerName! : "ServiceApp User",
+                    req?.PayerEmail);
+                return Ok(new
+                {
+                    paymentIntentId = pi.Id,
+                    status = pi.Status,
+                    pixCode = pi.PixCode,
+                    qrImageUrl = pi.QrImageUrl,
+                    expiresAt = pi.ExpiresAt
+                });
+            }
+            catch (Exception ex)
+            {
+                // Legacy CreatePix error body carries both fields.
+                return new BillingResult(502,
+                    new { error = ex.Message, message = ex.Message });
+            }
+        }
+        finally { _gate.Release(); }
+    }
+
+    // ---- Verify payment (legacy VerifyPayment) ----
+    public async Task<BillingResult> VerifyPaymentAsync(string tenantId,
+        ReceptionistVerifyPaymentRequest? req, TenantAuthContext auth)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            ReceptionistTenant? tenant;
+            try { tenant = AuthorizeTenant(tenantId, auth); }
+            catch (Exception) { return Unavailable(); }
+            if (tenant == null) return TenantUnauthorized();
+            var country = ResolveCountry(tenant, req?.Country);
+            var plan = _catalog.FindPlan(req?.Plan, country);
+            if (plan == null) return BadRequestMessage("Invalid plan.");
+            var id = req?.SubscriptionId ?? req?.PaymentIntentId;
+            if (string.IsNullOrWhiteSpace(id))
+                return BadRequestMessage("Missing subscriptionId.");
+            try
+            {
+                if (id.StartsWith("sub_", StringComparison.Ordinal))
+                {
+                    var sub = await _stripe.GetSubscriptionAsync(id);
+                    sub.Metadata.TryGetValue("tenant_id", out var metaTenant);
+                    var subPlan = _catalog.FindPlanByPriceId(sub.PriceId);
+                    var periodEnd = sub.CurrentPeriodEnd.HasValue
+                        ? DateTimeOffset.FromUnixTimeSeconds(sub.CurrentPeriodEnd.Value)
+                            .UtcDateTime
+                        : (DateTime?)null;
+                    if (string.Equals(metaTenant, tenant.TenantId, StringComparison.Ordinal)
+                        && subPlan != null && subPlan.Id == plan.Id
+                        && (sub.Status == "active" || sub.Status == "trialing"))
+                    {
+                        tenant.StripeSubscriptionId = sub.Id;
+                        tenant.SubscriptionStatus = sub.Status;
+                        tenant.CancelAtPeriodEnd = sub.CancelAtPeriodEnd;
+                        ActivatePlan(tenant, subPlan, periodEnd,
+                            tenant.PaidUntilUtc == null
+                            || (periodEnd.HasValue
+                                && tenant.PaidUntilUtc.Value.AddMinutes(1) < periodEnd.Value),
+                            country);
+                        return Ok(new { status = "active", plan = plan.Id });
+                    }
+                    return Ok(new { status = sub.Status, plan = tenant.PlanId });
+                }
+
+                // Legacy one-off PaymentIntent (PIX / old builds).
+                var pi = await _stripe.GetPaymentIntentAsync(id);
+                pi.Metadata.TryGetValue("tenant_id", out var mTenant);
+                pi.Metadata.TryGetValue("plan_id", out var mPlan);
+                if (string.Equals(pi.Status, "succeeded", StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(mTenant, tenant.TenantId, StringComparison.Ordinal)
+                    && string.Equals(mPlan, plan.Id, StringComparison.OrdinalIgnoreCase)
+                    && pi.Amount == plan.AmountMinor
+                    && string.Equals(pi.Currency, plan.Currency,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    var already = string.Equals(tenant.StripeSubscriptionId, pi.Id,
+                            StringComparison.Ordinal)
+                        && tenant.PaidUntilUtc.HasValue
+                        && tenant.PaidUntilUtc.Value > _utcNow();
+                    tenant.StripeSubscriptionId = pi.Id;
+                    ActivatePlan(tenant, plan,
+                        already ? tenant.PaidUntilUtc : _utcNow().AddMonths(1),
+                        !already, country);
+                    return Ok(new { status = "active", plan = plan.Id });
+                }
+                return Ok(new { status = pi.Status, plan = tenant.PlanId });
+            }
+            catch (Exception ex)
+            {
+                return new BillingResult(502, new { error = ex.Message });
+            }
+        }
+        finally { _gate.Release(); }
+    }
+
+    // ---- Cancel subscription (legacy CancelSubscription) ----
+    public async Task<BillingResult> CancelSubscriptionAsync(string tenantId,
+        TenantAuthContext auth)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            ReceptionistTenant? tenant;
+            try { tenant = AuthorizeTenant(tenantId, auth); }
+            catch (Exception) { return Unavailable(); }
+            if (tenant == null) return TenantUnauthorized();
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(tenant.StripeSubscriptionId)
+                    && tenant.StripeSubscriptionId.StartsWith("sub_",
+                        StringComparison.Ordinal))
+                {
+                    // Cancel at period end: access continues until PaidUntilUtc.
+                    var sub = await _stripe.UpdateSubscriptionAsync(
+                        tenant.StripeSubscriptionId, null, null,
+                        cancelAtPeriodEnd: true, null);
+                    tenant.CancelAtPeriodEnd = true;
+                    tenant.SubscriptionStatus = sub.Status;
+                    _tenants.SaveTenant(tenant);
+                    return Ok(new
+                    {
+                        cancelled = true,
+                        cancelAtPeriodEnd = true,
+                        paidUntilUtc = tenant.PaidUntilUtc
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                return new BillingResult(502, new { error = ex.Message });
+            }
+            // Legacy one-off payment: nothing renews, end access now.
+            tenant.PlanId = "free";
+            tenant.MinutesLimit = 15;
+            tenant.PaidUntilUtc = null;
+            tenant.CurrentPeriodEndUtc = null;
+            tenant.StripeSubscriptionId = null;
+            tenant.SubscriptionStatus = "canceled";
+            if (tenant.Config != null) tenant.Config.Mode = "manual";
+            _tenants.SaveTenant(tenant);
+            return Ok(new { cancelled = true, cancelAtPeriodEnd = false });
         }
         finally { _gate.Release(); }
     }

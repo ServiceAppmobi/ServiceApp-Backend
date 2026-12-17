@@ -14,10 +14,11 @@ namespace ServiceApp.MobileApi;
 // companies, subjects, devices; SQL (DefaultConnection, via the existing
 // IMobileAccountRepository) only to resolve token user -> CRM contact id,
 // exactly as legacy LoggedUserDetails did. No secret values in code.
-// Not in this stage (see docs/API-CONTRACT.md): push sending (response shape
-// kept, sendPushResult null), Google Places contact insertion, Client
-// TestPushing, Community/Finance/Payment/Checkout/RealEstate controllers,
-// localized error-message resources (codes exact, messages English).
+// Stage 5A adds push sending (Push.cs, legacy PushNotificationAdapter
+// contract/config keys) and the Google Places nearby-search + InsertContact
+// side effect in GetServiceProviders. Still not ported: Client TestPushing,
+// Community/Finance/Payment/Checkout/RealEstate controllers, localized
+// error-message resources (codes exact, messages English).
 
 public record MarketplaceOp(bool Ok, string? Code = null, Guid? UserId = null);
 public record OrderRow(Guid Id, string? ServiceName, string? ServiceId, string? CountryId,
@@ -30,6 +31,10 @@ public record CountryRow(Guid Id, string? Name, string? CountryCode, string? Are
 public record CompanyRow(Guid Id, string? Name, string? Street, string? City, string? PostalCode,
     string? StreetNr, string? Country, int BusinessArea, string? BusinessAreaValue,
     int RatingsNumber, int Rating, string? Description, double Lat, double Lng, double Distance);
+// Legacy ContactModel built from Google Places details (GetServiceData) and
+// inserted by RegisterApiRepository.InsertContact.
+public record PlaceContact(string Name, string Phone, string? Street, string? PostalCode,
+    string? City, string Lat, string Lng);
 
 public interface IMarketplaceRepository
 {
@@ -63,6 +68,8 @@ public interface IMarketplaceRepository
     Task<List<JsonObject>> DevicesForOrderAsync(Guid orderId);
     Task<List<string>> PhotosAsync(Guid orderId);
     Task<string?> UserCountryIdAsync(Guid contactId);
+    // Legacy InsertContact: returns how many contacts were newly inserted.
+    Task<int> InsertContactsAsync(List<PlaceContact> contacts, Guid serviceId);
 }
 
 // Legacy request models (exact JSON names apps send; parsing is case-insensitive
@@ -1050,6 +1057,61 @@ public class DataverseMarketplaceRepository : IMarketplaceRepository
         }
         return result;
     }
+    // Legacy RegisterApiRepository.InsertContact: skip phones already in CRM,
+    // get-or-create street (new_adres) / postal code (new_kodpocztowy), country
+    // matched by dialling prefix contained in the phone, insert only when a
+    // country matched, then link the provided service. Two legacy bugs are
+    // not reproduced: the provided-service row referenced the wrong entity
+    // logical name for the service and was never saved (no SaveChanges after
+    // AddObject), so it could never take effect.
+    public async Task<int> InsertContactsAsync(List<PlaceContact> contacts, Guid serviceId)
+    {
+        var countries = await QueryAsync("new_panstwo",
+            new[] { "new_prefix", "new_kodpanstwa" });
+        var inserted = 0;
+        foreach (var item in contacts)
+        {
+            if (string.IsNullOrWhiteSpace(item.Phone)
+                || string.IsNullOrWhiteSpace(item.Name)) continue;
+            var existing = await OneAsync("contact", new[] { "mobilephone" },
+                q => q.Criteria.AddCondition("mobilephone",
+                    ConditionOperator.Equal, item.Phone));
+            if (existing != null) continue;
+            var country = countries.FirstOrDefault(c =>
+                R(c, "new_prefix")?.Name is { Length: > 0 } prefix
+                && item.Phone.Contains(prefix));
+            if (country == null) continue; // legacy: no country, no insert
+            var name = item.Name.Substring(0,
+                item.Name.Length < 50 ? item.Name.Length : 49);
+            var contact = new Entity("contact")
+            {
+                ["middlename"] = "",
+                ["telephone1"] = item.Phone,
+                ["mobilephone"] = item.Phone,
+                ["new_kodweryfikacjisms"] = null,
+                ["firstname"] = name,
+                ["lastname"] = name,
+                ["new_latgeo"] = item.Lat,
+                ["new_lnggeo"] = item.Lng,
+                ["new_kraj"] = new EntityReference("new_panstwo", country.Id),
+            };
+            var streetId = await GetOrCreateNamedAsync("new_adres", item.Street);
+            if (streetId != Guid.Empty)
+                contact["new_ulica"] = new EntityReference("new_adres", streetId);
+            var postalId = await GetOrCreateNamedAsync("new_kodpocztowy", item.PostalCode);
+            if (postalId != Guid.Empty)
+                contact["new_kodpocztowy"] =
+                    new EntityReference("new_kodpocztowy", postalId);
+            var contactId = await Svc.CreateAsync(contact);
+            await Svc.CreateAsync(new Entity("new_swiadczona_usuga")
+            {
+                ["new_klient"] = new EntityReference("contact", contactId),
+                ["new_swiadczona_usluga"] = new EntityReference("subject", serviceId),
+            });
+            inserted++;
+        }
+        return inserted;
+    }
     public async Task<List<string>> PhotosAsync(Guid orderId)
     {
         // Legacy GetPhotos source is a broken symlink in GitHub; annotations
@@ -1072,6 +1134,7 @@ public class InMemoryMarketplaceRepository : IMarketplaceRepository
     public List<(Guid, string?)> SubjectRows { get; } = new();
     public List<OrderRow> ClientOrderRows { get; } = new();
     public List<OrderRow> ProviderOrderRows { get; } = new();
+    public List<PlaceContact> InsertedContacts { get; } = new();
     public Task<List<CountryRow>> CountriesAsync() => Task.FromResult(Countries);
     public Task<bool> CountryExistsAsync(Guid id) => Task.FromResult(Countries.Any(x => x.Id == id));
     public Task<Guid?> CountryIdByCodeAsync(string? code) =>
@@ -1108,10 +1171,23 @@ public class InMemoryMarketplaceRepository : IMarketplaceRepository
     public Task<List<JsonObject>> DevicesForOrderAsync(Guid o) => Task.FromResult(new List<JsonObject>());
     public Task<List<string>> PhotosAsync(Guid o) => Task.FromResult(new List<string>());
     public Task<string?> UserCountryIdAsync(Guid c) => Task.FromResult<string?>(null);
+    public Task<int> InsertContactsAsync(List<PlaceContact> contacts, Guid serviceId)
+    {
+        var inserted = 0;
+        foreach (var contact in contacts)
+        {
+            if (InsertedContacts.Any(x => x.Phone == contact.Phone)) continue;
+            InsertedContacts.Add(contact);
+            inserted++;
+        }
+        return Task.FromResult(inserted);
+    }
 }
 
-// Legacy Google geocoding (config key GoogleAPIkey, same name). Places
-// nearby-search + InsertContact side effect is NOT ported yet (gap).
+// Legacy Google geocoding + Places (config key GoogleAPIkey, same name).
+// GetServiceData: Places nearby-search (radius 5000, types=<service name
+// lower-cased>, pagetoken paging) then place details per result, building
+// the ContactModel list InsertContact consumes.
 public class MarketplaceGoogle
 {
     private readonly HttpClient _http; private readonly LegacyConfig _cfg;
@@ -1148,6 +1224,106 @@ public class MarketplaceGoogle
     public Task<Geo?> ReverseAsync(double lat, double lng) => GeocodeAsync(
         "latlng=" + lat.ToString(CultureInfo.InvariantCulture) + ","
         + lng.ToString(CultureInfo.InvariantCulture));
+
+    // Legacy ServiceController.GetServiceData(serviceName, lat, lng).
+    // Best-effort: any Google failure yields the contacts gathered so far
+    // (legacy let the exception fail GetServiceProviders; the provider list
+    // must not depend on Places being up).
+    public async Task<List<PlaceContact>> PlacesAsync(string? serviceName,
+        double lat, double lng)
+    {
+        var contacts = new List<PlaceContact>();
+        if (_cfg.GoogleApiKey == null || string.IsNullOrWhiteSpace(serviceName))
+            return contacts;
+        var seenPhones = new HashSet<string>();
+        string? nextToken = null;
+        // Places returns at most 3 pages (60 results); legacy paged on
+        // next_page_token the same way.
+        for (var page = 0; page < 3; page++)
+        {
+            List<string> placeIds;
+            try
+            {
+                var url = "https://maps.googleapis.com/maps/api/place/nearbysearch/json?key="
+                    + Uri.EscapeDataString(_cfg.GoogleApiKey)
+                    + "&location=" + lat.ToString(CultureInfo.InvariantCulture)
+                    + "," + lng.ToString(CultureInfo.InvariantCulture)
+                    + "&radius=5000&types="
+                    + Uri.EscapeDataString(serviceName.Trim().ToLowerInvariant())
+                    + "&pagetoken=" + Uri.EscapeDataString(nextToken ?? "");
+                using var doc = JsonDocument.Parse(await _http.GetStringAsync(url));
+                var root = doc.RootElement;
+                placeIds = root.TryGetProperty("results", out var results)
+                    && results.ValueKind == JsonValueKind.Array
+                    ? results.EnumerateArray()
+                        .Select(r => r.TryGetProperty("place_id", out var id)
+                            ? id.GetString() : null)
+                        .Where(id => !string.IsNullOrEmpty(id))
+                        .Select(id => id!).ToList()
+                    : new List<string>();
+                nextToken = root.TryGetProperty("next_page_token", out var token)
+                    ? token.GetString() : null;
+            }
+            catch { break; }
+            foreach (var placeId in placeIds)
+            {
+                var contact = await PlaceDetailsAsync(placeId);
+                if (contact != null && seenPhones.Add(contact.Phone))
+                    contacts.Add(contact);
+            }
+            if (string.IsNullOrEmpty(nextToken)) break;
+        }
+        return contacts;
+    }
+
+    private async Task<PlaceContact?> PlaceDetailsAsync(string placeId)
+    {
+        try
+        {
+            var url = "https://maps.googleapis.com/maps/api/place/details/json?key="
+                + Uri.EscapeDataString(_cfg.GoogleApiKey!)
+                + "&placeid=" + Uri.EscapeDataString(placeId);
+            using var doc = JsonDocument.Parse(await _http.GetStringAsync(url));
+            if (!doc.RootElement.TryGetProperty("result", out var result))
+                return null;
+            string? Str(string name) => result.TryGetProperty(name, out var v)
+                && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            var name = Str("name");
+            var phone = Str("international_phone_number")
+                ?? Str("formatted_phone_number");
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(phone))
+                return null; // InsertContact keys on phone; nameless rows unusable
+            string? Comp(string type)
+            {
+                if (!result.TryGetProperty("address_components", out var comps)
+                    || comps.ValueKind != JsonValueKind.Array) return null;
+                foreach (var c in comps.EnumerateArray())
+                    if (c.TryGetProperty("types", out var types)
+                        && types.EnumerateArray().Any(t => t.GetString() == type))
+                        return c.TryGetProperty("long_name", out var v)
+                            ? v.GetString() : null;
+                return null;
+            }
+            var route = Comp("route");
+            var number = Comp("street_number");
+            var street = route == null ? null
+                : number == null ? route : route + " " + number;
+            double? pLat = null, pLng = null;
+            if (result.TryGetProperty("geometry", out var geometry)
+                && geometry.TryGetProperty("location", out var location))
+            {
+                if (location.TryGetProperty("lat", out var la)
+                    && la.ValueKind == JsonValueKind.Number) pLat = la.GetDouble();
+                if (location.TryGetProperty("lng", out var lo)
+                    && lo.ValueKind == JsonValueKind.Number) pLng = lo.GetDouble();
+            }
+            return new PlaceContact(name.Trim(), phone.Trim(), street,
+                Comp("postal_code"), Comp("locality"),
+                (pLat ?? 0).ToString(CultureInfo.InvariantCulture),
+                (pLng ?? 0).ToString(CultureInfo.InvariantCulture));
+        }
+        catch { return null; }
+    }
 }
 
 // Legacy JSON shapes (Newtonsoft camelCase of the model properties).
@@ -1266,12 +1442,22 @@ public static class MarketplaceEndpoints
             return (null, Err("515")); // legacy GetPromotionRecipients code for missing user details
         return (new Caller(claims, crmId), null);
     }
-    private static JsonObject PushShape(List<JsonObject> devices) => new()
+    // Legacy: pushNotificationAdapter.SendPush(deviceRegistrations, message
+    // [, action, id]) and Ok(new { sendPushResult, deviceRegistrations }).
+    // Messages are the legacy resource texts (English values; localized
+    // resources are still a documented gap). Sending never fails the request.
+    private static async Task<JsonObject> PushShapeAsync(IPushSender push,
+        List<JsonObject> devices, string message,
+        PushActionType action = PushActionType.None, string? actionId = null)
     {
-        // Push sending is stage 4B; legacy shape kept, result null until then.
-        ["sendPushResult"] = null,
-        ["deviceRegistrations"] = MarketplaceJson.Arr(devices),
-    };
+        var result = await push.SendPushAsync(
+            devices.Select(PushDevice.FromJson).ToList(), message, action, actionId);
+        return new JsonObject
+        {
+            ["sendPushResult"] = result.ToJson(),
+            ["deviceRegistrations"] = MarketplaceJson.Arr(devices),
+        };
+    }
     public static void MapMarketplace(this WebApplication app)
     {
         // ---- Dictionaries (legacy: no ApiAuthorize, Api-Key only) ----
@@ -1350,7 +1536,7 @@ public static class MarketplaceEndpoints
         });
         app.MapPost("/api/Service/RegisterServiceRequest", async (HttpRequest req, LegacyConfig cfg,
             TokenService tokens, IMobileAccountRepository accounts,
-            IMarketplaceRepository market, MarketplaceGoogle google) =>
+            IMarketplaceRepository market, MarketplaceGoogle google, IPushSender push) =>
         {
             var (caller, err) = await AuthorizeAsync(req, cfg, tokens, accounts);
             if (err != null) return err;
@@ -1383,7 +1569,10 @@ public static class MarketplaceEndpoints
                         DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var until)
                     || DateTime.UtcNow > until)) return Err("561");
             var orderId = await market.RegisterServiceAsync(r, caller!.CrmId);
-            var shape = PushShape(await market.DevicesForOrderAsync(orderId));
+            var shape = await PushShapeAsync(push,
+                await market.DevicesForOrderAsync(orderId),
+                "There is a new service request!",
+                PushActionType.ProviderServicePending, orderId.ToString());
             shape["id"] = orderId.ToString(); // legacy anonymous { Id, sendPushResult, deviceRegistrations }
             return Results.Json(shape);
         });
@@ -1445,8 +1634,24 @@ public static class MarketplaceEndpoints
                 if (geo == null) return Err("235");
                 lat = geo.Lat; lng = geo.Lng;
             }
-            // Legacy also reverse-geocoded and inserted Google Places contacts
-            // here; Places insertion is not ported yet (see docs gap list).
+            // Legacy: when not "my location" (100000001), Google Places
+            // nearby-search for the service around the resolved point and
+            // InsertContact, before reading companies. Best-effort side
+            // effect: a Places/CRM failure must not fail the provider list.
+            if (r.PlaceType != "100000001" && lat != null && lng != null)
+            {
+                try
+                {
+                    var serviceName = services
+                        .First(x => x.Item1 == Guid.Parse(r.ServiceId!)).Item2;
+                    var places = await google.PlacesAsync(serviceName,
+                        lat.Value, lng.Value);
+                    if (places.Count > 0)
+                        await market.InsertContactsAsync(places,
+                            Guid.Parse(r.ServiceId!));
+                }
+                catch { /* side effect only; companies still returned */ }
+            }
             var distances = await market.OptionSetAsync("account", "new_obszardzialalnosci");
             var companies = await market.CompaniesAsync(caller!.CrmId,
                 Guid.Parse(r.ServiceId!), lat, lng, r.PlaceType!, distances);
@@ -1543,7 +1748,8 @@ public static class MarketplaceEndpoints
             TokenService tokens, IMobileAccountRepository accounts, IMarketplaceRepository market) =>
             ProviderDetails(req, cfg, tokens, accounts, market, "pending"));
         app.MapPost("/api/Provider/AcceptOrder", async (HttpRequest req, LegacyConfig cfg,
-            TokenService tokens, IMobileAccountRepository accounts, IMarketplaceRepository market) =>
+            TokenService tokens, IMobileAccountRepository accounts, IMarketplaceRepository market,
+            IPushSender push) =>
         {
             var (caller, err) = await AuthorizeAsync(req, cfg, tokens, accounts, true);
             if (err != null) return err;
@@ -1552,7 +1758,9 @@ public static class MarketplaceEndpoints
             var id = JsonIn.GuidProp(body.Value, "id");
             if (id == null || id == Guid.Empty) return Err("168");
             var op = await market.AcceptOrderAsync(caller!.CrmId, id.Value);
-            return op.Ok ? Results.Json(PushShape(await market.DevicesForUserAsync(op.UserId)))
+            return op.Ok ? Results.Json(await PushShapeAsync(push,
+                    await market.DevicesForUserAsync(op.UserId),
+                    "Provider accepted your service request"))
                 : OpErr(op);
         });
         app.MapPost("/api/Provider/RejectOrder", async (HttpRequest req, LegacyConfig cfg,
@@ -1634,7 +1842,8 @@ public static class MarketplaceEndpoints
             return op.Ok ? Results.NoContent() : OpErr(op);
         });
         app.MapPost("/api/Client/SetOrderOpinion", async (HttpRequest req, LegacyConfig cfg,
-            TokenService tokens, IMobileAccountRepository accounts, IMarketplaceRepository market) =>
+            TokenService tokens, IMobileAccountRepository accounts, IMarketplaceRepository market,
+            IPushSender push) =>
         {
             var (caller, err) = await AuthorizeAsync(req, cfg, tokens, accounts);
             if (err != null) return err;
@@ -1648,11 +1857,16 @@ public static class MarketplaceEndpoints
             var opinion = JsonIn.S(body.Value, "opinion");
             if (opinion == null) return Err("256");
             var op = await market.SetOpinionAsync(caller!.CrmId, id.Value, rating.Value, opinion);
-            return op.Ok ? Results.Json(PushShape(await market.DevicesForUserAsync(op.UserId)))
+            // Legacy message is the hard-coded "Great Service!".
+            return op.Ok ? Results.Json(await PushShapeAsync(push,
+                    await market.DevicesForUserAsync(op.UserId),
+                    "Great Service!", PushActionType.ProviderServiceRating,
+                    id.Value.ToString()))
                 : OpErr(op);
         });
         app.MapPost("/api/Client/CloseOrder", async (HttpRequest req, LegacyConfig cfg,
-            TokenService tokens, IMobileAccountRepository accounts, IMarketplaceRepository market) =>
+            TokenService tokens, IMobileAccountRepository accounts, IMarketplaceRepository market,
+            IPushSender push) =>
         {
             var (caller, err) = await AuthorizeAsync(req, cfg, tokens, accounts);
             if (err != null) return err;
@@ -1661,7 +1875,9 @@ public static class MarketplaceEndpoints
             var id = JsonIn.GuidProp(body.Value, "id");
             if (id == null || id == Guid.Empty) return Err("168");
             var op = await market.CloseOrderAsync(caller!.CrmId, id.Value);
-            return op.Ok ? Results.Json(PushShape(await market.DevicesForUserAsync(op.UserId)))
+            return op.Ok ? Results.Json(await PushShapeAsync(push,
+                    await market.DevicesForUserAsync(op.UserId),
+                    "Client has closed order realized by you!"))
                 : OpErr(op);
         });
         app.MapPost("/api/Client/DeletePendingOrder", async (HttpRequest req, LegacyConfig cfg,

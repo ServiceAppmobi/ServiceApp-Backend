@@ -11,10 +11,13 @@ namespace ServiceApp.MobileApi.Tests;
 public class FakeStripe : IStripeClient
 {
     public bool IsConfigured { get; set; } = true;
-    public int CustomersCreated, SubscriptionsCreated, SessionsCreated, EphemeralKeys;
+    public int CustomersCreated, SubscriptionsCreated, SessionsCreated, EphemeralKeys, PixCreated;
     public List<string> IdempotencyKeys = new();
     public Dictionary<string, StripeCustomer> Customers = new();
     public Dictionary<string, StripeSubscription> Subscriptions = new();
+    public Dictionary<string, StripePaymentIntent> PaymentIntents = new();
+    public (string CustomerId, long Amount, IReadOnlyDictionary<string, string> Metadata,
+        string PayerName, string? PayerEmail)? LastPix;
     private int _seq;
     public Task<StripeCustomer> GetCustomerAsync(string id) =>
         Customers.TryGetValue(id, out var c) ? Task.FromResult(c)
@@ -61,6 +64,21 @@ public class FakeStripe : IStripeClient
         return Task.FromResult(new StripeCheckoutSession("cs_" + (++_seq),
             "https://checkout.stripe.com/pay/cs_" + _seq));
     }
+    public Task<StripePaymentIntent> CreatePixPaymentIntentAsync(string customerId,
+        long amountMinor, IReadOnlyDictionary<string, string> metadata,
+        string payerName, string? payerEmail)
+    {
+        PixCreated++;
+        LastPix = (customerId, amountMinor, metadata, payerName, payerEmail);
+        var pi = new StripePaymentIntent("pi_" + (++_seq), "requires_action",
+            amountMinor, "brl", metadata, "pix-code-" + _seq,
+            "https://example.test/qr.png", 1893456000);
+        PaymentIntents[pi.Id] = pi;
+        return Task.FromResult(pi);
+    }
+    public Task<StripePaymentIntent> GetPaymentIntentAsync(string id) =>
+        PaymentIntents.TryGetValue(id, out var pi) ? Task.FromResult(pi)
+        : throw new StripeApiException(404, "No such payment_intent.");
 }
 
 public class Stage4CBillingTests

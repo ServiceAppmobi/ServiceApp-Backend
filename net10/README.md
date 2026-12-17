@@ -5,12 +5,15 @@ The console/MVC portal is intentionally omitted. Goal: identical API contract
 (endpoints, JSON, auth headers, tokens) so iOS/Android need **no changes**;
 cutover is a DNS switch to the same hostname.
 
-Status: stage 5B+5C (Receptionist calls/bookings/voices/live-token/Twilio
-+ Community/Finance/Payment/Checkout/RealEstate integrated). Health, auth/register, marketplace
-core (Service/Provider/Client/Dictionaries/Notifications), GetUserData CRM
+Status: stage 5A+5B+5C+5D integrated (push sending/Places/billing
+pix-verify-cancel, Receptionist calls/bookings/voices/live-token/Twilio,
+Community/Finance/Payment/Checkout/RealEstate, Linux deploy plan +
+contract diff). Health, auth/register, marketplace core
+(Service/Provider/Client/Dictionaries/Notifications), GetUserData CRM
 profile, Receptionist tenant provision, billing plans/usage/
-subscribe-native/checkout, Stripe webhook, 402 gate; contract tests.
-See docs/MIGRATION.md.
+subscribe-native/checkout/pix/verify/cancel, Stripe webhook, 402 gate;
+contract tests. See docs/MIGRATION.md, docs/CONTRACT-DIFF.md and
+docs/DEPLOY-LINUX.md (plan only, nothing deployed).
 
 ## Run
 ```

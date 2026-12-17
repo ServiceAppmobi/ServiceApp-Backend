@@ -19,6 +19,9 @@ public record StripeSubscription(string Id, string? Status, bool CancelAtPeriodE
     long? CurrentPeriodEnd, string? CustomerId, string? ItemId, string? PriceId,
     string? PaymentIntentClientSecret, IReadOnlyDictionary<string, string> Metadata);
 public record StripeCheckoutSession(string Id, string? Url);
+public record StripePaymentIntent(string Id, string? Status, long Amount, string? Currency,
+    IReadOnlyDictionary<string, string> Metadata, string PixCode, string? QrImageUrl,
+    long? ExpiresAt);
 
 public interface IStripeClient
 {
@@ -35,6 +38,11 @@ public interface IStripeClient
         IReadOnlyDictionary<string, string>? metadata, bool expandPaymentIntent = false);
     Task<StripeCheckoutSession> CreateCheckoutSessionAsync(string customerId, string priceId,
         IReadOnlyDictionary<string, string> metadata, string idempotencyKey);
+    // Stage 5A: legacy CreatePix / VerifyPayment PaymentIntent calls.
+    Task<StripePaymentIntent> CreatePixPaymentIntentAsync(string customerId,
+        long amountMinor, IReadOnlyDictionary<string, string> metadata,
+        string payerName, string? payerEmail);
+    Task<StripePaymentIntent> GetPaymentIntentAsync(string paymentIntentId);
 }
 
 public class StripeRestClient : IStripeClient
@@ -101,6 +109,41 @@ public class StripeRestClient : IStripeClient
         Str(e, "id") ?? "", Str(e, "email"),
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty("deleted", out var d)
             && d.ValueKind == JsonValueKind.True);
+    private static Dictionary<string, string> ParseMetadata(JsonElement e)
+    {
+        var metadata = new Dictionary<string, string>();
+        if (e.ValueKind == JsonValueKind.Object
+            && e.TryGetProperty("metadata", out var meta)
+            && meta.ValueKind == JsonValueKind.Object)
+            foreach (var p in meta.EnumerateObject())
+                if (p.Value.ValueKind == JsonValueKind.String)
+                    metadata[p.Name] = p.Value.GetString()!;
+        return metadata;
+    }
+    private static StripePaymentIntent ParsePaymentIntent(JsonElement e)
+    {
+        // Legacy: next_action.pix_display_qr_code {data, image_url_png|svg,
+        // expires_at}; absent QR fields stay ""/null exactly as legacy.
+        string pixCode = "";
+        string? qrUrl = null;
+        long? expiresAt = null;
+        if (e.TryGetProperty("next_action", out var nextAction)
+            && nextAction.ValueKind == JsonValueKind.Object
+            && nextAction.TryGetProperty("pix_display_qr_code", out var pixDisplay)
+            && pixDisplay.ValueKind == JsonValueKind.Object)
+        {
+            pixCode = Str(pixDisplay, "data") ?? "";
+            qrUrl = Str(pixDisplay, "image_url_png") ?? Str(pixDisplay, "image_url_svg");
+            if (pixDisplay.TryGetProperty("expires_at", out var exp)
+                && exp.ValueKind == JsonValueKind.Number)
+                expiresAt = exp.GetInt64();
+        }
+        return new StripePaymentIntent(
+            Str(e, "id") ?? "", Str(e, "status"),
+            e.TryGetProperty("amount", out var amount)
+                && amount.ValueKind == JsonValueKind.Number ? amount.GetInt64() : 0,
+            Str(e, "currency"), ParseMetadata(e), pixCode, qrUrl, expiresAt);
+    }
     private static StripeSubscription ParseSubscription(JsonElement e)
     {
         string? itemId = null, priceId = null, piSecret = null;
@@ -116,10 +159,7 @@ public class StripeRestClient : IStripeClient
             && invoice.TryGetProperty("payment_intent", out var pi)
             && pi.ValueKind == JsonValueKind.Object)
             piSecret = Str(pi, "client_secret");
-        var metadata = new Dictionary<string, string>();
-        if (e.TryGetProperty("metadata", out var meta) && meta.ValueKind == JsonValueKind.Object)
-            foreach (var p in meta.EnumerateObject())
-                if (p.Value.ValueKind == JsonValueKind.String) metadata[p.Name] = p.Value.GetString()!;
+        var metadata = ParseMetadata(e);
         return new StripeSubscription(
             Str(e, "id") ?? "", Str(e, "status"),
             e.TryGetProperty("cancel_at_period_end", out var cape)
@@ -210,6 +250,33 @@ public class StripeRestClient : IStripeClient
         var root = await SendAsync(HttpMethod.Post, "/v1/checkout/sessions", form, idempotencyKey);
         return new StripeCheckoutSession(Str(root, "id") ?? "", Str(root, "url"));
     }
+    public async Task<StripePaymentIntent> CreatePixPaymentIntentAsync(string customerId,
+        long amountMinor, IReadOnlyDictionary<string, string> metadata,
+        string payerName, string? payerEmail)
+    {
+        // Legacy PaymentIntentCreateOptions + AddExtraParam calls, verbatim:
+        // amount, currency brl, customer, payment_method_types [pix],
+        // confirm true, metadata (incl. tax_id added by the caller),
+        // payment_method_data[type]=pix and billing_details name/email.
+        // No Idempotency-Key: legacy created a fresh PIX charge per call, so
+        // a retry after QR expiry must be able to create a new one.
+        var form = Form(
+            ("amount", amountMinor.ToString()),
+            ("currency", "brl"),
+            ("customer", customerId),
+            ("payment_method_types[0]", "pix"),
+            ("confirm", "true"),
+            ("payment_method_data[type]", "pix"),
+            ("payment_method_data[billing_details][name]", payerName),
+            ("payment_method_data[billing_details][email]",
+                string.IsNullOrWhiteSpace(payerEmail) ? null : payerEmail));
+        AddMetadata(form, "metadata", metadata);
+        return ParsePaymentIntent(await SendAsync(HttpMethod.Post,
+            "/v1/payment_intents", form));
+    }
+    public async Task<StripePaymentIntent> GetPaymentIntentAsync(string paymentIntentId) =>
+        ParsePaymentIntent(await SendAsync(HttpMethod.Get,
+            "/v1/payment_intents/" + Uri.EscapeDataString(paymentIntentId.Trim())));
 }
 
 // Stripe webhook signature (EventUtility.ConstructEvent equivalent):

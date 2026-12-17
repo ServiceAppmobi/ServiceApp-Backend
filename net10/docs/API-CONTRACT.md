@@ -1,15 +1,12 @@
 # API contract (legacy parity checklist)
 
-Implemented: GET /api/Account/healthCheck, GET /api/billing/plans?country=,
-POST /api/tenants, GET /api/tenants/{id}/billing/usage,
-POST .../billing/subscribe-native, POST .../billing/checkout,
-POST /api/billing/stripe-webhook (unsigned -> 400).
-
-To port (stage 2-5), from legacy mobile controllers (~101 actions):
-account/login/register/social, profile, order service, enquiries, providers,
-notifications/push registration, Receptionist settings/calls/calendar/contacts,
-billing cancel/usage. Each endpoint gets a contract test diffed against legacy
-responses before cutover. Auth: Api-Key header + per-tenant x-api-key +
+Stages 2-5 integrated (5A push/Places/billing pix-verify-cancel, 5B
+Receptionist calls/bookings/voices/live-token/Twilio, 5C Community/Finance/
+Payment/Checkout/RealEstate; 5D deploy plan + contract diff). Remaining
+gaps are listed per stage below and in CONTRACT-DIFF.md (Account/Register
+remainder, Receptionist push-token/forwarding/calendar-google-url, Client
+TestPushing, service-promotion webhook push). Each endpoint gets a contract
+test diffed against legacy responses before cutover. Auth: Api-Key header + per-tenant x-api-key +
 Bearer login token, exactly as apps send today.
 
 ## Stage 2 auth/account (identical legacy contract)
@@ -56,9 +53,7 @@ as legacy repositories (new_zlecenieuslugi 1/100000000/100000001/100000002,
 new_z 1/100000000); SQL only resolves token user -> CRM contact id.
 Config keys unchanged: MicrosoftDynamicsCRM, DefaultConnection, Api-Key,
 GoogleAPIkey (geocoding in RegisterServiceRequest/GetServiceProviders).
-Gaps before cutover: push sending (sendPushResult null, deviceRegistrations
-still returned), Google Places nearby-search + InsertContact side effect in
-GetServiceProviders, Client TestPushing not ported, GetPhotos format
+Gaps before cutover: Client TestPushing not ported, GetPhotos format
 (annotation documentbody base64; legacy ApiControllerBase is a broken symlink
 on GitHub), list date format pinned to en-US DateTime.ToString() shape,
 error messages English (codes exact), country/account-type translation
@@ -95,7 +90,7 @@ helpers not ported, provider role needs token accountTypeId populated
   GET /api/billing/plans?country=, GET /api/tenants/{id}/billing/usage,
   POST /api/tenants/{id}/billing/subscribe-native,
   POST /api/tenants/{id}/billing/checkout, POST /api/billing/stripe-webhook.
-  Not in this part: billing pix/verify/cancel, calls/bookings/voices/live-token.
+  Not in this part: calls/bookings/voices/live-token (pix/verify/cancel: stage 5A).
 - Auth is legacy-exact: the Receptionist controller is AllowAnonymous, so no
   global Api-Key on these routes. Tenant access = per-tenant x-api-key OR
   Bearer whose user name/id matches the stored tenant owner; provision
@@ -139,6 +134,61 @@ helpers not ported, provider role needs token accountTypeId populated
 - Tenant store: dbo.ReceptionistTenants in DefaultConnection (legacy DDL/
   columns, MERGE save, 5s connect / 8s command timeouts); in-memory only
   when no SQL is configured (dev/tests).
+
+## Stage 5A push, Google Places, billing pix/verify/cancel
+- Push sending (Push.cs, legacy PushNotificationAdapter.SendPush): wired into
+  RegisterServiceRequest (ProviderServicePending + order id), Provider
+  AcceptOrder, Client SetOrderOpinion ("Great Service!",
+  ProviderServiceRating + order id) and Client CloseOrder. Response shape
+  unchanged {sendPushResult, deviceRegistrations} (+id on register);
+  sendPushResult is now {sent,failed,results[{deviceId,platform,success,
+  error}]} instead of null (legacy return type unverified; handles never
+  echoed). Platform values legacy CRM options iOS=100000000,
+  Android=100000001, Windows=1000000002 (unsupported). Config keys exact
+  legacy names incl. misspellings: googleSenderAuthToken, googleSenderId,
+  apnsEnviroment, apnsCertyficateFilePath, apnsCertyficatePassword,
+  firebaseAppFilePath. Transports are current equivalents with the same
+  credentials: FCM HTTP v1 via the firebaseAppFilePath service account
+  (preferred; legacy server-key request only as fallback, Google retired
+  that endpoint in 2024) and APNs HTTP/2 with the same .p12 certificate
+  (apns-topic from AppleAudience, default com.izarzadca.bepro). Missing
+  credentials or a provider failure fail soft per device
+  (push_not_configured etc.) and never fail the order request. Push texts
+  are the legacy English resource values (localized resources still a gap).
+- Google Places in GetServiceProviders (legacy GetServiceData +
+  InsertContact): when placeType != 100000001, nearby-search radius 5000,
+  types=<service name lower-cased>, pagetoken paging (max 3 pages), then
+  place details per result (GoogleAPIkey, same key); contacts with a phone
+  are inserted before companies are read. InsertContact legacy semantics:
+  skip existing mobilephone, get-or-create new_adres street /
+  new_kodpocztowy, country by dialling prefix contained in the phone,
+  insert only on a country match, firstname=lastname=name truncated to 49,
+  telephone1=mobilephone=phone, lat/lng strings, provided-service link.
+  Two legacy bugs not reproduced: the provided-service row used the wrong
+  entity logical name for the service and was never saved. Places/CRM
+  failure is best-effort and does not fail the provider list (legacy threw).
+- Billing pix/verify/cancel (legacy ReceptionistController, same tenant
+  auth, no global Api-Key): POST /api/tenants/{id}/billing/pix
+  {plan,payerName,payerEmail,taxId} -> {paymentIntentId,status,pixCode,
+  qrImageUrl,expiresAt}; BR plan only, amount/currency brl, customer via
+  EnsureStripeCustomer, payment_method_types [pix], confirm, metadata
+  tenant_id/plan_id/tier/region/country/product + tax_id,
+  payment_method_data billing_details name (default "ServiceApp User") /
+  email; invalid plan 400 {message:"Invalid plan."}, Stripe failure 502
+  {error,message}. POST .../billing/verify
+  {paymentIntentId,subscriptionId,plan,country} -> {status,plan}: sub_ ids
+  activate only on metadata tenant match + price plan match + active/
+  trialing; PaymentIntents activate one month only on succeeded + metadata
+  tenant/plan + amount + currency match, idempotent per PI (no double
+  extension/minute reset); missing id 400 {message:"Missing
+  subscriptionId."}, Stripe failure 502 {error}. POST .../billing/cancel:
+  sub_ -> cancel_at_period_end=true, {cancelled:true,cancelAtPeriodEnd:
+  true,paidUntilUtc}, access until period end; one-off/PIX -> free plan,
+  15 minutes, paid-until cleared, mode manual, {cancelled:true,
+  cancelAtPeriodEnd:false}; Stripe failure 502 {error} and plan kept.
+  Tests: Stage5Tests.cs (push FCM v1/legacy/APNs-unconfigured, Places
+  paging/dedupe, InsertContact dedupe, pix/verify/cancel + Stripe REST
+  form/parsing).
 
 ## Stage 5B Receptionist calls/bookings/voices/live-token/Twilio
 - Routes: GET /api/tenants/{id}/voices, POST /api/tenants/{id}/live-token,
@@ -248,8 +298,9 @@ helpers not ported, provider role needs token accountTypeId populated
   UY/VE, else search description+unit_label=country. Stripe via REST,
   keys Stripe_Account/Stripe_Webhook_Secret (LegacyConfig fallbacks).
   Webhook is AllowAnonymous (signature only, no Api-Key); bad signature
-  400 {message}. Promotion push sending is still the stage-4A gap:
-  recipients/devices are resolved, nothing is sent yet.
+  400 {message}. Promotion push sending is still not wired (stage 5A wired
+  marketplace order push only): recipients/devices are resolved in the
+  webhook, nothing is sent yet.
 - Checkout (5, Braintree): GET GetClientToken[?customerId=] -> {token} or
   200 "" on any gateway failure (legacy catch); POST Checkout (exchange
   rate openexchangerates base=currency, EUR amount = Amount/100*Rates[EUR],

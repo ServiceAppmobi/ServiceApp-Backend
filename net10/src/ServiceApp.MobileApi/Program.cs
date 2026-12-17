@@ -11,6 +11,10 @@ builder.Services.AddSingleton<IDataverseClientFactory>(sp => sp.GetRequiredServi
 builder.Services.AddSingleton<IDataverseRepository, DataverseRepository>();
 builder.Services.AddHttpClient<SocialAuth>();
 builder.Services.AddHttpClient<MarketplaceGoogle>();
+// Stage 5A push sending (legacy PushNotificationAdapter config keys).
+builder.Services.AddHttpClient<PushNotificationSender>();
+builder.Services.AddSingleton<IPushSender>(sp =>
+    sp.GetRequiredService<PushNotificationSender>());
 // Marketplace core (stage 4A): Dataverse when MicrosoftDynamicsCRM configured.
 builder.Services.AddSingleton<IMarketplaceRepository>(sp =>
     sp.GetRequiredService<LegacyConfig>().HasDynamics
@@ -284,6 +288,33 @@ app.MapPost("/api/tenants/{tenantId}/billing/checkout",
     async (string tenantId, HttpRequest req, LegacyConfig cfg, TokenService tokens,
         BillingService billing) => Billing(await billing.CreateCheckoutAsync(
             tenantId, await CheckoutReq(req), TenantAuth(req, cfg, tokens))));
+// Stage 5A billing pix/verify/cancel (legacy ReceptionistController routes).
+app.MapPost("/api/tenants/{tenantId}/billing/pix",
+    async (string tenantId, HttpRequest req, LegacyConfig cfg, TokenService tokens,
+        BillingService billing) =>
+    {
+        var body = await ReadJsonBody(req);
+        var pixReq = new ReceptionistPixRequest(BodyStr(body, "plan"),
+            BodyStr(body, "payerName"), BodyStr(body, "payerEmail"),
+            BodyStr(body, "taxId"));
+        return Billing(await billing.CreatePixAsync(
+            tenantId, pixReq, TenantAuth(req, cfg, tokens)));
+    });
+app.MapPost("/api/tenants/{tenantId}/billing/verify",
+    async (string tenantId, HttpRequest req, LegacyConfig cfg, TokenService tokens,
+        BillingService billing) =>
+    {
+        var body = await ReadJsonBody(req);
+        var verifyReq = new ReceptionistVerifyPaymentRequest(
+            BodyStr(body, "paymentIntentId"), BodyStr(body, "subscriptionId"),
+            BodyStr(body, "plan"), BodyStr(body, "country"));
+        return Billing(await billing.VerifyPaymentAsync(
+            tenantId, verifyReq, TenantAuth(req, cfg, tokens)));
+    });
+app.MapPost("/api/tenants/{tenantId}/billing/cancel",
+    async (string tenantId, HttpRequest req, LegacyConfig cfg, TokenService tokens,
+        BillingService billing) => Billing(await billing.CancelSubscriptionAsync(
+            tenantId, TenantAuth(req, cfg, tokens))));
 app.MapPost("/api/billing/stripe-webhook", async (HttpRequest req, BillingService billing) =>
 {
     var payload = await new StreamReader(req.Body).ReadToEndAsync();

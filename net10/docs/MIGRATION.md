@@ -64,6 +64,24 @@ stage-3 copy — and verified identical to the legacy catalog. Next: pix/
 verify/cancel, calls/bookings/voices/live-token (402 helper ready),
 parallel-run contract diff before DNS/webhook cutover.
 
+## Stage 5A done (push, Places, billing pix/verify/cancel)
+Push.cs: legacy PushNotificationAdapter contract/config keys (incl.
+apnsEnviroment/apnsCertyficate* spellings) over FCM HTTP v1
+(firebaseAppFilePath service account; googleSenderAuthToken legacy request
+as fallback) and APNs HTTP/2 (.p12), wired into RegisterServiceRequest,
+AcceptOrder, SetOrderOpinion and CloseOrder with the legacy
+{sendPushResult, deviceRegistrations} shape, fail-soft per device.
+MarketplaceGoogle.PlacesAsync + InsertContactsAsync: legacy GetServiceData
+nearby-search/details and InsertContact semantics in GetServiceProviders
+(provided-service entity/save bugs fixed, best-effort side effect).
+Billing pix/verify/cancel ported with legacy bodies/statuses and PI/sub
+verification rules, idempotent PIX activation. Contract tests in
+Stage5Tests.cs. (Integrated with 5B/5C/5D in one merge onto the stage-5C
+head; service-promotion webhook push and Client TestPushing still not
+sent/ported.) Next: parallel-run contract diff (push result shape + live
+FCM/APNs/Places/Stripe verification with real credentials on the server)
+before DNS/webhook cutover.
+
 ## Stage 5B done (Receptionist calls/bookings/voices/live-token/Twilio)
 Voices, live-token (402 gate), voice-preview WAV, calls list/PATCH status,
 bookings list, Twilio voice webhook (signature, TwiML Dial/Hangup/Stream)
@@ -74,15 +92,23 @@ ReceptionistStore with identical routes/JSON/config key names; SQL calls/
 bookings tables keep legacy DDL. Safety divergences documented in
 API-CONTRACT.md (no most-recent-tenant phone fallback, stream tenant
 validated paid/auto before Gemini, idempotent call/booking saves).
-Next: remaining stage-5 parts, parallel-run contract diff, set
-GeminiApiKey + TwilioAuthToken/TwilioAccountSid on the Linux host before
-any Twilio webhook/DNS cutover.
+Next: parallel-run contract diff, set GeminiApiKey +
+TwilioAuthToken/TwilioAccountSid on the Linux host before any Twilio
+webhook/DNS cutover.
 
 ## Stage 5C done (Community/Finance/Payment/Checkout/RealEstate)
 35 legacy actions ported in CommunityFinance.cs + PaymentCheckout.cs
 (Dataverse + SQL user details, Stripe/Braintree/exchange-rate via REST,
 same config key names, contract tests in Stage5CTests.cs). Remaining
-before cutover: push sending (incl. service-promotion webhook), live
-contract diff vs legacy (esp. reconstructed CheckIsAdmin/
-GetUserPackageNarrow, Braintree history shape, dates), Receptionist
-pix/verify/cancel, Account remainder.
+before cutover: service-promotion webhook push sending, live contract
+diff vs legacy (esp. reconstructed CheckIsAdmin/GetUserPackageNarrow,
+Braintree history shape, dates), Account/Register remainder,
+Receptionist push-token/forwarding/calendar-google-url (see
+CONTRACT-DIFF.md).
+
+## Stage 5D done (Linux deploy plan + contract diff)
+DEPLOY-LINUX.md: parallel eu2 host, env key names only, smoke/contract-diff
+order, webhook caution, cutover and rollback (legacy Windows untouched).
+CONTRACT-DIFF.md: coverage vs legacy controllers and cutover blockers,
+updated for the integrated 5A+5B+5C surface. Plan only — nothing deployed,
+no DNS/webhook changed.
