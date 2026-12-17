@@ -23,3 +23,9 @@ Bearer login token, exactly as apps send today.
   /api/Authentication/IsTokenValid -> 204 / 400 code 280; GetUserData legacy UserProfile fields.
 - Tokens opaque, 12 days, no refresh. Legacy OWIN tokens do not validate here:
   cutover needs dual-validation or user re-login.
+
+## Stage 3
+- POST /api/Register/RegisterCustomer, RegisterCustomerInSql, GetLoginExists,
+  CheckVerificationCode (legacy fields/codes 030/031/036/074-100/261-269).
+- Social login really verifies provider tokens, then TokenResponse with
+  firstName/lastName/email/profileImage/locale; unknown email -> 214.

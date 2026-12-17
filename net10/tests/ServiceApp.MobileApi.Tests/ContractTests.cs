@@ -66,3 +66,35 @@ public class Stage2ContractTests
         Assert.True(cfg.HasSql); Assert.True(cfg.HasDynamics); Assert.True(cfg.ValidateApiKey);
     }
 }
+
+public class Stage3ContractTests
+{
+    [Fact] public void LegacyIdentityHashVerifiesAndNewHashIsLegacyFormat() {
+        var hash = LegacyPasswordHasher.Hash("Secret1!");
+        var bytes = Convert.FromBase64String(hash);
+        Assert.Equal(49, bytes.Length); Assert.Equal(0, bytes[0]); // legacy v2 marker
+        Assert.True(LegacyPasswordHasher.Verify(hash, "Secret1!"));
+        Assert.False(LegacyPasswordHasher.Verify(hash, "wrong"));
+        Assert.False(LegacyPasswordHasher.Verify(null, "Secret1!"));
+        Assert.False(LegacyPasswordHasher.Verify("not-base64!!", "Secret1!"));
+    }
+    [Fact] public void RegisterValidationKeepsLegacyCodes() {
+        var ok = new RegisterRequest("pawel1","+34627193784","Secret1!","123456","Pawel","Karolak",
+            "Street","1","12345","City","100000009",null,null,"p@example.com","en",Guid.Empty,null);
+        Assert.Null(ok.Validate());
+        Assert.Equal("074", (ok with { Login = "" }).Validate());
+        Assert.Equal("076", (ok with { Login = "abc" }).Validate());
+        Assert.Equal("078", (ok with { Phone = "abc" }).Validate());
+        Assert.Equal("096", (ok with { Code = "123" }).Validate());
+        Assert.Equal("261", (ok with { Email = "" }).Validate());
+        Assert.Equal("262", (ok with { Email = "nope" }).Validate());
+    }
+    [Fact] public void SocialConfigKeysAreLegacyNames() {
+        var cfg = new LegacyConfig(new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string,string?>{
+                {"GoogleAudience","a,b"},{"FacebookAppId","1"},{"FacebookSecret","s"},
+                {"AppleAudience","com.izarzadca.bepro"}}).Build());
+        Assert.Equal(new[]{"a","b"}, cfg.Audiences("GoogleAudience","GoogleAppId").ToArray());
+        Assert.Single(cfg.FacebookApps());
+    }
+}

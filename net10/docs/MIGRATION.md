@@ -28,3 +28,13 @@ data-layer interfaces (SQL DefaultConnection, Dynamics MicrosoftDynamicsCRM),
 auth/account contract above, contract tests. Next: confirm live CRM connection
 string parameter names, plug SqlClient + Dataverse ServiceClient, Identity
 password-hash compatibility, social verification, register flow.
+
+## Stage 3 done
+Real SqlClient (DefaultConnection: AspNetUsers/AspNetUserDetails/
+ReceptionistTenants, same columns), Dataverse ServiceClient singleton
+(MicrosoftDynamicsCRM connection string unchanged), legacy Identity v2
+password hash verify+write (Core v3 verify), Apple/Google/Facebook
+verification identical to legacy, RegisterCustomer/GetLoginExists/
+RegisterCustomerInSql/CheckVerificationCode with legacy validation codes.
+In-memory repos remain dev/test only when DefaultConnection is absent.
+Next: marketplace core, Receptionist, profile/GetUserData CRM fields.

@@ -1,18 +1,23 @@
 using System.Collections.Concurrent;
 namespace ServiceApp.MobileApi;
-// Stage 2 data-layer skeleton. Same stores as legacy: SQL DefaultConnection
+// Stage 3: real SQL + Dataverse behind these interfaces. Same stores as legacy: SQL DefaultConnection
 // (AspNetUsers/AspNetUserDetails/ReceptionistTenants...) and Dynamics CRM
 // MicrosoftDynamicsCRM (Contact=user, Account=provider company).
 // Real SQL (Microsoft.Data.SqlClient) and Dataverse
 // (Microsoft.PowerPlatform.Dataverse.Client ServiceClient, singleton) plug in
 // behind these interfaces once live connection-string parameter NAMES are
 // confirmed (AuthType etc.) - values stay server-side only.
-public record MobileUser(string UserId, string UserName, string? Email, string AccountTypeId, string? UserIdCrm);
+public record MobileUser(string UserId, string UserName, string? Email, string AccountTypeId, string? UserIdCrm)
+{ public string? PasswordHash { get; init; } public string? FirstName { get; init; } public string? LastName { get; init; } public string? Phone { get; init; } }
 public interface IMobileAccountRepository
 {
     Task<MobileUser?> FindByEmailAsync(string email);
     Task<MobileUser?> FindByUserNameAsync(string userName);
     Task<bool> CheckPasswordAsync(MobileUser user, string password);
+    Task<MobileUser?> FindByIdAsync(string id);
+    Task<bool> EmailExistsAsync(string email);
+    Task<bool> PhoneExistsAsync(string phone);
+    Task<MobileUser> CreateAsync(string login, string password, string? email, string? phone, string crmId);
 }
 public interface ITenantRepository
 {
@@ -21,16 +26,6 @@ public interface ITenantRepository
 }
 public interface IDataverseClientFactory { bool IsConfigured { get; } }
 public interface ISqlConnectionFactory { bool IsConfigured { get; } }
-public class SqlConnectionFactory : ISqlConnectionFactory
-{
-    private readonly LegacyConfig _c; public SqlConnectionFactory(LegacyConfig c) => _c = c;
-    public bool IsConfigured => _c.HasSql;
-}
-public class DataverseClientFactory : IDataverseClientFactory
-{
-    private readonly LegacyConfig _c; public DataverseClientFactory(LegacyConfig c) => _c = c;
-    public bool IsConfigured => _c.HasDynamics;
-}
 // In-memory fallback only (dev/tests). Production must use SQL so tenants and
 // users survive restarts - legacy in-memory fallback lost tenants.
 public class InMemoryAccountRepository : IMobileAccountRepository
@@ -38,6 +33,11 @@ public class InMemoryAccountRepository : IMobileAccountRepository
     public Task<MobileUser?> FindByEmailAsync(string email) => Task.FromResult<MobileUser?>(null);
     public Task<MobileUser?> FindByUserNameAsync(string userName) => Task.FromResult<MobileUser?>(null);
     public Task<bool> CheckPasswordAsync(MobileUser user, string password) => Task.FromResult(false);
+    public Task<MobileUser?> FindByIdAsync(string id) => Task.FromResult<MobileUser?>(null);
+    public Task<bool> EmailExistsAsync(string email) => Task.FromResult(false);
+    public Task<bool> PhoneExistsAsync(string phone) => Task.FromResult(false);
+    public Task<MobileUser> CreateAsync(string login, string password, string? email, string? phone, string crmId)
+        => Task.FromResult(new MobileUser(Guid.NewGuid().ToString(), login, email, "", crmId));
 }
 public record Tenant(string TenantId, string ApiKey, string UserId);
 public class InMemoryTenantRepository : ITenantRepository

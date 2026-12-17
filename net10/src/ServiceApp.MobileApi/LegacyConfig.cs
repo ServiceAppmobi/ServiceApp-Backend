@@ -10,7 +10,7 @@ public class LegacyConfig
         foreach (var n in names)
         {
             var v = _cfg[n] ?? Environment.GetEnvironmentVariable(n);
-            if (!string.IsNullOrWhiteSpace(v) && v != "REPLACE_ON_SERVER") return v;
+            if (!string.IsNullOrWhiteSpace(v) && !v.Contains("REPLACE_ON_SERVER") && !v.Trim().StartsWith("__")) return v;
         }
         return null;
     }
@@ -21,6 +21,19 @@ public class LegacyConfig
     public string? MicrosoftDynamicsCRM => Get("ConnectionStrings:MicrosoftDynamicsCRM", "MicrosoftDynamicsCRM", "CRM_CONNECTION_STRING");
     public string? StripeAccount => Get("Stripe_Account", "Stripe_Secret_Key", "STRIPE_SECRET_KEY");
     public string? StripeWebhookSecret => Get("Stripe_Webhook_Secret", "STRIPE_WEBHOOK_SECRET");
+    public List<string> Audiences(params string[] keys)
+    {
+        var result = new List<string>();
+        foreach (var k in keys) { var v = Get(k); if (v == null) continue;
+            result.AddRange(v.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0)); }
+        return result;
+    }
+    public IEnumerable<(string,string)> FacebookApps()
+    {
+        foreach (var (idKey, secretKey) in new[]{("FacebookAppId","FacebookSecret"),("FacebookWebAppId","FacebookWebAppSecret")})
+        { var id = Get(idKey); var secret = Get(secretKey);
+          if (id != null && secret != null) yield return (id.Trim(), secret); }
+    }
     public bool HasSql => DefaultConnection != null;
     public bool HasDynamics => MicrosoftDynamicsCRM != null;
     // Presence only, for health reporting. Never expose values.

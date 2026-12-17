@@ -4,10 +4,21 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<LegacyConfig>();
 builder.Services.AddSingleton<PlanCatalog>();
 builder.Services.AddSingleton<TokenService>();
-builder.Services.AddSingleton<IMobileAccountRepository, InMemoryAccountRepository>();
-builder.Services.AddSingleton<ITenantRepository, InMemoryTenantRepository>();
-builder.Services.AddSingleton<ISqlConnectionFactory, SqlConnectionFactory>();
-builder.Services.AddSingleton<IDataverseClientFactory, DataverseClientFactory>();
+builder.Services.AddSingleton<SqlConnectionFactory>();
+builder.Services.AddSingleton<ISqlConnectionFactory>(sp => sp.GetRequiredService<SqlConnectionFactory>());
+builder.Services.AddSingleton<DataverseClientFactory>();
+builder.Services.AddSingleton<IDataverseClientFactory>(sp => sp.GetRequiredService<DataverseClientFactory>());
+builder.Services.AddSingleton<IDataverseRepository, DataverseRepository>();
+builder.Services.AddHttpClient<SocialAuth>();
+// Real SQL when DefaultConnection configured (production), in-memory only dev/test.
+builder.Services.AddSingleton<IMobileAccountRepository>(sp =>
+    sp.GetRequiredService<LegacyConfig>().HasSql
+        ? new SqlAccountRepository(sp.GetRequiredService<SqlConnectionFactory>())
+        : new InMemoryAccountRepository());
+builder.Services.AddSingleton<ITenantRepository>(sp =>
+    sp.GetRequiredService<LegacyConfig>().HasSql
+        ? new SqlTenantRepository(sp.GetRequiredService<SqlConnectionFactory>())
+        : new InMemoryTenantRepository());
 var app = builder.Build();
 
 // Legacy: GET /api/Account/healthCheck -> 200 "Hello from the other side!"
@@ -50,17 +61,75 @@ app.MapPost("/Token", async (HttpRequest req, IMobileAccountRepository accounts,
     r["expires_in"] = 1036800; // numeric on raw OWIN shape, string via /api/Account/Token
     return Results.Json(r);
 });
-// Social login: raw JSON string body, no auto-registration. Provider token
-// verification (Apple JWKS/Google tokeninfo/Facebook debug_token) is stage 3;
-// until then fail with the same legacy codes as an invalid token.
-foreach (var (path, code) in new[]{("/api/Account/AppleLogin","608"),("/api/Account/GoogleLogin","510"),("/api/Account/FacebookLogin","610")})
-    app.MapPost(path, async (HttpRequest req, LegacyConfig cfg) =>
+// Social login: raw JSON string body, no auto-registration (legacy).
+foreach (var (path, code, kind) in new[]{("/api/Account/AppleLogin","608","apple"),("/api/Account/GoogleLogin","510","google"),("/api/Account/FacebookLogin","610","facebook")})
+    app.MapPost(path, async (HttpRequest req, LegacyConfig cfg, SocialAuth social, IMobileAccountRepository accounts, TokenService tokens) =>
     {
         if (!Auth.HasAppKey(req, cfg)) return ApiError.ApiKeyUnauthorized();
-        var raw = await new StreamReader(req.Body).ReadToEndAsync();
-        if (string.IsNullOrWhiteSpace(raw) || raw.Trim() == "\"\"") return Results.BadRequest();
-        return ApiError.Bad(code, "Invalid token.");
+        var raw = (await new StreamReader(req.Body).ReadToEndAsync()).Trim().Trim('"');
+        if (string.IsNullOrWhiteSpace(raw)) return Results.BadRequest();
+        var profile = kind switch { "apple" => await social.AppleAsync(raw),
+            "google" => await social.GoogleAsync(raw), _ => await social.FacebookAsync(raw) };
+        if (profile == null) return ApiError.Bad(code, "Invalid token.");
+        var user = await accounts.FindByEmailAsync(profile.Email);
+        if (user == null) return ApiError.Bad("214", "User not found.");
+        return Results.Json(tokens.Response(user.UserId, user.UserName, user.AccountTypeId,
+            profile.FirstName, profile.LastName, profile.Email, profile.Picture, profile.Locale));
     });
+// Registration (legacy RegisterController): customer + login-exists + SQL-only.
+app.MapPost("/api/Register/GetLoginExists", async (HttpRequest req, LegacyConfig cfg, IMobileAccountRepository accounts) =>
+{
+    if (!Auth.HasAppKey(req, cfg)) return ApiError.ApiKeyUnauthorized();
+    JsonElement body; try { body = await JsonSerializer.DeserializeAsync<JsonElement>(req.Body); }
+    catch { return ApiError.Bad("502", "Invalid request."); }
+    var r = RegisterRequest.Parse(body);
+    if (string.IsNullOrEmpty(r.Login)) return ApiError.Bad("108", "Login is required.");
+    if (await accounts.FindByUserNameAsync(r.Login) != null) return ApiError.Bad("036", "Login exists.");
+    if (!string.IsNullOrEmpty(r.Email) && await accounts.EmailExistsAsync(r.Email)) return ApiError.Bad("269", "Email exists.");
+    return Results.NoContent();
+});
+app.MapPost("/api/Register/RegisterCustomer", async (HttpRequest req, LegacyConfig cfg,
+    IMobileAccountRepository accounts, IDataverseRepository crm, TokenService tokens) =>
+{
+    if (!Auth.HasAppKey(req, cfg)) return ApiError.ApiKeyUnauthorized();
+    JsonElement body; try { body = await JsonSerializer.DeserializeAsync<JsonElement>(req.Body); }
+    catch { return ApiError.Bad("502", "Invalid request."); }
+    var r = RegisterRequest.Parse(body);
+    if (r.Validate() is string err) return ApiError.Bad(err, "Validation failed.");
+    if (await accounts.EmailExistsAsync(r.Email!)) return ApiError.Bad("269", "Email exists.");
+    if (await accounts.FindByUserNameAsync(r.Login!) != null) return ApiError.Bad("031", "User exists.");
+    if (!cfg.HasDynamics) return ApiError.Bad("500", "CRM is not configured.");
+    if (string.IsNullOrEmpty(r.Code) || !await crm.VerificationCodeValidAsync(r.Code, consume: true))
+        return ApiError.Bad("030", "Verification code error.");
+    var lang = await crm.OptionSetValueAsync("contact", "new_jezyk",
+        (r.Culture ?? "en").Substring(0, Math.Min(2, (r.Culture ?? "en").Length)).ToUpperInvariant());
+    var contactId = await crm.CreateContactAsync(r, lang);
+    var password = string.IsNullOrEmpty(r.Password) ? Guid.NewGuid().ToString("N") + "Aa1!" : r.Password;
+    var user = await accounts.CreateAsync(r.Login!, password, r.Email, r.Phone, contactId.ToString());
+    return Results.Json(tokens.Response(user.UserId, user.UserName, r.AccountType ?? ""));
+});
+app.MapPost("/api/Register/RegisterCustomerInSql", async (HttpRequest req, LegacyConfig cfg, IMobileAccountRepository accounts) =>
+{
+    if (!Auth.HasAppKey(req, cfg)) return ApiError.ApiKeyUnauthorized();
+    JsonElement body; try { body = await JsonSerializer.DeserializeAsync<JsonElement>(req.Body); }
+    catch { return ApiError.Bad("502", "Invalid request."); }
+    var r = RegisterRequest.Parse(body);
+    if (await accounts.FindByUserNameAsync(r.Login ?? "") != null) return ApiError.Bad("030", "User not registered.");
+    if (!string.IsNullOrEmpty(r.Phone) && await accounts.PhoneExistsAsync(r.Phone))
+        return ApiError.Bad("030", "User with this phone number already exists");
+    var user = await accounts.CreateAsync(r.Login!, r.Password ?? "", r.Email, r.Phone, r.GuidValue ?? "");
+    return Results.Ok(user.UserId);
+});
+app.MapPost("/api/Register/CheckVerificationCode", async (HttpRequest req, LegacyConfig cfg, IDataverseRepository crm) =>
+{
+    if (!Auth.HasAppKey(req, cfg)) return ApiError.ApiKeyUnauthorized();
+    JsonElement body; try { body = await JsonSerializer.DeserializeAsync<JsonElement>(req.Body); }
+    catch { return ApiError.Bad("502", "Invalid request."); }
+    var code = body.TryGetProperty("Code", out var v) ? v.GetString() : body.TryGetProperty("code", out var v2) ? v2.GetString() : null;
+    if (string.IsNullOrEmpty(code)) return ApiError.Bad("006", "Invalid code.");
+    return await crm.VerificationCodeValidAsync(code, consume: false)
+        ? Results.NoContent() : ApiError.Bad("006", "Invalid code.");
+});
 app.MapGet("/api/Account/TokenTest", (HttpRequest req, LegacyConfig cfg, TokenService tokens) =>
     !Auth.HasAppKey(req, cfg) ? ApiError.ApiKeyUnauthorized()
     : tokens.Validate(Auth.Bearer(req)) != null ? Results.Ok(true) : ApiError.TokenUnauthorized());
