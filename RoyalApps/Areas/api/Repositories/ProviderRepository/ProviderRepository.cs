@@ -1,4 +1,5 @@
-﻿using iZarzadca.Libs.Extensions;
+﻿using/**/ErrorMessage=RoyalApps.Areas.api.Models.PaymentModel.ErrorMessage;
+using iZarzadca.Libs.Extensions;
 using LinqKit;
 using Microsoft.Xrm.Client;
 using Microsoft.Xrm.Client.Services;
