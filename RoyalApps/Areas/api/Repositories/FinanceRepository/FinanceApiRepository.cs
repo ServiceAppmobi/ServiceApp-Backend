@@ -59,7 +59,7 @@ namespace RoyalApps.Areas.API.Repostories
         /// Primary relation: contact.new_lokal. Fallback: an apartment
         /// (new_lokal) naming the contact as tenant/owner
         /// (new_najemca1 / new_wasciciel / new_wlasciciel2 /
-        /// new_wlasciciel3), same relations as
+        /// new_wasciciel3), same relations as
         /// AccountRepository.GetApartmentsInfo.
         /// </summary>
         private static new_lokal ResolveApartment(Contact contact, XrmServiceContext svcContext)
@@ -78,7 +78,7 @@ namespace RoyalApps.Areas.API.Repostories
                 .Where(l => l.new_Najemca1.Id == contactId
                         || (l.new_wasciciel != null && l.new_wasciciel.Id == contactId)
                         || (l.new_wlasciciel2 != null && l.new_wlasciciel2.Id == contactId)
-                        || (l.new_wlasciciel3 != null && l.new_wlasciciel3.Id == contactId))
+                        || (l.new_wasciciel3 != null && l.new_wasciciel3.Id == contactId))
                 .OrderBy(l => l.new_name)
                 .FirstOrDefault();
         }
