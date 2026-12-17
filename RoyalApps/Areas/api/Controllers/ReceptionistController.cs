@@ -1511,6 +1511,10 @@ namespace RoyalApps.Areas.api.Controllers
             // Subscription invoice PaymentIntents have no tenant metadata and are
             // handled by invoice.paid instead, so they are ignored here.
             var meta = pi["metadata"] as JObject;
+            // Presupuesto document payments (purpose=presupuesto) are
+            // confirmed synchronously via /api/Presupuesto/ConfirmPayment
+            // and must never touch Receptionist tenant state.
+            if (meta != null && string.Equals((string)meta["purpose"], "presupuesto", StringComparison.OrdinalIgnoreCase)) return;
             if (meta == null || meta["tenant_id"] == null || meta["plan_id"] == null) return;
             var tenant = ReceptionistStore.Instance.GetTenant((string)meta["tenant_id"]);
             var country = meta["country"] != null ? (string)meta["country"] : "BR";
