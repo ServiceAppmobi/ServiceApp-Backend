@@ -38,9 +38,6 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         /// <param name="request"></param>
         ResponseModel CreatePromotionPaymentIntent(string stripeCustomerid, Guid providerUserId, SendServicePromotionRequest request);
 
-        /// <summary>Create a Brazil/BRL PIX PaymentIntent for a service promotion. Notifications remain webhook-gated.</summary>
-        ResponseModel CreatePromotionPixPaymentIntent(string stripeCustomerId, Guid providerUserId, SendServicePromotionRequest request);
-
         /// <summary>
         /// Handle a Stripe webhook event. When it is a confirmed service promotion payment,
         /// sends the "ServicePromotion" push notification to the nearest potential clients.
