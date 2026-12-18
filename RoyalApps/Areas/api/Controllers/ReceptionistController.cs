@@ -1362,22 +1362,7 @@ namespace RoyalApps.Areas.api.Controllers
 
         private static string GetReceptionistStripeWebhookSecret()
         {
-            string[] names =
-            {
-                "Receptionist_Stripe_Webhook_Secret",
-                "RECEPTIONIST_STRIPE_WEBHOOK_SECRET",
-                "Stripe_Webhook_Secret",
-                "STRIPE_WEBHOOK_SECRET"
-            };
-            foreach (var name in names)
-            {
-                var value = ConfigurationManager.AppSettings[name];
-                if (string.IsNullOrWhiteSpace(value) || value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0 || value.Trim().StartsWith("__", StringComparison.Ordinal))
-                    value = Environment.GetEnvironmentVariable(name);
-                if (!string.IsNullOrWhiteSpace(value) && value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) < 0 && !value.Trim().StartsWith("__", StringComparison.Ordinal))
-                    return value.Trim();
-            }
-            return string.Empty;
+            return RoyalApps.Areas.api.Helpers.CommonHelper.GetReceptionistStripeWebhookSecret();
         }
 
         [HttpPost]
