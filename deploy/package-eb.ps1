@@ -50,11 +50,11 @@ foreach ($item in @($config.configuration.connectionStrings.add)) {
   if ([string]::IsNullOrWhiteSpace($item.connectionString)) { throw "Empty connection string: $($item.name)" }
 }
 # All keys constructors / features require must exist; secrets must be non-empty.
-foreach ($key in @("Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey","EmailSenderPassword","googleSenderAuthToken","googleSenderId","apnsEnviroment","apnsCertyficateFilePath","apnsCertyficatePassword","firebaseAppFilePath")) {
+foreach ($key in @("Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey","ResendApiKey","googleSenderAuthToken","googleSenderId","apnsEnviroment","apnsCertyficateFilePath","apnsCertyficatePassword","firebaseAppFilePath")) {
   $setting = @($config.configuration.appSettings.add | Where-Object { $_.key -eq $key })[0]
   if ($null -eq $setting) { throw "Missing appSetting in Web.config: $key" }
 }
-foreach ($key in @("Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey","EmailSenderPassword")) {
+foreach ($key in @("Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey","ResendApiKey")) {
   $setting = @($config.configuration.appSettings.add | Where-Object { $_.key -eq $key })[0]
   if ($null -eq $setting -or [string]::IsNullOrWhiteSpace($setting.value)) { throw "Empty appSetting: $key - GitHub secret not injected" }
 }
