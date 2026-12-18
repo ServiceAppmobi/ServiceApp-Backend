@@ -14,11 +14,10 @@ were empty because GitHub secrets are empty/missing. Constructors
 
 ## Empty/missing GitHub secrets (names only, from artifact evidence)
 Artifact appSettings length 0: `Stripe_Account`, `Stripe_Webhook_Secret`, `GoogleAPIkey`,
-`TwilioAuthToken`, `GeminiApiKey`, `EmailSenderPassword*`.
+`TwilioAuthToken`, `GeminiApiKey`, `ResendApiKey`.
 => GitHub Secrets to set/check (ServiceApp-Backend → Settings → Secrets and variables → Actions):
 `SQL_CONNECTION_STRING`, `CRM_CONNECTION_STRING`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-`GOOGLE_MAPS_KEY`, `TWILIO_AUTH_TOKEN`, `GEMINI_API_KEY`, `EMAIL_SENDER_PASSWORD`,
-`EMAIL_SENDER_PASSWORD_LEGACY`, `EMAIL_SENDER_PASSWORD_LEGACY2`.
+`GOOGLE_MAPS_KEY`, `TWILIO_AUTH_TOKEN`, `GEMINI_API_KEY`, `RESEND_API_KEY`.
 Pawel enters values there himself; never in chat.
 
 ## Missing files in package
@@ -92,3 +91,11 @@ Only then consider disabling public TestFlight link.
 3. Workflow one-line edit + workflow_dispatch run (browser; parent agent can do edit,
    Pawel may need to click Run workflow).
 4. Firebase/APNS files if not recoverable from live instance.
+
+
+## Email provider migration — ServiceApp.mobi / Resend
+All backend transactional email is sent through the Resend API using the verified
+ServiceApp domain. Sender: `ServiceApp <notifications@serviceapp.mobi>`.
+The backend Actions secret `RESEND_API_KEY` must be configured in this repository.
+Legacy SMTP passwords and the former IZarzadca/property-platform sender accounts are
+not required. Do not copy SMTP credentials into Web.config or the repository.
