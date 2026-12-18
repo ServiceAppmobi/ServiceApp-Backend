@@ -299,7 +299,9 @@ namespace RoyalApps.Areas.api.Receptionist
 
         public static string DefaultTwilioNumber()
         {
-            var num = ConfigurationManager.AppSettings["TwilioPhoneNumber"];
+            var num = Environment.GetEnvironmentVariable("Integrations__Twilio__FromPhoneNumber");
+            if (string.IsNullOrWhiteSpace(num)) num = Environment.GetEnvironmentVariable("TWILIO_PHONE_NUMBER");
+            if (string.IsNullOrWhiteSpace(num)) num = ConfigurationManager.AppSettings["TwilioPhoneNumber"];
             return string.IsNullOrWhiteSpace(num) ? "+19546338254" : num.Trim();
         }
 

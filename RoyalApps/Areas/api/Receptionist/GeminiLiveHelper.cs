@@ -81,7 +81,7 @@ namespace RoyalApps.Areas.api.Receptionist
             sb.AppendLine("VOICE & DELIVERY RULES:");
             sb.AppendLine("- Speak naturally like a real friendly human receptionist, never robotic or overly formal.");
             sb.AppendLine("- Keep every reply concise (1 to 2 short sentences) so the phone conversation flows smoothly.");
-            sb.AppendLine("- Automatically match the caller's language (Portuguese, Spanish, English, or Polish).");
+            sb.AppendLine("- Automatically detect and speak the caller's language. Supported languages include French, Portuguese, Spanish, English, Polish, German, Italian, and Dutch.");
             sb.AppendLine("- Use natural conversational phrasing, brief acknowledgements (e.g. 'Claro', 'Of course', 'Oczywiście'), and never read out bullet points or markdown.");
             sb.AppendLine("- If the caller interrupts you, stop immediately and respond to what they just said.");
             sb.AppendLine();
