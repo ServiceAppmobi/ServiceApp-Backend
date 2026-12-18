@@ -179,61 +179,6 @@ namespace RoyalApps.Areas.api.Controllers
         }
 
         /// <summary>
-        /// Begin a Brazil service promotion using a one-time PIX payment.
-        /// The client must display the returned QR/code and wait for Stripe's signed
-        /// payment_intent.succeeded webhook before treating the promotion as active.
-        /// </summary>
-        [HttpPost]
-        [Multilanguage]
-        [ApiAuthorize(AccountType.ServiceProvider)]
-        [SwaggerResponse(HttpStatusCode.OK, null, typeof(PaymentIntentResponse))]
-        [SwaggerResponse(HttpStatusCode.BadRequest, null, typeof(API.Models.ErrorMessage))]
-        [SwaggerResponse(HttpStatusCode.Unauthorized, null, typeof(API.Models.ErrorMessage))]
-        [Route("create-promotion-pix-payment-intent")]
-        public IHttpActionResult CreatePromotionPixPaymentIntent(SendServicePromotionRequest request)
-        {
-            var validationError = SendServicePromotionRequest.IsValid(request);
-            if (!string.IsNullOrEmpty(validationError))
-                return BadRequest(validationError);
-
-            var userDetails = homeApiRepository.LoggedUserDetails(UserId);
-            if (userDetails == null)
-                return BadRequestApiResponse(CommonConsts.E515);
-
-            var ephemeralKey = paymentRepository.GetEphemeralKey(userDetails.StripeCustomerId).data;
-            var paymentResult = paymentRepository.CreatePromotionPixPaymentIntent(
-                userDetails.StripeCustomerId, new Guid(userDetails.useridcrm), request);
-            if (paymentResult.status == CommonConsts.ERROR || paymentResult.data == null)
-                return BadRequest(paymentResult.message ?? "Unable to create promotion PIX payment intent.");
-
-            var paymentData = paymentResult.data as PromotionPaymentIntentData;
-            if (paymentData?.PaymentIntent == null)
-                return BadRequest("Unable to create promotion PIX payment intent.");
-
-            var response = new PaymentIntentResponse
-            {
-                ClientSecret = paymentData.PaymentIntent.ClientSecret,
-                EphemeralKey = ephemeralKey.ToString(),
-                CustomerId = userDetails.StripeCustomerId,
-                Amount = paymentData.Amount,
-                Currency = paymentData.Currency,
-                ProductId = paymentData.ProductId,
-                PriceId = paymentData.PriceId
-            };
-
-            return Ok(new
-            {
-                response,
-                paymentIntentId = paymentData.PaymentIntent.Id,
-                pixCode = paymentData.PixCode,
-                qrImageUrl = paymentData.QrImageUrl,
-                pixExpiresAt = paymentData.PixExpiresAt,
-                recipientsCount = paymentData.RecipientsCount,
-                validUntil = paymentData.ValidUntil
-            });
-        }
-
-        /// <summary>
         /// Stripe webhook endpoint. Verifies the event signature and, for confirmed service promotion payments,
         /// triggers the "ServicePromotion" push notification to the nearest potential clients.
         /// </summary>
