@@ -15,3 +15,9 @@ to construct the public HTTPS webhook and WSS Media Streams URLs.
 Do not deploy the full mobile API just to install the Receptionist add-on. The
 minimal add-on consists of ServiceApp.Receptionist.dll in bin/ and
 TwilioMediaStreamHandler.ashx under Areas/api/Receptionist/.
+
+
+IIS deployment prerequisites (existing WebService):
+- Deploy to the active IIS site's physical path (currently `C:\\staging`), not the inactive legacy `C:\\inetpub\\wwwroot` copy.
+- Keep `system.webServer/webSocket enabled="true"` in Web.config and install the Windows Server IIS WebSocket Protocol feature (`Web-WebSockets`).
+- Install only `ServiceApp.Receptionist.dll` into `bin/` and `TwilioMediaStreamHandler.ashx` into `Areas/api/Receptionist/`; do not replace the full Web.config or the rest of the application.
