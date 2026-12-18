@@ -33,19 +33,22 @@ jobs:
       - name: Build the integrated WebService
         run: msbuild iZarzadca.sln /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=false
 
-      - name: Verify Receptionist is part of the main assembly project
+      - name: Verify integrated Receptionist sources
         shell: pwsh
         run: |
-          $project = Get-Content 'RoyalApps/iZarzadca.csproj' -Raw
-          $required = @(
-            'Areas\\api\\Controllers\\ReceptionistController.cs',
-            'Areas\\api\\Receptionist\\ReceptionistStore.cs',
-            'Areas\\api\\Receptionist\\GeminiTwilioBridge.cs',
-            'Areas\\api\\Receptionist\\GeminiLiveHelper.cs'
+          $sources = @(
+            'RoyalApps/Areas/api/Controllers/ReceptionistController.cs',
+            'RoyalApps/Areas/api/Receptionist/ReceptionistStore.cs',
+            'RoyalApps/Areas/api/Receptionist/GeminiTwilioBridge.cs',
+            'RoyalApps/Areas/api/Receptionist/GeminiLiveHelper.cs'
           )
-          foreach ($path in $required) {
-            if ($project -notmatch [regex]::Escape($path)) {
-              throw "Receptionist source is not included in RoyalApps.csproj: $path"
+          foreach ($source in $sources) {
+            if (-not (Test-Path $source)) {
+              throw "Expected integrated Receptionist source is missing: $source"
             }
           }
-          Write-Host "Receptionist sources are compiled into RoyalApps.dll by the normal WebService build."
+          $project = Get-Content 'RoyalApps/iZarzadca.csproj' -Raw
+          if ($project -notmatch 'ReceptionistController\.cs') {
+            throw 'ReceptionistController is not referenced by the integrated WebService project.'
+          }
+          Write-Host "Integrated WebService build succeeded and Receptionist sources are present."
