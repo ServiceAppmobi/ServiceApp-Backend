@@ -14,8 +14,6 @@ using RoyalApps.Areas.api.Models.CreditCardModel;
 using Microsoft.Xrm.Sdk.Messages;
 using Microsoft.Xrm.Sdk.Metadata;
 using System.Collections.Generic;
-using System.Net.Mail;
-using System.Net.Mime;
 using NHibernate;
 using RoyalApps.Areas.api.Helpers;
 using RoyalApps.Areas.api.Models.ResponseModel;
@@ -32,6 +30,7 @@ using System.Security.Principal;
 using RoyalApps.Areas.api.Models.CalendarModel;
 using System.Data.Entity;
 using System.Configuration;
+using RoyalApps.Helpers;
 
 namespace RoyalApps.Areas.api.Repositories.INotificationsRepository
 {
@@ -551,15 +550,7 @@ namespace RoyalApps.Areas.api.Repositories.INotificationsRepository
 
         void SendMail(string toEmail, string subject, string body)
         {
-            MailMessage msg = new MailMessage { IsBodyHtml = true, Subject = subject};
-            msg.From = new MailAddress("noreplyloadrpm@gmail.com");
-            msg.To.Add(new MailAddress(toEmail));
-            msg.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(body, null, MediaTypeNames.Text.Html));
-            SmtpClient smtpClient = new SmtpClient("smtp.gmail.com", Convert.ToInt32(587));
-            System.Net.NetworkCredential credentials = new System.Net.NetworkCredential("noreplyloadrpm@gmail.com", ConfigurationManager.AppSettings["EmailSenderPassword"]);
-            smtpClient.Credentials = credentials;
-            smtpClient.EnableSsl = true;
-            smtpClient.Send(msg);
+            EmailHelper.SendEmail(toEmail, subject, body, true);
         }
 
 
