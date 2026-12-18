@@ -20,6 +20,32 @@ namespace RoyalApps.Areas.api.Receptionist
         private static readonly Logger Log = LogManager.GetCurrentClassLogger();
         public static readonly ReceptionistStore Instance = new ReceptionistStore();
 
+        // Shared signing-secret lookup used by the full WebService and by the
+        // standalone Receptionist add-on build. Empty/placeholder values are
+        // never accepted as signing keys.
+        public static string GetStripeWebhookSecret(bool receptionist)
+        {
+            var names = receptionist
+                ? new[] { "Receptionist_Stripe_Webhook_Secret", "RECEPTIONIST_STRIPE_WEBHOOK_SECRET",
+                    "Stripe_Webhook_Secret", "STRIPE_WEBHOOK_SECRET", "PromotionWebhookSigningSecretLive" }
+                : new[] { "Stripe_Webhook_Secret", "STRIPE_WEBHOOK_SECRET", "PromotionWebhookSigningSecretLive" };
+
+            foreach (var name in names)
+            {
+                var value = ConfigurationManager.AppSettings[name];
+                if (string.IsNullOrWhiteSpace(value)
+                    || value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0
+                    || value.Trim().StartsWith("__", StringComparison.Ordinal))
+                    value = Environment.GetEnvironmentVariable(name);
+
+                if (!string.IsNullOrWhiteSpace(value)
+                    && value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) < 0
+                    && !value.Trim().StartsWith("__", StringComparison.Ordinal))
+                    return value.Trim();
+            }
+            return string.Empty;
+        }
+
         private readonly object _schemaLock = new object();
         private bool _schemaEnsured;
         private bool _sqlAvailable;
