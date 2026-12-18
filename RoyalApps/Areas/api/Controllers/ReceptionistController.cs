@@ -441,16 +441,20 @@ namespace RoyalApps.Areas.api.Controllers
         {
             var httpRequest = HttpContext.Current != null ? HttpContext.Current.Request : null;
             var forwardedHost = httpRequest != null ? httpRequest.Headers["X-Forwarded-Host"] : null;
-            var forwardedProto = httpRequest != null ? httpRequest.Headers["X-Forwarded-Proto"] : null;
+            // AWS terminates TLS at the load balancer. Public callbacks and
+            // Twilio Media Streams must always use the externally reachable
+            // HTTPS host, regardless of the internal IIS request scheme.
             if (!string.IsNullOrWhiteSpace(forwardedHost))
-            {
-                var scheme = string.IsNullOrWhiteSpace(forwardedProto) ? "https" : forwardedProto.Trim();
-                return scheme + "://" + forwardedHost.Trim().TrimEnd('/');
-            }
+                return "https://" + forwardedHost.Split(',')[0].Trim().TrimEnd('/');
 
             var host = ConfigurationManager.AppSettings["HostUrl"];
             if (IsPlaceholder(host)) host = Environment.GetEnvironmentVariable("HOST_URL");
-            if (!IsPlaceholder(host)) return host.TrimEnd('/');
+            if (!IsPlaceholder(host))
+            {
+                Uri configured;
+                if (Uri.TryCreate(host.Trim(), UriKind.Absolute, out configured))
+                    return "https://" + configured.Authority;
+            }
 
             if (Request != null && Request.RequestUri != null)
             {
@@ -1592,14 +1596,24 @@ namespace RoyalApps.Areas.api.Controllers
                 candidates.Add("http://" + uri.Authority + uri.PathAndQuery);
             }
             var httpRequest = HttpContext.Current != null ? HttpContext.Current.Request : null;
-            if (httpRequest != null)
+            if (httpRequest != null && uri != null)
             {
                 var forwardedHost = httpRequest.Headers["X-Forwarded-Host"];
-                var forwardedProto = httpRequest.Headers["X-Forwarded-Proto"] ?? "https";
-                if (!string.IsNullOrWhiteSpace(forwardedHost) && uri != null)
-                    candidates.Add(forwardedProto + "://" + forwardedHost + uri.PathAndQuery);
+                if (!string.IsNullOrWhiteSpace(forwardedHost))
+                    candidates.Add("https://" + forwardedHost.Split(',')[0].Trim() + uri.PathAndQuery);
+
+                // Keep HostUrl as an independent candidate. The forwarded
+                // host can differ from the URL configured in Twilio.
+                var configuredHost = ConfigurationManager.AppSettings["HostUrl"];
+                if (IsPlaceholder(configuredHost))
+                    configuredHost = Environment.GetEnvironmentVariable("HOST_URL");
+                Uri configuredUri;
+                if (!IsPlaceholder(configuredHost)
+                    && Uri.TryCreate(configuredHost.Trim(), UriKind.Absolute, out configuredUri))
+                    candidates.Add("https://" + configuredUri.Authority + uri.PathAndQuery);
+
                 var publicBaseUrl = GetPublicHostBaseUrl();
-                if (!string.IsNullOrWhiteSpace(publicBaseUrl) && uri != null)
+                if (!string.IsNullOrWhiteSpace(publicBaseUrl))
                     candidates.Add(publicBaseUrl.TrimEnd('/') + uri.PathAndQuery);
             }
 
@@ -1663,8 +1677,8 @@ namespace RoyalApps.Areas.api.Controllers
 
             var publicBaseUrl = GetPublicHostBaseUrl();
             var publicUri = new Uri(publicBaseUrl);
-            var wsScheme = string.Equals(publicUri.Scheme, "http", StringComparison.OrdinalIgnoreCase) ? "ws" : "wss";
-            var streamUrl = wsScheme + "://" + publicUri.Authority + "/Areas/api/Receptionist/TwilioMediaStreamHandler.ashx";
+            // Twilio Media Streams requires secure WebSockets (wss://).
+            var streamUrl = "wss://" + publicUri.Authority + "/Areas/api/Receptionist/TwilioMediaStreamHandler.ashx";
 
             var twiml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
                 + "<Response>"
