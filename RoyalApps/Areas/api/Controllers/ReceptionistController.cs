@@ -1233,10 +1233,6 @@ namespace RoyalApps.Areas.api.Controllers
                         return BadRequest("An existing subscription is already linked to this Receptionist. Manage or cancel it before enrolling Pix Automático.");
                 }
 
-                tenant.Country = "BR";
-                tenant.Region = plan.Region;
-                ReceptionistStore.Instance.SaveTenant(tenant);
-
                 var sessionOptions = new SessionCreateOptions
                 {
                     Customer = customerId,
@@ -1263,9 +1259,12 @@ namespace RoyalApps.Areas.api.Controllers
                 sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][currency]", "brl");
                 sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][payment_schedule]", "monthly");
                 sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][reference]", "ServiceApp Receptionist " + plan.Id);
-                sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][start_date]", DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd"));
+                sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][start_date]", DateTime.UtcNow.AddDays(4).ToString("yyyy-MM-dd"));
 
                 var session = new SessionService().Create(sessionOptions);
+                tenant.Country = "BR";
+                tenant.Region = plan.Region;
+                ReceptionistStore.Instance.SaveTenant(tenant);
                 var checkoutUrl = session.RawJObject != null && session.RawJObject["url"] != null
                     ? session.RawJObject["url"].ToString()
                     : ("https://checkout.stripe.com/pay/" + session.Id);
