@@ -1360,12 +1360,32 @@ namespace RoyalApps.Areas.api.Controllers
             return Ok(new { cancelled = true, cancelAtPeriodEnd = false });
         }
 
+        private static string GetReceptionistStripeWebhookSecret()
+        {
+            string[] names =
+            {
+                "Receptionist_Stripe_Webhook_Secret",
+                "RECEPTIONIST_STRIPE_WEBHOOK_SECRET",
+                "Stripe_Webhook_Secret",
+                "STRIPE_WEBHOOK_SECRET"
+            };
+            foreach (var name in names)
+            {
+                var value = ConfigurationManager.AppSettings[name];
+                if (string.IsNullOrWhiteSpace(value) || value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0 || value.Trim().StartsWith("__", StringComparison.Ordinal))
+                    value = Environment.GetEnvironmentVariable(name);
+                if (!string.IsNullOrWhiteSpace(value) && value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) < 0 && !value.Trim().StartsWith("__", StringComparison.Ordinal))
+                    return value.Trim();
+            }
+            return string.Empty;
+        }
+
         [HttpPost]
         [AllowAnonymous]
         [Route("api/billing/stripe-webhook")]
         public IHttpActionResult StripeWebhook()
         {
-            var secret = RoyalApps.Areas.api.Helpers.CommonHelper.GetReceptionistStripeWebhookSecret();
+            var secret = GetReceptionistStripeWebhookSecret();
             if (string.IsNullOrWhiteSpace(secret))
                 return Content(HttpStatusCode.ServiceUnavailable, new { error = "webhook_secret_not_configured" });
             var json = Request.Content.ReadAsStringAsync().Result;
