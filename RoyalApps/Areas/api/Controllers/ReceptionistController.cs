@@ -1198,6 +1198,94 @@ namespace RoyalApps.Areas.api.Controllers
             }
         }
 
+        // Pix Automático: hosted subscription enrollment that creates a recurring
+        // bank mandate. This is deliberately separate from the legacy one-month
+        // PIX PaymentIntent route below.
+        [HttpPost]
+        [Route("api/tenants/{tenantId}/billing/pix-automatico")]
+        public IHttpActionResult CreatePixAutomaticoCheckout(string tenantId, [FromBody] ReceptionistCheckoutRequest req)
+        {
+            var tenant = AuthorizeTenant(tenantId);
+            if (tenant == null) return TenantUnauthorized();
+
+            var country = ResolveCountry(tenant, req != null ? req.Country : null);
+            if (!string.Equals(country, "BR", StringComparison.OrdinalIgnoreCase))
+                return BadRequest("Pix Automático is available only for Brazil.");
+            var plan = ReceptionistStore.FindPlan(req != null ? req.Plan : null, "BR");
+            if (plan == null || !string.Equals(plan.Currency, "BRL", StringComparison.OrdinalIgnoreCase))
+                return BadRequest("Invalid Brazil subscription plan.");
+
+            try
+            {
+                StripeConfiguration.ApiKey = GetStripeKey();
+                var customerId = EnsureStripeCustomer(tenant, req != null ? req.Email : null);
+
+                // Do not silently create a second subscription or replace the
+                // payment method on an existing live subscription.
+                if (!string.IsNullOrWhiteSpace(tenant.StripeSubscriptionId)
+                    && tenant.StripeSubscriptionId.StartsWith("sub_", StringComparison.Ordinal))
+                {
+                    Subscription existing = null;
+                    try { existing = new SubscriptionService().Get(tenant.StripeSubscriptionId); }
+                    catch (StripeException) { existing = null; }
+                    if (existing != null && existing.Status != "canceled"
+                        && existing.Status != "incomplete_expired")
+                        return BadRequest("An existing subscription is already linked to this Receptionist. Manage or cancel it before enrolling Pix Automático.");
+                }
+
+                tenant.Country = "BR";
+                tenant.Region = plan.Region;
+                ReceptionistStore.Instance.SaveTenant(tenant);
+
+                var sessionOptions = new SessionCreateOptions
+                {
+                    Customer = customerId,
+                    Mode = "subscription",
+                    PaymentMethodTypes = new List<string> { "pix" },
+                    Metadata = BillingMetadata(tenant, plan, "BR"),
+                    SubscriptionData = new SessionSubscriptionDataOptions
+                    {
+                        Metadata = BillingMetadata(tenant, plan, "BR")
+                    },
+                    SuccessUrl = "serviceapp://billing-success?plan=" + Uri.EscapeDataString(plan.Id) + "&payment_method=pix_automatico",
+                    CancelUrl = "serviceapp://receptionist",
+                    LineItems = new List<SessionLineItemOptions>
+                    {
+                        new SessionLineItemOptions { Quantity = 1, Price = plan.StripePriceId }
+                    }
+                };
+
+                // Stripe Pix Automático requires a customer-authorized mandate.
+                // The amount is the fixed monthly BRL plan amount; the start
+                // date follows Stripe's minimum three-day lead time.
+                sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][amount]", plan.AmountMinor);
+                sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][amount_type]", "fixed");
+                sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][currency]", "brl");
+                sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][payment_schedule]", "monthly");
+                sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][reference]", "ServiceApp Receptionist " + plan.Id);
+                sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][start_date]", DateTime.UtcNow.AddDays(3).ToString("yyyy-MM-dd"));
+
+                var session = new SessionService().Create(sessionOptions);
+                var checkoutUrl = session.RawJObject != null && session.RawJObject["url"] != null
+                    ? session.RawJObject["url"].ToString()
+                    : ("https://checkout.stripe.com/pay/" + session.Id);
+                return Ok(new
+                {
+                    url = checkoutUrl,
+                    paymentMethod = "pix_automatico",
+                    plan = plan.Id,
+                    currency = "BRL",
+                    amount = plan.Amount,
+                    subscriptionBilling = "monthly"
+                });
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "CreatePixAutomaticoCheckout failed.");
+                return Content(HttpStatusCode.BadGateway, new { error = ex.Message });
+            }
+        }
+
         // PIX (Brazil only): a PIX PaymentIntent cannot auto-renew, so this pays
         // for ONE month manually. Card subscription is the auto-renewing route.
         [HttpPost]
