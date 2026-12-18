@@ -378,6 +378,14 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
             if (request == null)
                 return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
                     message: "A promotion request is required.");
+            if (string.IsNullOrWhiteSpace(request.TaxId))
+                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                    message: "Brazilian CPF/CNPJ is required for PIX.");
+
+            var taxId = new string(request.TaxId.Where(char.IsDigit).ToArray());
+            if (taxId.Length != 11 && taxId.Length != 14)
+                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                    message: "A valid Brazilian CPF/CNPJ is required for PIX.");
 
             var connection = Connection;
             using (var proxy = new OrganizationService(connection))
@@ -433,6 +441,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                     !string.IsNullOrWhiteSpace(request.PayerName) ? request.PayerName.Trim() : "ServiceApp User");
                 if (!string.IsNullOrWhiteSpace(request.PayerEmail))
                     options.AddExtraParam("payment_method_data[billing_details][email]", request.PayerEmail.Trim());
+                options.AddExtraParam("payment_method_data[billing_details][tax_id]", taxId);
 
                 var paymentIntent = new PaymentIntentService().Create(options);
                 var nextAction = paymentIntent.RawJObject != null
@@ -857,8 +866,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                     ["order_id"] = orderId.ToString(),
                     ["provider_id"] = providerUserId.ToString(),
                     ["country"] = countryName,
-                    ["method"] = "pix",
-                    ["tax_id"] = taxId ?? string.Empty
+                    ["method"] = "pix"
                 }
             };
             options.AddExtraParam("payment_method_data[type]", "pix");
@@ -866,6 +874,8 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                 !string.IsNullOrWhiteSpace(payerName) ? payerName : "ServiceApp User");
             if (!string.IsNullOrWhiteSpace(payerEmail))
                 options.AddExtraParam("payment_method_data[billing_details][email]", payerEmail);
+            if (!string.IsNullOrWhiteSpace(taxId))
+                options.AddExtraParam("payment_method_data[billing_details][tax_id]", new string(taxId.Where(char.IsDigit).ToArray()));
 
             var paymentIntent = new PaymentIntentService().Create(options);
 
