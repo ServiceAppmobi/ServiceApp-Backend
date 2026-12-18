@@ -1380,8 +1380,8 @@ namespace RoyalApps.Areas.api.Controllers
         [Route("api/billing/stripe-webhook")]
         public IHttpActionResult StripeWebhook()
         {
-            var secret = ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
-            if (string.IsNullOrWhiteSpace(secret) || secret.StartsWith("__"))
+            var secret = ReceptionistStore.GetStripeWebhookSecret(true);
+            if (string.IsNullOrWhiteSpace(secret))
                 return Content(HttpStatusCode.ServiceUnavailable, new { error = "webhook_secret_not_configured" });
             var json = Request.Content.ReadAsStringAsync().Result;
             IEnumerable<string> sigVals;

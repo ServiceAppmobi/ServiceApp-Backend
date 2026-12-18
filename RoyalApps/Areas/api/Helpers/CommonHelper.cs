@@ -97,8 +97,13 @@ namespace RoyalApps.Areas.api.Helpers
 
 
         public static string GetStripeWebhookSecret()
-        {            
-            return ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
+        {
+            return RoyalApps.Areas.api.Receptionist.ReceptionistStore.GetStripeWebhookSecret(false);
+        }
+
+        public static string GetReceptionistStripeWebhookSecret()
+        {
+            return RoyalApps.Areas.api.Receptionist.ReceptionistStore.GetStripeWebhookSecret(true);
         }
 
     }  
