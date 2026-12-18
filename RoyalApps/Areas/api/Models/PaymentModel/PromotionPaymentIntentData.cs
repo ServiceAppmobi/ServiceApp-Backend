@@ -16,5 +16,14 @@ namespace RoyalApps.Areas.api.Models.PaymentModel
         /// Expiry (UTC) of the promotion notifications sent to recipients
         /// </summary>
         public DateTime ValidUntil { get; set; }
+
+        /// <summary>Copy-and-paste PIX payload returned by Stripe for Brazil PIX payments.</summary>
+        public string PixCode { get; set; }
+
+        /// <summary>Hosted PIX QR image URL returned by Stripe, when available.</summary>
+        public string QrImageUrl { get; set; }
+
+        /// <summary>PIX QR expiry as a Unix timestamp, when supplied by Stripe.</summary>
+        public long? PixExpiresAt { get; set; }
     }
 }
