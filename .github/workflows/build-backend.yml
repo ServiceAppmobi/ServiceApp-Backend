@@ -39,9 +39,7 @@ jobs:
           GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          EMAIL_SENDER_PASSWORD: ${{ secrets.EMAIL_SENDER_PASSWORD }}
-          EMAIL_SENDER_PASSWORD_LEGACY: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY }}
-          EMAIL_SENDER_PASSWORD_LEGACY2: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY2 }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
           $configPath = Join-Path $env:GITHUB_WORKSPACE 'RoyalApps\Web.config'
           [xml]$config = Get-Content $configPath
@@ -58,12 +56,16 @@ jobs:
             'GoogleAPIkey' = $env:GOOGLE_MAPS_KEY
             'TwilioAuthToken' = $env:TWILIO_AUTH_TOKEN
             'GeminiApiKey' = $env:GEMINI_API_KEY
-            'EmailSenderPassword' = $env:EMAIL_SENDER_PASSWORD
-            'EmailSenderPasswordLegacy' = $env:EMAIL_SENDER_PASSWORD_LEGACY
-            'EmailSenderPasswordLegacy2' = $env:EMAIL_SENDER_PASSWORD_LEGACY2
+            'ResendApiKey' = $env:RESEND_API_KEY
           }
           foreach ($item in $config.configuration.appSettings.add) {
             if ($settings.ContainsKey($item.key)) { $item.value = $settings[$item.key] }
+          }
+          if (-not ($config.configuration.appSettings.add | Where-Object { $_.key -eq 'ResendApiKey' })) {
+            $node = $config.CreateElement('add')
+            $node.SetAttribute('key', 'ResendApiKey')
+            $node.SetAttribute('value', $env:RESEND_API_KEY)
+            $config.configuration.appSettings.AppendChild($node) | Out-Null
           }
           $config.Save($configPath)
 
