@@ -795,7 +795,7 @@ namespace RoyalApps.Areas.api.Controllers
             catch (Exception ex)
             {
                 Log.Error(ex, "Failed to create Gemini Live ephemeral token.");
-                return Content(HttpStatusCode.BadGateway, new { error = "Unable to start Pix Automático enrollment. Please try again later." });
+                return Content(HttpStatusCode.BadGateway, new { error = ex.Message });
             }
         }
 
@@ -1282,7 +1282,7 @@ namespace RoyalApps.Areas.api.Controllers
             catch (Exception ex)
             {
                 Log.Error(ex, "CreatePixAutomaticoCheckout failed.");
-                return Content(HttpStatusCode.BadGateway, new { error = ex.Message });
+                return Content(HttpStatusCode.BadGateway, new { error = "Unable to start Pix Automático enrollment. Please try again later." });
             }
         }
 
