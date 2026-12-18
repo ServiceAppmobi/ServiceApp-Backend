@@ -1743,14 +1743,18 @@ namespace RoyalApps.Areas.api.Controllers
             var callSid = (form != null ? form["CallSid"] : null) ?? (query != null ? query["CallSid"] : null) ?? Guid.NewGuid().ToString("D");
             var explicitTenantId = query != null ? query["tenantId"] : null;
 
+            // The Twilio destination (To) is shared by tenants and must never
+            // be used to guess an account. Resolve forwarded calls only by the
+            // original business number supplied by Twilio, or an explicit
+            // authenticated tenant routing parameter.
             var tenant = !string.IsNullOrWhiteSpace(explicitTenantId)
                 ? ReceptionistStore.Instance.GetTenant(explicitTenantId)
-                : (ReceptionistStore.Instance.FindTenantByPhoneNumber(forwardedFrom)
-                   ?? ReceptionistStore.Instance.FindTenantByPhoneNumber(toNumber));
+                : ReceptionistStore.Instance.FindTenantByPhoneNumber(forwardedFrom);
 
             if (tenant == null)
             {
-                tenant = ReceptionistStore.Instance.ProvisionOrGetByOwner("default-twilio", "ServiceApp", "", toNumber, "pt-BR");
+                Log.Warn("Twilio incoming call rejected: no unique tenant matched ForwardedFrom.");
+                return XmlResponse("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup/></Response>");
             }
 
             // Paid gate + manual mode: AI answers only in Auto/Auto Calendar with a paid subscription.
