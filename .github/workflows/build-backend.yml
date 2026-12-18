@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   build:
     runs-on: windows-2022
@@ -124,3 +128,20 @@ jobs:
           name: serviceapp-eb
           path: serviceapp-eb.zip
           if-no-files-found: error
+
+      - name: Configure AWS credentials (GitHub OIDC)
+        if: github.ref == 'refs/heads/ops/secure-eb-artifact-publish-20261218' || github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::214205820001:role/ServiceApp-GitHub-EB-Deploy
+          aws-region: eu-west-2
+
+      - name: Upload immutable EB package to staging prefix
+        if: github.ref == 'refs/heads/ops/secure-eb-artifact-publish-20261218' || github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $key = "serviceapp-github-deploy/${{ github.sha }}/serviceapp-eb.zip"
+          aws s3 cp serviceapp-eb.zip "s3://elasticbeanstalk-eu-west-2-214205820001/$key" --only-show-errors
+          if ($LASTEXITCODE -ne 0) { throw "S3 upload failed" }
+          Write-Host "Uploaded immutable build artifact to s3://elasticbeanstalk-eu-west-2-214205820001/$key"
+          "EB_ARTIFACT_S3_KEY=$key" | Out-File -FilePath $env:GITHUB_ENV -Append
