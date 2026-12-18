@@ -97,8 +97,38 @@ namespace RoyalApps.Areas.api.Helpers
 
 
         public static string GetStripeWebhookSecret()
-        {            
-            return ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
+        {
+            return GetConfiguredSecret(
+                new[] { "Stripe_Webhook_Secret", "STRIPE_WEBHOOK_SECRET" });
+        }
+
+        // Receptionist and the core mobile API have separate Stripe webhook
+        // endpoints. Stripe issues a different signing secret per endpoint;
+        // never assume one endpoint's whsec value can validate the other.
+        // Fall back to the legacy shared setting only for backwards
+        // compatibility with existing deployments that intentionally share it.
+        public static string GetReceptionistStripeWebhookSecret()
+        {
+            return GetConfiguredSecret(new[]
+            {
+                "Receptionist_Stripe_Webhook_Secret",
+                "RECEPTIONIST_STRIPE_WEBHOOK_SECRET",
+                "Stripe_Webhook_Secret",
+                "STRIPE_WEBHOOK_SECRET"
+            });
+        }
+
+        private static string GetConfiguredSecret(string[] names)
+        {
+            foreach (var name in names)
+            {
+                var configured = ConfigurationManager.AppSettings[name];
+                if (!IsPlaceholder(configured)) return configured.Trim();
+
+                var environment = Environment.GetEnvironmentVariable(name);
+                if (!IsPlaceholder(environment)) return environment.Trim();
+            }
+            return string.Empty;
         }
 
     }  
