@@ -98,9 +98,9 @@ jobs:
           $xml = New-Object System.Xml.XmlDocument
           $xml.PreserveWhitespace = $true
           $xml.Load((Resolve-Path $path).Path)
-          $keys = @('Stripe_Account', 'Stripe_Webhook_Secret', 'GoogleAPIkey', 'TwilioAuthToken', 'GeminiApiKey')
+          $keys = @('Stripe_Account', 'Stripe_Webhook_Secret', 'GoogleAPIkey', 'TwilioAuthToken', 'GeminiApiKey', 'ResendApiKey')
           $set = @()
-          foreach ($node in $xml.SelectNodes('/configuration/appSettings/add')) { if (($keys -contains $node.key -or $node.key -like 'EmailSenderPassword*') -and [string]::IsNullOrEmpty($node.value)) { $node.SetAttribute('value', 'REPLACE_ON_SERVER'); $set += $node.key } }
+          foreach ($node in $xml.SelectNodes('/configuration/appSettings/add')) { if (($keys -contains $node.key -or $node.key -eq 'ResendApiKey') -and [string]::IsNullOrEmpty($node.value)) { $node.SetAttribute('value', 'REPLACE_ON_SERVER'); $set += $node.key } }
           $xml.Save((Resolve-Path $path).Path)
           Write-Host "Set empty appSettings to REPLACE_ON_SERVER: $($set -join ', ')"
           Write-Host "Replaced $count placeholder(s) in $path"
