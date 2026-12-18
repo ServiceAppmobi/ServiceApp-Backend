@@ -278,7 +278,19 @@ namespace RoyalApps.Areas.api.Receptionist
                 {
                     _callerName = (string)args["caller_name"] ?? _callerName ?? "Client";
                     _serviceName = (string)args["service"] ?? _serviceName ?? "Service visit";
-                    var startsAt = (string)args["starts_at"] ?? DateTime.UtcNow.AddDays(1).ToString("yyyy-MM-ddTHH:mm:ssZ");
+                    var startsAt = (string)args["starts_at"];
+                    if (string.IsNullOrWhiteSpace(startsAt))
+                    {
+                        resultObj["ok"] = false;
+                        resultObj["message"] = "The caller's preferred appointment date and time are still required. Ask for them before confirming a booking.";
+                        responses.Add(new JObject
+                        {
+                            ["id"] = id,
+                            ["name"] = name,
+                            ["response"] = resultObj
+                        });
+                        continue;
+                    }
                     var address = (string)args["address"] ?? "";
                     var notes = (string)args["notes"] ?? "";
 
@@ -408,8 +420,14 @@ namespace RoyalApps.Areas.api.Receptionist
                 if (tenant == null || tenant.Config == null || !tenant.Config.SmsConfirmation) return;
                 if (string.IsNullOrWhiteSpace(toPhone)) return;
 
-                var sid = ConfigurationManager.AppSettings["TwilioAccountSid"];
-                var token = ConfigurationManager.AppSettings["TwilioAuthToken"];
+                var sid = Environment.GetEnvironmentVariable("Integrations__Twilio__AccountSid");
+                if (string.IsNullOrWhiteSpace(sid)) sid = Environment.GetEnvironmentVariable("TWILIO_ACCOUNT_SID");
+                if (string.IsNullOrWhiteSpace(sid)) sid = ConfigurationManager.AppSettings["TwilioAccountSid"];
+
+                var token = Environment.GetEnvironmentVariable("Integrations__Twilio__AuthToken");
+                if (string.IsNullOrWhiteSpace(token)) token = Environment.GetEnvironmentVariable("TWILIO_AUTH_TOKEN");
+                if (string.IsNullOrWhiteSpace(token)) token = ConfigurationManager.AppSettings["TwilioAuthToken"];
+
                 var from = tenant.TwilioNumber ?? ReceptionistStore.DefaultTwilioNumber();
                 if (string.IsNullOrWhiteSpace(sid) || string.IsNullOrWhiteSpace(token) || token.Contains("__TWILIO_AUTH_TOKEN__")) return;
 

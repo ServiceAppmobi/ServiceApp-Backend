@@ -439,14 +439,25 @@ namespace RoyalApps.Areas.api.Controllers
 
         private string GetPublicHostBaseUrl()
         {
+            var httpRequest = HttpContext.Current != null ? HttpContext.Current.Request : null;
+            var forwardedHost = httpRequest != null ? httpRequest.Headers["X-Forwarded-Host"] : null;
+            var forwardedProto = httpRequest != null ? httpRequest.Headers["X-Forwarded-Proto"] : null;
+            if (!string.IsNullOrWhiteSpace(forwardedHost))
+            {
+                var scheme = string.IsNullOrWhiteSpace(forwardedProto) ? "https" : forwardedProto.Trim();
+                return scheme + "://" + forwardedHost.Trim().TrimEnd('/');
+            }
+
+            var host = ConfigurationManager.AppSettings["HostUrl"];
+            if (IsPlaceholder(host)) host = Environment.GetEnvironmentVariable("HOST_URL");
+            if (!IsPlaceholder(host)) return host.TrimEnd('/');
+
             if (Request != null && Request.RequestUri != null)
             {
-                var scheme = "https";
-                if (Request.RequestUri.IsLoopback) scheme = Request.RequestUri.Scheme;
-                return scheme + "://" + Request.RequestUri.Authority;
+                var requestScheme = Request.RequestUri.IsLoopback ? Request.RequestUri.Scheme : "https";
+                return requestScheme + "://" + Request.RequestUri.Authority;
             }
-            var host = ConfigurationManager.AppSettings["HostUrl"] ?? "https://api-mobile-eu.propertiesplatform.com";
-            return host.TrimEnd('/');
+            return "https://api-mobile-eu.propertiesplatform.com";
         }
 
         // =========================================================================
@@ -1553,7 +1564,9 @@ namespace RoyalApps.Areas.api.Controllers
         // (Twilio signs the public https URL it was configured with).
         private bool IsTwilioSignatureValid()
         {
-            var authToken = ConfigurationManager.AppSettings["TwilioAuthToken"];
+            var authToken = Environment.GetEnvironmentVariable("Integrations__Twilio__AuthToken");
+            if (IsPlaceholder(authToken)) authToken = Environment.GetEnvironmentVariable("TWILIO_AUTH_TOKEN");
+            if (IsPlaceholder(authToken)) authToken = ConfigurationManager.AppSettings["TwilioAuthToken"];
             if (IsPlaceholder(authToken)) return true;
 
             string signature = null;
@@ -1585,9 +1598,9 @@ namespace RoyalApps.Areas.api.Controllers
                 var forwardedProto = httpRequest.Headers["X-Forwarded-Proto"] ?? "https";
                 if (!string.IsNullOrWhiteSpace(forwardedHost) && uri != null)
                     candidates.Add(forwardedProto + "://" + forwardedHost + uri.PathAndQuery);
-                var hostUrl = ConfigurationManager.AppSettings["HostUrl"];
-                if (!IsPlaceholder(hostUrl) && uri != null)
-                    candidates.Add(hostUrl.TrimEnd('/') + uri.PathAndQuery);
+                var publicBaseUrl = GetPublicHostBaseUrl();
+                if (!string.IsNullOrWhiteSpace(publicBaseUrl) && uri != null)
+                    candidates.Add(publicBaseUrl.TrimEnd('/') + uri.PathAndQuery);
             }
 
             using (var hmac = new HMACSHA1(Encoding.UTF8.GetBytes(authToken.Trim())))
@@ -1648,9 +1661,10 @@ namespace RoyalApps.Areas.api.Controllers
                 return XmlResponse("<?xml version=\"1.0\" encoding=\"UTF-8\"?><Response><Hangup/></Response>");
             }
 
-            var host = Request.RequestUri.Authority;
-            var wsScheme = Request.RequestUri.IsLoopback ? "ws" : "wss";
-            var streamUrl = wsScheme + "://" + host + "/Areas/api/Receptionist/TwilioMediaStreamHandler.ashx";
+            var publicBaseUrl = GetPublicHostBaseUrl();
+            var publicUri = new Uri(publicBaseUrl);
+            var wsScheme = string.Equals(publicUri.Scheme, "http", StringComparison.OrdinalIgnoreCase) ? "ws" : "wss";
+            var streamUrl = wsScheme + "://" + publicUri.Authority + "/Areas/api/Receptionist/TwilioMediaStreamHandler.ashx";
 
             var twiml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
                 + "<Response>"
