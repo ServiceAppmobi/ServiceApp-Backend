@@ -99,7 +99,7 @@ namespace RoyalApps.Areas.api.Helpers
         public static string GetStripeWebhookSecret()
         {
             return GetConfiguredSecret(
-                new[] { "Stripe_Webhook_Secret", "STRIPE_WEBHOOK_SECRET" });
+                new[] { "Stripe_Webhook_Secret", "STRIPE_WEBHOOK_SECRET", "PromotionWebhookSigningSecretLive" });
         }
 
         // Receptionist and the core mobile API have separate Stripe webhook
