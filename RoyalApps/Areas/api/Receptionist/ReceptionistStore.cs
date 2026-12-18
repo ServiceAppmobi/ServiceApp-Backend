@@ -524,41 +524,38 @@ END";
 
         public ReceptionistTenantRecord FindTenantByPhoneNumber(string phoneNumber)
         {
+            // A shared Twilio destination number is NOT a tenant identifier.
+            // For forwarded calls, Twilio supplies the original business line in
+            // ForwardedFrom. Resolve only against the tenant's configured
+            // TransferNumber and fail closed when it is missing or ambiguous.
             EnsureSchema();
             var raw = (phoneNumber ?? "").Trim();
+            if (string.IsNullOrWhiteSpace(raw)) return null;
             var normalized = NormalizeDigits(raw);
+            if (string.IsNullOrWhiteSpace(normalized)) return null;
+            var plus = "+" + normalized;
 
             if (!_sqlAvailable)
             {
-                var exact = _memTenants.Values.FirstOrDefault(t =>
-                    NormalizeDigits(t.TwilioNumber) == normalized ||
-                    (t.Config != null && NormalizeDigits(t.Config.TransferNumber) == normalized));
-                return exact ?? _memTenants.Values.FirstOrDefault();
+                var matches = _memTenants.Values.Where(t => t.Config != null &&
+                    (NormalizeDigits(t.Config.TransferNumber) == normalized)).Take(2).ToList();
+                return matches.Count == 1 ? matches[0] : null;
             }
 
             using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
             {
                 conn.Open();
-                // Fast indexed lookup by TwilioNumber (avoids full-table scan and JSON deserialization)
-                if (!string.IsNullOrEmpty(raw))
+                using (var cmd = new SqlCommand(
+                    "SELECT TOP 2 * FROM dbo.ReceptionistTenants WHERE JSON_VALUE(ConfigJson, '$.transferNumber') IN (@raw, @plus)", conn))
                 {
-                    using (var cmd = new SqlCommand(
-                        "SELECT TOP 1 * FROM dbo.ReceptionistTenants WHERE TwilioNumber = @raw OR TwilioNumber = @plus ORDER BY UpdatedAtUtc DESC", conn))
+                    cmd.Parameters.AddWithValue("@raw", raw);
+                    cmd.Parameters.AddWithValue("@plus", plus);
+                    using (var r = cmd.ExecuteReader())
                     {
-                        cmd.Parameters.AddWithValue("@raw", raw);
-                        cmd.Parameters.AddWithValue("@plus", "+" + normalized);
-                        using (var r = cmd.ExecuteReader())
-                        {
-                            if (r.Read()) return ReadTenant(r);
-                        }
+                        if (!r.Read()) return null;
+                        var match = ReadTenant(r);
+                        return r.Read() ? null : match;
                     }
-                }
-
-                // Fallback: most recently updated tenant
-                using (var fallbackCmd = new SqlCommand("SELECT TOP 1 * FROM dbo.ReceptionistTenants ORDER BY UpdatedAtUtc DESC", conn))
-                using (var r = fallbackCmd.ExecuteReader())
-                {
-                    return r.Read() ? ReadTenant(r) : null;
                 }
             }
         }
