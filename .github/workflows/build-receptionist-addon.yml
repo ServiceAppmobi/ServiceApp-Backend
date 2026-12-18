@@ -1,4 +1,4 @@
-name: Build ServiceApp Receptionist Addon DLL
+name: Validate ServiceApp Receptionist in WebService
 
 on:
   workflow_dispatch:
@@ -6,76 +6,42 @@ on:
     paths:
       - 'RoyalApps/Areas/api/Controllers/ReceptionistController.cs'
       - 'RoyalApps/Areas/api/Receptionist/**'
+      - 'RoyalApps/iZarzadca.csproj'
       - '.github/workflows/build-receptionist-addon.yml'
 
 jobs:
-  build-addon:
+  validate-receptionist:
     runs-on: windows-2022
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
       - name: Setup NuGet
         uses: NuGet/setup-nuget@v2
 
-      - name: Restore NuGet packages
-        run: nuget restore RoyalApps/packages.config -PackagesDirectory packages
+      - name: Restore solution packages
+        run: nuget restore iZarzadca.sln
 
-      - name: Compile ServiceApp.Receptionist.dll
+      - name: Build the integrated WebService
+        run: msbuild iZarzadca.sln /m /p:Configuration=Release /p:Platform="Any CPU" /p:DeployOnBuild=false
+
+      - name: Verify Receptionist is part of the main assembly project
         shell: pwsh
         run: |
-          $ErrorActionPreference = 'Stop'
-          New-Item -ItemType Directory -Force -Path addon-out | Out-Null
-
-          $csc = (Get-ChildItem "C:\Program Files\Microsoft Visual Studio\2022\*\MSBuild\Current\Bin\Roslyn\csc.exe" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
-          if (-not $csc) { throw "csc.exe not found" }
-
-          function Find-Dll($pattern) {
-            $f = Get-ChildItem -Path packages -Recurse -Filter $pattern | Where-Object { $_.FullName -match 'net45|net46|net461|net452|net451|net40|netstandard2\.0' } | Select-Object -First 1
-            if (-not $f) { $f = Get-ChildItem -Path packages -Recurse -Filter $pattern | Select-Object -First 1 }
-            if (-not $f) { throw "Missing package DLL: $pattern" }
-            return $f.FullName
+          $project = Get-Content 'RoyalApps/iZarzadca.csproj' -Raw
+          $required = @(
+            'Areas\\api\\Controllers\\ReceptionistController.cs',
+            'Areas\\api\\Receptionist\\ReceptionistStore.cs',
+            'Areas\\api\\Receptionist\\GeminiTwilioBridge.cs',
+            'Areas\\api\\Receptionist\\GeminiLiveHelper.cs'
+          )
+          foreach ($path in $required) {
+            if ($project -notmatch [regex]::Escape($path)) {
+              throw "Receptionist source is not included in RoyalApps.csproj: $path"
+            }
           }
-
-          $refs = @(
-            "System.dll",
-            "System.Core.dll",
-            "System.Configuration.dll",
-            "System.Data.dll",
-            "System.Net.Http.dll",
-            "System.Web.dll",
-            "System.Xml.dll",
-            "System.Xml.Linq.dll",
-            (Find-Dll "System.Web.Http.dll"),
-            (Find-Dll "System.Net.Http.Formatting.dll"),
-            (Find-Dll "Newtonsoft.Json.dll"),
-            (Find-Dll "NLog.dll"),
-            (Find-Dll "Stripe.net.dll"),
-            (Find-Dll "Twilio.dll")
-          )
-
-          $sources = @(
-            "RoyalApps/Areas/api/Controllers/ReceptionistController.cs",
-            "RoyalApps/Areas/api/Receptionist/GeminiLiveHelper.cs",
-            "RoyalApps/Areas/api/Receptionist/GeminiTwilioBridge.cs",
-            "RoyalApps/Areas/api/Receptionist/ReceptionistModels.cs",
-            "RoyalApps/Areas/api/Receptionist/ReceptionistStore.cs"
-          )
-
-          $argsList = @("/target:library", "/optimize+", "/out:addon-out/ServiceApp.Receptionist.dll")
-          foreach ($r in $refs) { $argsList += "/reference:$r" }
-          $argsList += $sources
-
-          & $csc @argsList
-          if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
-
-          Copy-Item "RoyalApps/Areas/api/Receptionist/TwilioMediaStreamHandler.ashx" "addon-out/TwilioMediaStreamHandler.ashx"
-          Get-ChildItem addon-out
-
-      - name: Upload addon artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: serviceapp-receptionist-addon
-          path: addon-out
-          if-no-files-found: error
+          Write-Host "Receptionist sources are compiled into RoyalApps.dll by the normal WebService build."
