@@ -197,6 +197,10 @@ namespace RoyalApps.Areas.api.Controllers
             {
                 paymentRepository.HandleStripeWebhookEvent(json, signatureHeader);
             }
+            catch (InvalidOperationException)
+            {
+                return Content(HttpStatusCode.ServiceUnavailable, new { error = "webhook_secret_not_configured" });
+            }
             catch (StripeException ex)
             {
                 return BadRequest(ex.Message);
