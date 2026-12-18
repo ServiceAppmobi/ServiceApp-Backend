@@ -1311,11 +1311,12 @@ namespace RoyalApps.Areas.api.Controllers
                     Confirm = true,
                     Metadata = BillingMetadata(tenant, plan, "BR")
                 };
-                pixOpts.Metadata["tax_id"] = req != null ? (req.TaxId ?? "") : "";
                 pixOpts.AddExtraParam("payment_method_data[type]", "pix");
                 pixOpts.AddExtraParam("payment_method_data[billing_details][name]", req != null && !string.IsNullOrWhiteSpace(req.PayerName) ? req.PayerName : "ServiceApp User");
                 if (req != null && !string.IsNullOrWhiteSpace(req.PayerEmail))
                     pixOpts.AddExtraParam("payment_method_data[billing_details][email]", req.PayerEmail);
+                if (req != null && !string.IsNullOrWhiteSpace(req.TaxId))
+                    pixOpts.AddExtraParam("payment_method_data[billing_details][tax_id]", new string(req.TaxId.Where(char.IsDigit).ToArray()));
                 var pi = piService.Create(pixOpts);
 
                 string pixCode = "";
@@ -1334,7 +1335,7 @@ namespace RoyalApps.Areas.api.Controllers
             catch (Exception ex)
             {
                 Log.Error(ex, "CreatePix failed.");
-                return Content(HttpStatusCode.BadGateway, new { error = ex.Message, message = ex.Message });
+                return Content(HttpStatusCode.BadGateway, new { error = "Unable to create PIX payment. Please try again later." });
             }
         }
 
