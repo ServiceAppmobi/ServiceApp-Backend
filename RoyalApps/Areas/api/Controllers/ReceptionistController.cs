@@ -1253,7 +1253,7 @@ namespace RoyalApps.Areas.api.Controllers
 
                 // Stripe Pix Automático requires a customer-authorized mandate.
                 // The amount is the fixed monthly BRL plan amount; the start
-                // date follows Stripe's minimum three-day lead time.
+                // date is four days ahead to clear Stripe's three-day minimum across time zones.
                 sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][amount]", plan.AmountMinor);
                 sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][amount_type]", "fixed");
                 sessionOptions.AddExtraParam("payment_method_options[pix][mandate_options][currency]", "brl");
