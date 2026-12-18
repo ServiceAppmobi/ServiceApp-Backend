@@ -35,9 +35,7 @@ jobs:
           GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          EMAIL_SENDER_PASSWORD: ${{ secrets.EMAIL_SENDER_PASSWORD }}
-          EMAIL_SENDER_PASSWORD_LEGACY: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY }}
-          EMAIL_SENDER_PASSWORD_LEGACY2: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY2 }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
           $configPath = Join-Path $env:GITHUB_WORKSPACE 'RoyalApps\Web.config'
           [xml]$config = Get-Content $configPath
@@ -54,9 +52,8 @@ jobs:
             'GoogleAPIkey' = $env:GOOGLE_MAPS_KEY
             'TwilioAuthToken' = $env:TWILIO_AUTH_TOKEN
             'GeminiApiKey' = $env:GEMINI_API_KEY
-            'EmailSenderPassword' = $env:EMAIL_SENDER_PASSWORD
-            'EmailSenderPasswordLegacy' = $env:EMAIL_SENDER_PASSWORD_LEGACY
-            'EmailSenderPasswordLegacy2' = $env:EMAIL_SENDER_PASSWORD_LEGACY2
+            'ResendApiKey' = $env:RESEND_API_KEY
+            'ResendFrom' = 'ServiceApp <notifications@serviceapp.mobi>'
           }
           foreach ($item in $config.configuration.appSettings.add) {
             if ($settings.ContainsKey($item.key)) { $item.value = $settings[$item.key] }
@@ -94,9 +91,9 @@ jobs:
           $xml = New-Object System.Xml.XmlDocument
           $xml.PreserveWhitespace = $true
           $xml.Load((Resolve-Path $path).Path)
-          $keys = @('Stripe_Account', 'Stripe_Webhook_Secret', 'GoogleAPIkey', 'TwilioAuthToken', 'GeminiApiKey')
+          $keys = @('Stripe_Account', 'Stripe_Webhook_Secret', 'GoogleAPIkey', 'TwilioAuthToken', 'GeminiApiKey', 'ResendApiKey')
           $set = @()
-          foreach ($node in $xml.SelectNodes('/configuration/appSettings/add')) { if (($keys -contains $node.key -or $node.key -like 'EmailSenderPassword*') -and [string]::IsNullOrEmpty($node.value)) { $node.SetAttribute('value', 'REPLACE_ON_SERVER'); $set += $node.key } }
+          foreach ($node in $xml.SelectNodes('/configuration/appSettings/add')) { if (($keys -contains $node.key) -and [string]::IsNullOrEmpty($node.value)) { $node.SetAttribute('value', 'REPLACE_ON_SERVER'); $set += $node.key } }
           $xml.Save((Resolve-Path $path).Path)
           Write-Host "Set empty appSettings to REPLACE_ON_SERVER: $($set -join ', ')"
           Write-Host "Replaced $count placeholder(s) in $path"
