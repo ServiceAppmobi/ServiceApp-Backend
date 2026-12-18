@@ -375,14 +375,9 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         /// </summary>
         public ResponseModel CreatePromotionPixPaymentIntent(string stripeCustomerId, Guid providerUserId, SendServicePromotionRequest request)
         {
-            if (string.IsNullOrWhiteSpace(request.TaxId))
+            if (request == null)
                 return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
-                    message: "Brazilian CPF/CNPJ is required for PIX.");
-
-            var taxId = new string(request.TaxId.Where(char.IsDigit).ToArray());
-            if (taxId.Length != 11 && taxId.Length != 14)
-                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
-                    message: "A valid Brazilian CPF/CNPJ is required for PIX.");
+                    message: "A promotion request is required.");
 
             var connection = Connection;
             using (var proxy = new OrganizationService(connection))
@@ -418,8 +413,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                     ["description"] = request.Description.Length > 500 ? request.Description.Substring(0, 500) : request.Description,
                     ["radius_km"] = request.RadiusKilometers.ToString(CultureInfo.InvariantCulture),
                     ["valid_until"] = validUntil.ToString("O", CultureInfo.InvariantCulture),
-                    ["method"] = "pix",
-                    ["tax_id"] = taxId
+                    ["method"] = "pix"
                 };
                 if (request.MaxRecipients.HasValue)
                     metadata["max_recipients"] = request.MaxRecipients.Value.ToString(CultureInfo.InvariantCulture);
