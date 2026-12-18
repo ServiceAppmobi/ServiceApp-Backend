@@ -14,7 +14,7 @@ $ErrorActionPreference = "Stop"
 $preserveAppSettings = @(
   "Stripe_Account","Stripe_Webhook_Secret","Stripe_Secret_Key","GoogleAPIkey","TwilioAuthToken","TwilioAccountSid",
   "TwilioPhoneNumber","GeminiApiKey","EmailSenderPassword","EmailSenderPasswordLegacy",
-  "EmailSenderPasswordLegacy2","googleSenderAuthToken","googleSenderId","apnsEnviroment",
+  "EmailSenderPasswordLegacy2","ResendApiKey","ResendFrom","googleSenderAuthToken","googleSenderId","apnsEnviroment",
   "apnsCertyficateFilePath","apnsCertyficatePassword","firebaseAppFilePath","HostUrl","Currency",
   "Api-Key","iKey","FacebookAppId","FacebookSecret","FacebookWebAppId","FacebookWebAppSecret",
   "GoogleAppId","GoogleAudience","AppleAudience","BraintreeEnvironment","BraintreeMerchantId",
@@ -22,7 +22,7 @@ $preserveAppSettings = @(
 )
 $requiredAppSettings = @(
   "Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey",
-  "EmailSenderPassword","googleSenderAuthToken","googleSenderId","apnsEnviroment",
+  "ResendApiKey","googleSenderAuthToken","googleSenderId","apnsEnviroment",
   "apnsCertyficateFilePath","firebaseAppFilePath"
 )
 
