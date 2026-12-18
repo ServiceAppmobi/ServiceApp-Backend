@@ -12,16 +12,9 @@ namespace RoyalApps.Areas.api.Models.PaymentModel
         public double RadiusKilometers { get; set; }
         public int? MaxRecipients { get; set; }
 
-        // Optional payer details used only by the Brazil PIX checkout.
-        public string PayerName { get; set; }
-        public string PayerEmail { get; set; }
-        public string TaxId { get; set; }
-
         public static string IsValid(SendServicePromotionRequest request)
         {
-            if (request == null)
-                return "A promotion request is required.";
-            if (request.ServiceId == Guid.Empty)
+            if (request == null || request.ServiceId == Guid.Empty)
                 return "ServiceId is required.";
             if (string.IsNullOrWhiteSpace(request.Description))
                 return "Description is required.";
