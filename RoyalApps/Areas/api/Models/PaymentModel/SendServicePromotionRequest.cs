@@ -19,7 +19,9 @@ namespace RoyalApps.Areas.api.Models.PaymentModel
 
         public static string IsValid(SendServicePromotionRequest request)
         {
-            if (request == null || request.ServiceId == Guid.Empty)
+            if (request == null)
+                return "A promotion request is required.";
+            if (request.ServiceId == Guid.Empty)
                 return "ServiceId is required.";
             if (string.IsNullOrWhiteSpace(request.Description))
                 return "Description is required.";
