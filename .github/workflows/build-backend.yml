@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   build:
     runs-on: windows-2022
@@ -35,9 +39,7 @@ jobs:
           GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
           TWILIO_AUTH_TOKEN: ${{ secrets.TWILIO_AUTH_TOKEN }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          EMAIL_SENDER_PASSWORD: ${{ secrets.EMAIL_SENDER_PASSWORD }}
-          EMAIL_SENDER_PASSWORD_LEGACY: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY }}
-          EMAIL_SENDER_PASSWORD_LEGACY2: ${{ secrets.EMAIL_SENDER_PASSWORD_LEGACY2 }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
         run: |
           $configPath = Join-Path $env:GITHUB_WORKSPACE 'RoyalApps\Web.config'
           [xml]$config = Get-Content $configPath
@@ -54,12 +56,16 @@ jobs:
             'GoogleAPIkey' = $env:GOOGLE_MAPS_KEY
             'TwilioAuthToken' = $env:TWILIO_AUTH_TOKEN
             'GeminiApiKey' = $env:GEMINI_API_KEY
-            'EmailSenderPassword' = $env:EMAIL_SENDER_PASSWORD
-            'EmailSenderPasswordLegacy' = $env:EMAIL_SENDER_PASSWORD_LEGACY
-            'EmailSenderPasswordLegacy2' = $env:EMAIL_SENDER_PASSWORD_LEGACY2
+            'ResendApiKey' = $env:RESEND_API_KEY
           }
           foreach ($item in $config.configuration.appSettings.add) {
             if ($settings.ContainsKey($item.key)) { $item.value = $settings[$item.key] }
+          }
+          if (-not ($config.configuration.appSettings.add | Where-Object { $_.key -eq 'ResendApiKey' })) {
+            $node = $config.CreateElement('add')
+            $node.SetAttribute('key', 'ResendApiKey')
+            $node.SetAttribute('value', $env:RESEND_API_KEY)
+            $config.configuration.appSettings.AppendChild($node) | Out-Null
           }
           $config.Save($configPath)
 
@@ -94,9 +100,9 @@ jobs:
           $xml = New-Object System.Xml.XmlDocument
           $xml.PreserveWhitespace = $true
           $xml.Load((Resolve-Path $path).Path)
-          $keys = @('Stripe_Account', 'Stripe_Webhook_Secret', 'GoogleAPIkey', 'TwilioAuthToken', 'GeminiApiKey')
+          $keys = @('Stripe_Account', 'Stripe_Webhook_Secret', 'GoogleAPIkey', 'TwilioAuthToken', 'GeminiApiKey', 'ResendApiKey')
           $set = @()
-          foreach ($node in $xml.SelectNodes('/configuration/appSettings/add')) { if (($keys -contains $node.key -or $node.key -like 'EmailSenderPassword*') -and [string]::IsNullOrEmpty($node.value)) { $node.SetAttribute('value', 'REPLACE_ON_SERVER'); $set += $node.key } }
+          foreach ($node in $xml.SelectNodes('/configuration/appSettings/add')) { if (($keys -contains $node.key -or $node.key -eq 'ResendApiKey') -and [string]::IsNullOrEmpty($node.value)) { $node.SetAttribute('value', 'REPLACE_ON_SERVER'); $set += $node.key } }
           $xml.Save((Resolve-Path $path).Path)
           Write-Host "Set empty appSettings to REPLACE_ON_SERVER: $($set -join ', ')"
           Write-Host "Replaced $count placeholder(s) in $path"
@@ -124,3 +130,20 @@ jobs:
           name: serviceapp-eb
           path: serviceapp-eb.zip
           if-no-files-found: error
+
+      - name: Configure AWS credentials (GitHub OIDC)
+        if: github.ref == 'refs/heads/ops/secure-eb-artifact-publish-20261218' || github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::214205820001:role/ServiceApp-GitHub-EB-Deploy
+          aws-region: eu-west-2
+
+      - name: Upload immutable EB package to staging prefix
+        if: github.ref == 'refs/heads/ops/secure-eb-artifact-publish-20261218' || github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $key = "serviceapp-github-deploy/${{ github.sha }}/serviceapp-eb.zip"
+          aws s3 cp serviceapp-eb.zip "s3://elasticbeanstalk-eu-west-2-214205820001/$key" --only-show-errors
+          if ($LASTEXITCODE -ne 0) { throw "S3 upload failed" }
+          Write-Host "Uploaded immutable build artifact to s3://elasticbeanstalk-eu-west-2-214205820001/$key"
+          "EB_ARTIFACT_S3_KEY=$key" | Out-File -FilePath $env:GITHUB_ENV -Append

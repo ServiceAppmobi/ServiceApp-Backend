@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 # Keys whose values must come from live (secrets / environment-specific), never from repo/CI empties.
 $preserveAppSettings = @(
   "Stripe_Account","Stripe_Webhook_Secret","Stripe_Secret_Key","GoogleAPIkey","TwilioAuthToken","TwilioAccountSid",
-  "TwilioPhoneNumber","GeminiApiKey","EmailSenderPassword","EmailSenderPasswordLegacy",
+  "TwilioPhoneNumber","GeminiApiKey","ResendApiKey","EmailSenderPassword","EmailSenderPasswordLegacy",
   "EmailSenderPasswordLegacy2","googleSenderAuthToken","googleSenderId","apnsEnviroment",
   "apnsCertyficateFilePath","apnsCertyficatePassword","firebaseAppFilePath","HostUrl","Currency",
   "Api-Key","iKey","FacebookAppId","FacebookSecret","FacebookWebAppId","FacebookWebAppSecret",
@@ -22,7 +22,7 @@ $preserveAppSettings = @(
 )
 $requiredAppSettings = @(
   "Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey",
-  "EmailSenderPassword","googleSenderAuthToken","googleSenderId","apnsEnviroment",
+  "ResendApiKey","googleSenderAuthToken","googleSenderId","apnsEnviroment",
   "apnsCertyficateFilePath","firebaseAppFilePath"
 )
 
