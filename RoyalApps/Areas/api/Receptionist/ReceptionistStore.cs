@@ -546,7 +546,7 @@ END";
             {
                 conn.Open();
                 using (var cmd = new SqlCommand(
-                    "SELECT TOP 2 * FROM dbo.ReceptionistTenants WHERE JSON_VALUE(ConfigJson, '$.transferNumber') IN (@raw, @plus)", conn))
+                    "SELECT TOP 2 * FROM dbo.ReceptionistTenants WHERE REPLACE(REPLACE(REPLACE(REPLACE(JSON_VALUE(ConfigJson, '$.transfer_number'), ' ', ''), '-', ''), '(', ''), ')', '') IN (@raw, @plus)", conn))
                 {
                     cmd.Parameters.AddWithValue("@raw", raw);
                     cmd.Parameters.AddWithValue("@plus", plus);
