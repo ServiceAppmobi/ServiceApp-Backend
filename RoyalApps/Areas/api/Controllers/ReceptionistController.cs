@@ -1251,6 +1251,11 @@ namespace RoyalApps.Areas.api.Controllers
                     }
                 };
 
+                // Hosted Checkout collects the legal name and CPF/CNPJ directly from
+                // the customer; Stripe attaches the tax ID to the Customer, not metadata.
+                sessionOptions.AddExtraParam("tax_id_collection[enabled]", true);
+                sessionOptions.AddExtraParam("name_collection[individual][enabled]", true);
+
                 // Stripe Pix Automático requires a customer-authorized mandate.
                 // The amount is the fixed monthly BRL plan amount; the start
                 // date is four days ahead to clear Stripe's three-day minimum across time zones.
