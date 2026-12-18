@@ -374,7 +374,11 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         /// </summary>
         public void HandleStripeWebhookEvent(string json, string stripeSignatureHeader)
         {
-            var stripeEvent = EventUtility.ConstructEvent(json, stripeSignatureHeader, CommonHelper.GetStripeWebhookSecret());
+            var webhookSecret = CommonHelper.GetStripeWebhookSecret();
+            if (string.IsNullOrWhiteSpace(webhookSecret))
+                throw new InvalidOperationException("Stripe webhook signing secret is not configured.");
+
+            var stripeEvent = EventUtility.ConstructEvent(json, stripeSignatureHeader, webhookSecret);
 
             if (stripeEvent.Type != Events.PaymentIntentSucceeded)
                 return;
