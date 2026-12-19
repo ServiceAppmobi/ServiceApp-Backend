@@ -1480,6 +1480,9 @@ namespace RoyalApps.Areas.api.Controllers
                 secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SECRET");
             if (IsPlaceholder(secret))
                 secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SIGNING_SECRET");
+            // Existing production alias used by the live promotion webhook.
+            if (IsPlaceholder(secret))
+                secret = Environment.GetEnvironmentVariable("PromotionWebhookSigningSecretLive");
             if (IsPlaceholder(secret))
                 return Content(HttpStatusCode.ServiceUnavailable, new { error = "webhook_secret_not_configured" });
             var json = Request.Content.ReadAsStringAsync().Result;
