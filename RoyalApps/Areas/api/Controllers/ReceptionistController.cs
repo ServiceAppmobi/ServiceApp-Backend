@@ -1474,7 +1474,13 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult StripeWebhook()
         {
             var secret = ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
-            if (string.IsNullOrWhiteSpace(secret) || secret.StartsWith("__"))
+            if (IsPlaceholder(secret))
+                secret = Environment.GetEnvironmentVariable("Stripe_Webhook_Secret");
+            if (IsPlaceholder(secret))
+                secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SECRET");
+            if (IsPlaceholder(secret))
+                secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SIGNING_SECRET");
+            if (IsPlaceholder(secret))
                 return Content(HttpStatusCode.ServiceUnavailable, new { error = "webhook_secret_not_configured" });
             var json = Request.Content.ReadAsStringAsync().Result;
             IEnumerable<string> sigVals;
