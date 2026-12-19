@@ -762,20 +762,8 @@ namespace RoyalApps.Areas.api.Controllers
             if (req == null || string.IsNullOrWhiteSpace(req.Token)) return BadRequest("Token is required.");
 
             var platform = (req.Platform ?? "ios").Trim().ToLowerInvariant();
-            var token = req.Token.Trim();
-            // Only clear the exact token supplied by this device. A token refresh
-            // racing with logout must not erase a newer token registered meanwhile.
-            if (platform == "android" && string.Equals(tenant.FcmToken, token, StringComparison.Ordinal))
-            {
-                tenant.FcmToken = null;
-                ReceptionistStore.Instance.SaveTenant(tenant);
-            }
-            else if (platform != "android" && string.Equals(tenant.ApnsToken, token, StringComparison.Ordinal))
-            {
-                tenant.ApnsToken = null;
-                ReceptionistStore.Instance.SaveTenant(tenant);
-            }
-
+            var android = platform == "android";
+            ReceptionistStore.Instance.UnregisterPushToken(tenant.TenantId, req.Token.Trim(), android);
             return Ok(new { unregistered = true, platform = platform });
         }
 
