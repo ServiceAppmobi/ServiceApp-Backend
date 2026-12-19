@@ -35,12 +35,21 @@ namespace RoyalApps.Areas.api.Receptionist
 
         public static string GetGeminiApiKey()
         {
+            // Support both legacy Web.config and the standard Elastic Beanstalk
+            // environment-variable names. Ignore deployment placeholders.
             var key = ConfigurationManager.AppSettings["GeminiApiKey"];
-            if (string.IsNullOrWhiteSpace(key) || key.Contains("__GEMINI_API_KEY__"))
-            {
+            if (IsMissingOrPlaceholder(key))
+                key = Environment.GetEnvironmentVariable("Integrations__Gemini__ApiKey");
+            if (IsMissingOrPlaceholder(key))
                 key = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
-            }
-            return string.IsNullOrWhiteSpace(key) ? null : key.Trim();
+            return IsMissingOrPlaceholder(key) ? null : key.Trim();
+        }
+
+        private static bool IsMissingOrPlaceholder(string value)
+        {
+            return string.IsNullOrWhiteSpace(value)
+                || value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0
+                || value.Trim().StartsWith("__", StringComparison.Ordinal);
         }
 
         /// Standard greeting when the owner left the greeting field empty.
