@@ -753,6 +753,32 @@ namespace RoyalApps.Areas.api.Controllers
             return Ok(new { registered = true, platform = platform });
         }
 
+        [HttpDelete]
+        [Route("api/tenants/{tenantId}/push-token")]
+        public IHttpActionResult UnregisterPushToken(string tenantId, [FromBody] ReceptionistPushTokenRequest req)
+        {
+            var tenant = AuthorizeTenant(tenantId);
+            if (tenant == null) return TenantUnauthorized();
+            if (req == null || string.IsNullOrWhiteSpace(req.Token)) return BadRequest("Token is required.");
+
+            var platform = (req.Platform ?? "ios").Trim().ToLowerInvariant();
+            var token = req.Token.Trim();
+            // Only clear the exact token supplied by this device. A token refresh
+            // racing with logout must not erase a newer token registered meanwhile.
+            if (platform == "android" && string.Equals(tenant.FcmToken, token, StringComparison.Ordinal))
+            {
+                tenant.FcmToken = null;
+                ReceptionistStore.Instance.SaveTenant(tenant);
+            }
+            else if (platform != "android" && string.Equals(tenant.ApnsToken, token, StringComparison.Ordinal))
+            {
+                tenant.ApnsToken = null;
+                ReceptionistStore.Instance.SaveTenant(tenant);
+            }
+
+            return Ok(new { unregistered = true, platform = platform });
+        }
+
         // =========================================================================
         // 2. Natural Gemini 4 Live Voices, Previews & Ephemeral Tokens
         // =========================================================================
