@@ -602,7 +602,19 @@ END";
             if (!_sqlAvailable)
             {
                 var gate = _tenantLocks.GetOrAdd(tenant.TenantId, _ => new object());
-                lock (gate) _memTenants[tenant.TenantId] = tenant;
+                lock (gate)
+                {
+                    ReceptionistTenantRecord existing;
+                    if (_memTenants.TryGetValue(tenant.TenantId, out existing))
+                    {
+                        // Push tokens are owned exclusively by the dedicated atomic
+                        // registration/unregistration operations below. A stale
+                        // config snapshot must never restore or erase either token.
+                        tenant.ApnsToken = existing.ApnsToken;
+                        tenant.FcmToken = existing.FcmToken;
+                    }
+                    _memTenants[tenant.TenantId] = tenant;
+                }
                 return;
             }
 
@@ -630,14 +642,12 @@ WHEN MATCHED THEN
         Country = @Country,
         Region = @Region,
         PaymentFailed = @PaymentFailed,
-        ApnsToken = @ApnsToken,
-        FcmToken = @FcmToken,
         ConfigJson = @ConfigJson,
         PaidUntilUtc = @PaidUntilUtc,
         UpdatedAtUtc = SYSUTCDATETIME()
 WHEN NOT MATCHED THEN
-    INSERT (TenantId, OwnerUserId, ApiKey, TwilioNumber, PlanId, MinutesUsed, MinutesLimit, StripeCustomerId, StripeSubscriptionId, StripePriceId, SubscriptionStatus, CurrentPeriodEndUtc, CancelAtPeriodEnd, Country, Region, PaymentFailed, ApnsToken, FcmToken, ConfigJson, PaidUntilUtc)
-    VALUES (@TenantId, @OwnerUserId, @ApiKey, @TwilioNumber, @PlanId, @MinutesUsed, @MinutesLimit, @StripeCustomerId, @StripeSubscriptionId, @StripePriceId, @SubscriptionStatus, @CurrentPeriodEndUtc, @CancelAtPeriodEnd, @Country, @Region, @PaymentFailed, @ApnsToken, @FcmToken, @ConfigJson, @PaidUntilUtc);";
+    INSERT (TenantId, OwnerUserId, ApiKey, TwilioNumber, PlanId, MinutesUsed, MinutesLimit, StripeCustomerId, StripeSubscriptionId, StripePriceId, SubscriptionStatus, CurrentPeriodEndUtc, CancelAtPeriodEnd, Country, Region, PaymentFailed, ConfigJson, PaidUntilUtc)
+    VALUES (@TenantId, @OwnerUserId, @ApiKey, @TwilioNumber, @PlanId, @MinutesUsed, @MinutesLimit, @StripeCustomerId, @StripeSubscriptionId, @StripePriceId, @SubscriptionStatus, @CurrentPeriodEndUtc, @CancelAtPeriodEnd, @Country, @Region, @PaymentFailed, @ConfigJson, @PaidUntilUtc);";
                 using (var cmd = new SqlCommand(sql, conn))
                 {
                     cmd.Parameters.AddWithValue("@TenantId", tenant.TenantId);
@@ -656,11 +666,49 @@ WHEN NOT MATCHED THEN
                     cmd.Parameters.AddWithValue("@Country", (object)tenant.Country ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@Region", (object)tenant.Region ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@PaymentFailed", tenant.PaymentFailed);
-                    cmd.Parameters.AddWithValue("@ApnsToken", (object)tenant.ApnsToken ?? DBNull.Value);
-                    cmd.Parameters.AddWithValue("@FcmToken", (object)tenant.FcmToken ?? DBNull.Value);
                     cmd.Parameters.AddWithValue("@ConfigJson", configJson);
                     cmd.Parameters.AddWithValue("@PaidUntilUtc", (object)tenant.PaidUntilUtc ?? DBNull.Value);
                     cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Update only the selected push-token column. General tenant saves never
+        /// write token columns, so an older config snapshot cannot undo a register
+        /// or unregister operation.
+        /// </summary>
+        public bool RegisterPushToken(string tenantId, string token, bool android)
+        {
+            if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(token)) return false;
+            EnsureSchema();
+            ThrowIfSqlUnavailable();
+
+            var column = android ? "FcmToken" : "ApnsToken";
+            if (!_sqlAvailable)
+            {
+                var gate = _tenantLocks.GetOrAdd(tenantId, _ => new object());
+                lock (gate)
+                {
+                    ReceptionistTenantRecord current;
+                    if (!_memTenants.TryGetValue(tenantId, out current)) return false;
+                    if (android) current.FcmToken = token;
+                    else current.ApnsToken = token;
+                    return true;
+                }
+            }
+
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
+            {
+                conn.Open();
+                var sql = "UPDATE dbo.ReceptionistTenants SET " + column +
+                    " = @Token, UpdatedAtUtc = SYSUTCDATETIME() WHERE TenantId = @TenantId;";
+                using (var cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.CommandTimeout = SqlCommandTimeoutSeconds;
+                    cmd.Parameters.AddWithValue("@TenantId", tenantId);
+                    cmd.Parameters.AddWithValue("@Token", token);
+                    return cmd.ExecuteNonQuery() > 0;
                 }
             }
         }
@@ -696,9 +744,11 @@ WHEN NOT MATCHED THEN
                 conn.Open();
                 var sql = "UPDATE dbo.ReceptionistTenants SET " + column +
                     " = NULL, UpdatedAtUtc = SYSUTCDATETIME() WHERE TenantId = @TenantId AND " +
-                    column + " = @Token;";
+                    "DATALENGTH(" + column + ") = DATALENGTH(@Token) AND CONVERT(VARBINARY(512), " +
+                    column + ") = CONVERT(VARBINARY(512), @Token);";
                 using (var cmd = new SqlCommand(sql, conn))
                 {
+                    cmd.CommandTimeout = SqlCommandTimeoutSeconds;
                     cmd.Parameters.AddWithValue("@TenantId", tenantId);
                     cmd.Parameters.AddWithValue("@Token", token);
                     return cmd.ExecuteNonQuery() > 0;
