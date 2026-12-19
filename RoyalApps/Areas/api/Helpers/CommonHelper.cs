@@ -97,8 +97,15 @@ namespace RoyalApps.Areas.api.Helpers
 
 
         public static string GetStripeWebhookSecret()
-        {            
-            return ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
+        {
+            var secret = ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
+            if (string.IsNullOrWhiteSpace(secret) || secret.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0 || secret.Trim().StartsWith("__", StringComparison.Ordinal))
+                secret = Environment.GetEnvironmentVariable("Stripe_Webhook_Secret");
+            if (string.IsNullOrWhiteSpace(secret) || secret.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0 || secret.Trim().StartsWith("__", StringComparison.Ordinal))
+                secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SECRET");
+            if (string.IsNullOrWhiteSpace(secret) || secret.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0 || secret.Trim().StartsWith("__", StringComparison.Ordinal))
+                secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SIGNING_SECRET");
+            return string.IsNullOrWhiteSpace(secret) ? null : secret.Trim();
         }
 
     }  
