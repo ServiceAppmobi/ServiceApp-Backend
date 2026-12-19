@@ -38,10 +38,10 @@ jobs:
         run: |
           $project = Get-Content 'RoyalApps/iZarzadca.csproj' -Raw
           $required = @(
-            'Areas\\api\\Controllers\\ReceptionistController.cs',
-            'Areas\\api\\Receptionist\\ReceptionistStore.cs',
-            'Areas\\api\\Receptionist\\GeminiTwilioBridge.cs',
-            'Areas\\api\\Receptionist\\GeminiLiveHelper.cs'
+            'Areas\api\Controllers\ReceptionistController.cs',
+            'Areas\api\Receptionist\ReceptionistStore.cs',
+            'Areas\api\Receptionist\GeminiTwilioBridge.cs',
+            'Areas\api\Receptionist\GeminiLiveHelper.cs'
           )
           foreach ($path in $required) {
             if ($project -notmatch [regex]::Escape($path)) {
