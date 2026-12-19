@@ -39,6 +39,8 @@ namespace RoyalApps.Areas.api.Receptionist
         // Thread-safe fallback cache when SQL connection is not configured (e.g. local dev)
         private readonly ConcurrentDictionary<string, ReceptionistTenantRecord> _memTenants =
             new ConcurrentDictionary<string, ReceptionistTenantRecord>(StringComparer.OrdinalIgnoreCase);
+        private readonly ConcurrentDictionary<string, object> _tenantLocks =
+            new ConcurrentDictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, List<ReceptionistCallDto>> _memCalls =
             new ConcurrentDictionary<string, List<ReceptionistCallDto>>(StringComparer.OrdinalIgnoreCase);
         private readonly ConcurrentDictionary<string, List<ReceptionistBookingDto>> _memBookings =
@@ -599,7 +601,8 @@ END";
 
             if (!_sqlAvailable)
             {
-                _memTenants[tenant.TenantId] = tenant;
+                var gate = _tenantLocks.GetOrAdd(tenant.TenantId, _ => new object());
+                lock (gate) _memTenants[tenant.TenantId] = tenant;
                 return;
             }
 
@@ -658,6 +661,47 @@ WHEN NOT MATCHED THEN
                     cmd.Parameters.AddWithValue("@ConfigJson", configJson);
                     cmd.Parameters.AddWithValue("@PaidUntilUtc", (object)tenant.PaidUntilUtc ?? DBNull.Value);
                     cmd.ExecuteNonQuery();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Atomically remove only the exact persisted device token. A stale
+        /// tenant snapshot must never overwrite a newer FCM/APNs registration.
+        /// </summary>
+        public bool UnregisterPushToken(string tenantId, string token, bool android)
+        {
+            if (string.IsNullOrWhiteSpace(tenantId) || string.IsNullOrWhiteSpace(token)) return false;
+            EnsureSchema();
+            ThrowIfSqlUnavailable();
+
+            var column = android ? "FcmToken" : "ApnsToken";
+            if (!_sqlAvailable)
+            {
+                var gate = _tenantLocks.GetOrAdd(tenantId, _ => new object());
+                lock (gate)
+                {
+                    ReceptionistTenantRecord current;
+                    if (!_memTenants.TryGetValue(tenantId, out current)) return false;
+                    var stored = android ? current.FcmToken : current.ApnsToken;
+                    if (!string.Equals(stored, token, StringComparison.Ordinal)) return false;
+                    if (android) current.FcmToken = null;
+                    else current.ApnsToken = null;
+                    return true;
+                }
+            }
+
+            using (var conn = new SqlConnection(GetConnectionStringWithTimeout()))
+            {
+                conn.Open();
+                var sql = "UPDATE dbo.ReceptionistTenants SET " + column +
+                    " = NULL, UpdatedAtUtc = SYSUTCDATETIME() WHERE TenantId = @TenantId AND " +
+                    column + " = @Token;";
+                using (var cmd = new SqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@TenantId", tenantId);
+                    cmd.Parameters.AddWithValue("@Token", token);
+                    return cmd.ExecuteNonQuery() > 0;
                 }
             }
         }
