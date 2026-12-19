@@ -744,12 +744,9 @@ namespace RoyalApps.Areas.api.Controllers
             if (req == null || string.IsNullOrWhiteSpace(req.Token)) return BadRequest("Token is required.");
 
             var platform = (req.Platform ?? "ios").Trim().ToLowerInvariant();
-            if (platform == "android")
-                tenant.FcmToken = req.Token.Trim();
-            else
-                tenant.ApnsToken = req.Token.Trim();
-
-            ReceptionistStore.Instance.SaveTenant(tenant);
+            var android = platform == "android";
+            if (!ReceptionistStore.Instance.RegisterPushToken(tenant.TenantId, req.Token.Trim(), android))
+                return NotFound();
             return Ok(new { registered = true, platform = platform });
         }
 
