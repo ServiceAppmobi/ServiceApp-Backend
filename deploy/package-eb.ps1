@@ -56,7 +56,12 @@ foreach ($key in @("Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","Twil
 }
 foreach ($key in @("Stripe_Account","Stripe_Webhook_Secret","GoogleAPIkey","TwilioAuthToken","GeminiApiKey","EmailSenderPassword")) {
   $setting = @($config.configuration.appSettings.add | Where-Object { $_.key -eq $key })[0]
-  if ($null -eq $setting -or [string]::IsNullOrWhiteSpace($setting.value)) { throw "Empty appSetting: $key - GitHub secret not injected" }
+  if ($null -eq $setting -or [string]::IsNullOrWhiteSpace($setting.value)) {
+    throw "Empty appSetting: $key - required production value was not injected"
+  }
+  if ($setting.value -eq "REPLACE_ON_SERVER" -or $setting.value -match "^__[A-Z0-9_]+__$") {
+    throw "Placeholder appSetting: $key - refusing to create a deployable EB package with a missing production secret"
+  }
 }
 # EU production values in bundle regardless of repo CA/dev variant.
 $apns = @($config.configuration.appSettings.add | Where-Object { $_.key -eq "apnsEnviroment" })[0]
