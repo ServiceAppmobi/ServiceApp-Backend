@@ -85,6 +85,18 @@ require("SharePoint upload response returns original creation timestamp",
         "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
         'CreatedUtc = (string)item["createdDateTime"]');
 
+
+require("Retention deletion validates data class, sidecar target and file facet",
+        "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
+        'var dataClass = (string)metadata["dataClass"]',
+        'dataClass, "Presupuesto"',
+        'dataClass, "AIReceptionistTranscript"',
+        'sidecarName, targetName + ".metadata.json"',
+        'x["folder"] == null && x["file"] != null');
+require("SharePoint child listing requests file facet for safe retention checks",
+        "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
+        '$select=id,name,folder,file,webUrl,size,createdDateTime');
+
 failed = 0
 for label, ok, detail in checks:
     print(("PASS" if ok else "FAIL") + " - " + label + ((": " + detail) if detail else ""))
