@@ -38,6 +38,29 @@ namespace RoyalApps.Areas.api.Receptionist
             public string Name { get; set; }
             public string WebUrl { get; set; }
             public long Size { get; set; }
+            public string CreatedUtc { get; set; }
+        }
+
+        public List<StoredFile> ListContactFiles(Guid contactId, string relativeFolder)
+        {
+            if (contactId == Guid.Empty) throw new ArgumentException("A trusted CRM Contact GUID is required.", "contactId");
+            if (!String.Equals(relativeFolder, "Presupuesto", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Only the Presupuesto folder can be listed by this method.", "relativeFolder");
+            var token = AcquireToken();
+            var contactFolder = EnsureContactFolder(contactId);
+            var folderId = EnsureFolder(token, contactFolder, "Presupuesto");
+            var children = GetChildren(token, folderId);
+            return children
+                .Where(x => x["folder"] == null
+                    && ((string)x["name"] ?? "").EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                .Select(x => new StoredFile {
+                    DriveId = _driveId,
+                    ItemId = (string)x["id"],
+                    Name = (string)x["name"],
+                    WebUrl = (string)x["webUrl"],
+                    Size = (long?)x["size"] ?? 0L,
+                    CreatedUtc = (string)x["createdDateTime"]
+                }).ToList();
         }
 
         public string EnsureContactFolder(Guid contactId)
@@ -164,7 +187,7 @@ namespace RoyalApps.Areas.api.Receptionist
         private List<JObject> GetChildren(string token, string parentId)
         {
             var url = parentId == null
-                ? GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/root/children?$select=id,name,folder"
+                ? GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/root/children?$select=id,name,folder,webUrl,size,createdDateTime"
                 : GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/items/" + Uri.EscapeDataString(parentId) + "/children?$select=id,name,folder";
             var result = new List<JObject>();
             while (!String.IsNullOrWhiteSpace(url))
