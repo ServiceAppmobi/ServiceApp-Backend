@@ -68,6 +68,23 @@ checks.append(("Presupuesto document listing does not create folders",
                "EnsureContactFolder(" not in listing_method and "EnsureFolder(" not in listing_method
                and "FindFolder(" in listing_method, "GET must remain read-only"))
 
+
+require("Presupuesto retry preserves SharePoint creation timestamp and five-year retention",
+        "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
+        'stored.CreatedUtc', 'createdUtc.AddYears(5)');
+require("Presupuesto metadata is safely JSON-serialized",
+        "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
+        'JsonConvert.SerializeObject(new', 'targetFileName = storedName');
+require("Presupuesto CRM timeline note is idempotent by Contact and PaymentIntent",
+        "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
+        'var noteSubject = "Presupuesto " + paymentIntentId',
+        'existingNoteQuery.Criteria.AddCondition("objectid"',
+        'existingNoteQuery.Criteria.AddCondition("subject"',
+        'crm.RetrieveMultiple(existingNoteQuery)');
+require("SharePoint upload response returns original creation timestamp",
+        "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
+        'CreatedUtc = (string)item["createdDateTime"]');
+
 failed = 0
 for label, ok, detail in checks:
     print(("PASS" if ok else "FAIL") + " - " + label + ((": " + detail) if detail else ""))
