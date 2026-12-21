@@ -166,16 +166,26 @@ namespace RoyalApps.Areas.api.Receptionist
                     var json = Send("GET", GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId)
                         + "/items/" + Uri.EscapeDataString((string)child["id"]) + "/content", token, null, null);
                     var metadata = JObject.Parse(json);
+                    var dataClass = (string)metadata["dataClass"];
                     var targetName = (string)metadata["targetFileName"];
                     var expiryText = (string)metadata["retentionUntilUtc"];
                     DateTime expiry;
-                    if (String.IsNullOrWhiteSpace(targetName) || !DateTime.TryParse(expiryText, null,
-                        System.Globalization.DateTimeStyles.RoundtripKind, out expiry))
+                    var approvedTarget = String.Equals(dataClass, "Presupuesto", StringComparison.Ordinal)
+                        && !String.IsNullOrWhiteSpace(targetName)
+                        && targetName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase)
+                        || String.Equals(dataClass, "AIReceptionistTranscript", StringComparison.Ordinal)
+                        && !String.IsNullOrWhiteSpace(targetName)
+                        && targetName.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+                    if (!approvedTarget
+                        || !String.Equals(sidecarName, targetName + ".metadata.json", StringComparison.OrdinalIgnoreCase)
+                        || !DateTime.TryParse(expiryText, null,
+                            System.Globalization.DateTimeStyles.RoundtripKind, out expiry))
                         continue;
                     if ((bool?)metadata["legalHold"] == true || expiry.ToUniversalTime() > DateTime.UtcNow)
                         continue;
 
-                    var target = children.Find(x => String.Equals((string)x["name"], targetName, StringComparison.OrdinalIgnoreCase));
+                    var target = children.Find(x => String.Equals((string)x["name"], targetName, StringComparison.OrdinalIgnoreCase)
+                        && x["folder"] == null && x["file"] != null);
                     if (target == null) continue; // Preserve sidecar for manual reconciliation.
                     Send("DELETE", GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId)
                         + "/items/" + Uri.EscapeDataString((string)target["id"]), token, null, null);
@@ -195,7 +205,7 @@ namespace RoyalApps.Areas.api.Receptionist
         private List<JObject> GetChildren(string token, string parentId)
         {
             var url = parentId == null
-                ? GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/root/children?$select=id,name,folder,webUrl,size,createdDateTime"
+                ? GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/root/children?$select=id,name,folder,file,webUrl,size,createdDateTime"
                 : GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/items/" + Uri.EscapeDataString(parentId) + "/children?$select=id,name,folder,webUrl,size,createdDateTime";
             var result = new List<JObject>();
             while (!String.IsNullOrWhiteSpace(url))
