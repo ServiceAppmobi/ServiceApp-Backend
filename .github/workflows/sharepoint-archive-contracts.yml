@@ -1,0 +1,23 @@
+name: SharePoint archive source contracts
+
+on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "RoyalApps/Areas/api/Controllers/PresupuestoController.cs"
+      - "RoyalApps/Areas/api/Receptionist/**"
+      - "scripts/test-sharepoint-archive-contract.py"
+      - ".github/workflows/sharepoint-archive-contracts.yml"
+  push:
+    branches: [feature/contact-sharepoint-retention]
+
+permissions:
+  contents: read
+
+jobs:
+  source-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run offline source-contract checks
+        run: python3 scripts/test-sharepoint-archive-contract.py
