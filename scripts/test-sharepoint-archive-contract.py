@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Offline source-contract checks for SharePoint/Presupuesto/Receptionist safeguards.
+
+These checks do not contact Microsoft Graph, Dataverse, Stripe, Twilio, Gemini or production.
+They are guardrails only; they are not integration tests.
+"""
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+checks = []
+
+def require(label, path, *needles):
+    text = (ROOT / path).read_text(encoding="utf-8")
+    missing = [needle for needle in needles if needle not in text]
+    checks.append((label, not missing, ", ".join(missing)))
+
+require("Presupuesto upload requires authenticated ServiceProvider",
+        "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
+        '[ApiAuthorize(AccountType.ServiceProvider)]',
+        '[Route("api/Presupuesto/UploadDocument")]')
+require("Presupuesto upload verifies paid PaymentIntent",
+        "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
+        'VerifyPresupuestoPayment(', 'verified.Outcome != "paid"')
+require("Presupuesto upload validates PDF signature and size",
+        "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
+        'bytes.Length > 4 * 1024 * 1024', 'Encoding.ASCII.GetString(bytes, 0, 5) != "%PDF-"')
+require("Presupuesto retention metadata is five years",
+        "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
+        'createdUtc.AddYears(5)', '"retentionUntilUtc"')
+require("Presupuesto listing is restricted to PDF files in Presupuesto folder",
+        "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
+        'relativeFolder, "Presupuesto"', 'EndsWith(".pdf"')
+require("Receptionist archive is opt-in and fail-closed",
+        "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
+        'ServiceAppSharePointReceptionistEnabled',
+        'ServiceAppSharePointReceptionistTextArchiveEnabled',
+        'matches.Count == 1')
+require("Receptionist transcript has 90-day expiry metadata",
+        "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
+        'created.AddDays(90)', '"retentionUntilUtc"')
+require("Receptionist audio is not uploaded by the archiver",
+        "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
+        'Audio recording is intentionally not handled here.',
+        '"AI Receptionist/Transcripts"', '"AI Receptionist/Call Summaries"')
+require("Retention deletion is disabled unless explicitly enabled",
+        "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
+        'ServiceAppSharePointRetentionDeletionEnabled', 'if (!SettingEnabled(')
+require("SharePoint upload rejects unapproved folders",
+        "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
+        'var allowed = new HashSet<string>', 'Folder is not in the approved Contact folder set.')
+
+failed = 0
+for label, ok, detail in checks:
+    print(("PASS" if ok else "FAIL") + " - " + label + ((": " + detail) if detail else ""))
+    failed += 0 if ok else 1
+print(f"\n{len(checks)-failed}/{len(checks)} source-contract checks passed.")
+sys.exit(1 if failed else 0)
