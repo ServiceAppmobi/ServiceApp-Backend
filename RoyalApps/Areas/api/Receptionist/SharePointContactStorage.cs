@@ -49,6 +49,7 @@ namespace RoyalApps.Areas.api.Receptionist
                 throw new ArgumentException("Only the Presupuesto folder can be listed by this method.", "relativeFolder");
             var token = AcquireToken();
             // Listing is deliberately read-only: a GET must never create folders
+            // Missing folders mean there are no archived documents yet; provision them only on upload
             // or mutate the SharePoint document library as a side effect.
             var contactsFolder = FindFolder(token, null, "Contacts");
             if (contactsFolder == null) return new List<StoredFile>();
