@@ -153,3 +153,13 @@ Settings may be supplied through protected host environment variables or protect
 7. Run the existing Windows/.NET Framework build workflow and inspect its result. No production deployment is authorized by this change.
 
 No production SharePoint files, CRM records, SQL data, mobile binaries, Stripe behavior, or backend deployment settings have been changed by this branch.
+
+
+### Presupuesto document listing and mobile client handoff
+
+- Added authenticated `GET /api/Presupuesto/Documents`. It returns only PDF files in the logged-in Contact's `Presupuesto` folder; it does not include AI Receptionist files, invoices, or other Contact folders.
+- The Android and iOS repositories now each have a separate draft PR adding client-side PDF generation, upload after paid confirmation, retry without a second charge if upload fails, PDF sharing, and a Presupuesto-only document list:
+  - Android: `ServiceAppmobi/2026.10.10-Android-ServiceApp`, PR #47.
+  - iOS: `ServiceAppmobi/2026.10.24-iOS`, PR #51.
+- The current mobile implementation generates one Presupuesto PDF from the form data. It does not yet create separate warranty and manual-of-use PDFs; no legal warranty or service-specific operating instructions have been invented. The package's existing one-versus-three document entitlement still needs a decision on the actual three-document templates before treating COMPLETO as fully delivered.
+- Mobile builds are being checked on their feature branches. No mobile PR has been merged or released.
