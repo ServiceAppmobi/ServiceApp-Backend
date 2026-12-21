@@ -81,3 +81,17 @@ Every stored item must carry a data class, creation timestamp, retention deadlin
 - No audio recording enablement.
 - No SQL schema migration or deletion.
 - No deployment, IIS/Elastic Beanstalk change, or mobile app change.
+
+
+## Code status (2026-12-21)
+
+A first isolated code component has been added on this feature branch:
+
+- `RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs` implements app-only OAuth client-credentials token acquisition and private Graph folder/file operations against the configured Documents drive.
+- The legacy project file includes this source file.
+- The adapter provisions a Contact-GUID folder tree and accepts uploads only into the approved subfolders. Uploads over 4 MB are rejected; an upload-session implementation is still required for larger files.
+- Configuration is read from appSettings: `ServiceAppSharePointTenantId`, `ServiceAppSharePointClientId`, `ServiceAppSharePointClientSecret`, `ServiceAppSharePointSiteId`, and `ServiceAppSharePointDriveId`. The client secret must be injected through the host's protected configuration/secret mechanism and must never be committed.
+- This is not yet wired to CRM Contact resolution, `SharePointDocumentLocation`, Presupuesto generation, or Receptionist call persistence. No audio recording has been enabled. No retention deletion runner or metadata persistence has been added.
+- No live Graph write, CRM write, build, automated test, deployment, or production change has been performed. The earlier Graph permission grant response was not independently verified; live access remains unconfirmed.
+
+The component is deliberately fail-closed when configuration is absent and requires the caller to provide a trusted Contact GUID. Do not call it with a phone number, caller-supplied name, or Receptionist tenant ID.
