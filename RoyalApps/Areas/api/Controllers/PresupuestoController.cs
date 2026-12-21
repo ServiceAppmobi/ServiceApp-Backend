@@ -289,6 +289,42 @@ namespace RoyalApps.Areas.API
         }
 
         /// <summary>
+        /// Lists only PDF documents stored in this authenticated Contact's Presupuesto folder.
+        /// Other Contact folders and AI Receptionist files are never included.
+        /// </summary>
+        [HttpGet]
+        [Multilanguage]
+        [ApiAuthorize(AccountType.ServiceProvider)]
+        [Route("api/Presupuesto/Documents")]
+        public IHttpActionResult GetDocuments()
+        {
+            Aspnetuserdetails userDetail;
+            Guid providerId;
+            if (!TryGetProvider(out userDetail, out providerId))
+                return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid", "Provider account not found."));
+            try
+            {
+                var files = new SharePointContactStorage().ListContactFiles(providerId, "Presupuesto");
+                return Ok(new {
+                    status = "ok",
+                    documents = files.Select(x => new {
+                        fileName = x.Name,
+                        driveId = x.DriveId,
+                        itemId = x.ItemId,
+                        webUrl = x.WebUrl,
+                        size = x.Size,
+                        createdUtc = x.CreatedUtc
+                    }).ToList()
+                });
+            }
+            catch (Exception ex)
+            {
+                NLog.LogManager.GetCurrentClassLogger().Error(ex, "Presupuesto SharePoint document listing failed.");
+                return Content(HttpStatusCode.BadGateway, PresupuestoError("storage_error", "Presupuesto documents could not be loaded."));
+            }
+        }
+
+        /// <summary>
         /// Upload a client-generated Presupuesto PDF after verifying the paid entitlement.
         /// The Contact GUID comes only from the authenticated CRM user, never from the request.
         /// </summary>
