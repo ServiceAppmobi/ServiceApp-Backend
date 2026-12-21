@@ -140,7 +140,7 @@ The feature branch now contains an initial backend implementation beyond the ori
 - `ServiceAppSharePointReceptionistTextArchiveEnabled` (default off)
 - `ServiceAppSharePointRetentionDeletionEnabled` (default off)
 
-The storage adapter validates the configured drive against the configured site before folder operations. The Graph app requires the approved `Sites.Selected` application permission and a verified write grant on this specific site.
+Settings may be supplied through protected host environment variables or protected appSettings. The storage adapter validates the configured drive against the configured site before folder operations. The Graph app requires the approved `Sites.Selected` application permission and a verified write grant on this specific site.
 
 ### Still required before production
 
