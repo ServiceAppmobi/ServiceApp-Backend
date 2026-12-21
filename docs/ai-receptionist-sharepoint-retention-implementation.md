@@ -125,7 +125,7 @@ The feature branch now contains an initial backend implementation beyond the ori
 ### Retention
 
 - Presupuesto metadata is set to five years.
-- AI Receptionist transcript and summary metadata are set to 90 days (subject to legal review).
+- AI Receptionist transcript metadata is set to 90 days (subject to legal review). Call summaries have no automatic expiry yet; their metadata intentionally omits a retention deadline so the sweep preserves them until a separate business/legal period is approved.
 - Added a SharePoint retention sweep that traverses the Contacts folder tree and deletes an item only when its sidecar contains a valid expired `retentionUntilUtc`, a matching `targetFileName`, and `legalHold=false`.
 - Missing/invalid sidecars, missing target files, and legal-held files are preserved. Failed deletes leave metadata for a later retry.
 - Deletion is disabled unless `ServiceAppSharePointRetentionDeletionEnabled=true`.
