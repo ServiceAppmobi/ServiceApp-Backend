@@ -121,7 +121,8 @@ namespace RoyalApps.Areas.api.Receptionist
                 ItemId = (string)item["id"],
                 Name = (string)item["name"],
                 WebUrl = (string)item["webUrl"],
-                Size = (long?)item["size"] ?? content.Length
+                Size = (long?)item["size"] ?? content.Length,
+                CreatedUtc = (string)item["createdDateTime"]
             };
         }
 
