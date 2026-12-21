@@ -44,6 +44,8 @@ namespace RoyalApps.Areas.api.Receptionist
         {
             if (contactId == Guid.Empty) throw new ArgumentException("A trusted CRM Contact GUID is required.", "contactId");
             var token = AcquireToken();
+            // Validate that the configured drive belongs to the configured ServiceApp site.
+            Send("GET", GraphRoot + "/sites/" + Uri.EscapeDataString(_siteId) + "/drives/" + Uri.EscapeDataString(_driveId), token, null, null);
             var root = EnsureFolder(token, null, "Contacts");
             var contact = EnsureFolder(token, root, contactId.ToString("D"));
             EnsureFolder(token, contact, "Presupuesto");
@@ -98,8 +100,7 @@ namespace RoyalApps.Areas.api.Receptionist
             string listUrl = parentId == null
                 ? GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/root/children"
                 : GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/items/" + Uri.EscapeDataString(parentId) + "/children";
-            var safeName = name.Replace("'", "''");
-            var query = listUrl + "?$filter=name%20eq%20'" + Uri.EscapeDataString(safeName) + "'&$select=id,name,folder";
+            var query = listUrl + "?$select=id,name,folder";
             var found = JObject.Parse(Send("GET", query, token, null, null));
             var values = found["value"] as JArray;
             if (values != null)
