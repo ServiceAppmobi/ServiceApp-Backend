@@ -48,8 +48,14 @@ namespace RoyalApps.Areas.api.Receptionist
             if (!String.Equals(relativeFolder, "Presupuesto", StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException("Only the Presupuesto folder can be listed by this method.", "relativeFolder");
             var token = AcquireToken();
-            var contactFolder = EnsureContactFolder(contactId);
-            var folderId = EnsureFolder(token, contactFolder, "Presupuesto");
+            // Listing is deliberately read-only: a GET must never create folders
+            // or mutate the SharePoint document library as a side effect.
+            var contactsFolder = FindFolder(token, null, "Contacts");
+            if (contactsFolder == null) return new List<StoredFile>();
+            var contactFolder = FindFolder(token, contactsFolder, contactId.ToString("D"));
+            if (contactFolder == null) return new List<StoredFile>();
+            var folderId = FindFolder(token, contactFolder, "Presupuesto");
+            if (folderId == null) return new List<StoredFile>();
             var children = GetChildren(token, folderId);
             return children
                 .Where(x => x["folder"] == null
@@ -199,6 +205,16 @@ namespace RoyalApps.Areas.api.Receptionist
                 url = (string)page["@odata.nextLink"];
             }
             return result;
+        }
+
+        private string FindFolder(string token, string parentId, string name)
+        {
+            var values = GetChildren(token, parentId);
+            foreach (var item in values)
+                if (String.Equals((string)item["name"], name, StringComparison.OrdinalIgnoreCase)
+                    && item["folder"] != null)
+                    return (string)item["id"];
+            return null;
         }
 
         private string EnsureFolder(string token, string parentId, string name)
