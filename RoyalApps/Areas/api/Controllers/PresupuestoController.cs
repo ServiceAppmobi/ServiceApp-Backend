@@ -322,7 +322,7 @@ namespace RoyalApps.Areas.API
                     return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid_file", "The upload must be a valid PDF no larger than 4 MB."));
 
                 var storage = new SharePointContactStorage();
-                var storedName = request.PaymentIntentId.Trim() + "_" + Guid.NewGuid().ToString("N").Substring(0, 8) + "_" + fileName;
+                var storedName = request.PaymentIntentId.Trim() + "_" + fileName;
                 var stored = storage.UploadContactFile(providerId, "Presupuesto", storedName, bytes, "application/pdf");
                 var createdUtc = DateTime.UtcNow;
                 var retentionUntilUtc = createdUtc.AddYears(5);
@@ -343,7 +343,6 @@ namespace RoyalApps.Areas.API
                     + "\nPaymentIntent: " + request.PaymentIntentId.Trim()
                     + "\nPrivate SharePoint URL: " + stored.WebUrl;
                 note["objectid"] = new EntityReference("contact", providerId);
-                note["objecttypecode"] = "contact";
                 var crmConnection = new BaseRepository().Connection;
                 using (var crm = new OrganizationService(crmConnection))
                     crm.Create(note);
