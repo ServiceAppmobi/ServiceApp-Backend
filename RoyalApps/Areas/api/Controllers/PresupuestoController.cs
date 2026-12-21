@@ -14,6 +14,8 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Xrm.Client.Services;
 using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Query;
+using Newtonsoft.Json;
 using RoyalApps.Areas.api.Repositories;
 using RoyalApps.Areas.api.Receptionist;
 using RoyalApps.Areas.api.Models.PaymentModel;
@@ -355,38 +357,63 @@ namespace RoyalApps.Areas.API
 
                 var fileName = Path.GetFileName(request.FileName.Trim());
                 fileName = Regex.Replace(fileName, @"[^A-Za-z0-9._-]", "_");
-                if (String.IsNullOrWhiteSpace(fileName) || !fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
-                    return Content(HttpStatusCode.UnsupportedMediaType, PresupuestoError("invalid_file", "Only PDF documents are accepted."));
+                if (String.IsNullOrWhiteSpace(fileName) || fileName.Length > 120
+                    || !fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                    return Content(HttpStatusCode.UnsupportedMediaType, PresupuestoError("invalid_file", "Only PDF documents with a supported file name are accepted."));
                 var bytes = Convert.FromBase64String(request.ContentBase64);
                 if (bytes.Length < 5 || bytes.Length > 4 * 1024 * 1024
                     || Encoding.ASCII.GetString(bytes, 0, 5) != "%PDF-")
                     return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid_file", "The upload must be a valid PDF no larger than 4 MB."));
 
                 var storage = new SharePointContactStorage();
-                var storedName = request.PaymentIntentId.Trim() + "_" + fileName;
+                var paymentIntentId = request.PaymentIntentId.Trim();
+                var storedName = paymentIntentId + "_" + fileName;
                 var stored = storage.UploadContactFile(providerId, "Presupuesto", storedName, bytes, "application/pdf");
-                var createdUtc = DateTime.UtcNow;
+                DateTime createdUtc;
+                if (String.IsNullOrWhiteSpace(stored.CreatedUtc)
+                    || !DateTime.TryParse(stored.CreatedUtc, null,
+                        System.Globalization.DateTimeStyles.RoundtripKind, out createdUtc))
+                    createdUtc = DateTime.UtcNow;
                 var retentionUntilUtc = createdUtc.AddYears(5);
-                var metadata = "{\"dataClass\":\"Presupuesto\",\"createdUtc\":\"" + createdUtc.ToString("o")
-                    + "\",\"retentionUntilUtc\":\"" + retentionUntilUtc.ToString("o")
-                    + "\",\"legalHold\":false,\"targetFileName\":\"" + storedName + "\",\"paymentIntentId\":\"" + request.PaymentIntentId.Trim()
-                    + "\",\"crmContactId\":\"" + providerId.ToString("D") + "\"}";
+                var metadata = JsonConvert.SerializeObject(new
+                {
+                    dataClass = "Presupuesto",
+                    createdUtc = createdUtc.ToString("o"),
+                    retentionUntilUtc = retentionUntilUtc.ToString("o"),
+                    legalHold = false,
+                    targetFileName = storedName,
+                    paymentIntentId = paymentIntentId,
+                    crmContactId = providerId.ToString("D")
+                });
                 storage.UploadContactFile(providerId, "Presupuesto", storedName + ".metadata.json",
                     Encoding.UTF8.GetBytes(metadata), "application/json");
 
-                // Add a CRM timeline note linked to the authenticated Contact. The PDF itself
-                // remains in SharePoint; CRM stores only its private location and identifiers.
-                var note = new Entity("annotation");
-                note["subject"] = "Presupuesto document stored in SharePoint";
-                note["notetext"] = "Document: " + stored.Name + "\nSharePoint item ID: " + stored.ItemId
-                    + "\nDrive ID: " + stored.DriveId + "\nCreated UTC: " + createdUtc.ToString("o")
-                    + "\nRetention until UTC: " + retentionUntilUtc.ToString("o")
-                    + "\nPaymentIntent: " + request.PaymentIntentId.Trim()
-                    + "\nPrivate SharePoint URL: " + stored.WebUrl;
-                note["objectid"] = new EntityReference("contact", providerId);
+                // Use a deterministic subject so a mobile retry after a timeout does not
+                // create another CRM timeline note for the same paid PaymentIntent.
+                var noteSubject = "Presupuesto " + paymentIntentId;
                 var crmConnection = new BaseRepository().Connection;
                 using (var crm = new OrganizationService(crmConnection))
-                    crm.Create(note);
+                {
+                    var existingNoteQuery = new QueryExpression("annotation")
+                    {
+                        ColumnSet = new ColumnSet(false),
+                        TopCount = 1
+                    };
+                    existingNoteQuery.Criteria.AddCondition("objectid", ConditionOperator.Equal, providerId);
+                    existingNoteQuery.Criteria.AddCondition("subject", ConditionOperator.Equal, noteSubject);
+                    if (!crm.RetrieveMultiple(existingNoteQuery).Entities.Any())
+                    {
+                        var note = new Entity("annotation");
+                        note["subject"] = noteSubject;
+                        note["notetext"] = "Document: " + stored.Name + "\nSharePoint item ID: " + stored.ItemId
+                            + "\nDrive ID: " + stored.DriveId + "\nCreated UTC: " + createdUtc.ToString("o")
+                            + "\nRetention until UTC: " + retentionUntilUtc.ToString("o")
+                            + "\nPaymentIntent: " + paymentIntentId
+                            + "\nPrivate SharePoint URL: " + stored.WebUrl;
+                        note["objectid"] = new EntityReference("contact", providerId);
+                        crm.Create(note);
+                    }
+                }
 
                 return Ok(new {
                     status = "stored",
