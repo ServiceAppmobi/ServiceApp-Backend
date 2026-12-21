@@ -27,7 +27,7 @@ require("Presupuesto upload validates PDF signature and size",
         'bytes.Length > 4 * 1024 * 1024', 'Encoding.ASCII.GetString(bytes, 0, 5) != "%PDF-"')
 require("Presupuesto retention metadata is five years",
         "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
-        'createdUtc.AddYears(5)', '"retentionUntilUtc"')
+        'createdUtc.AddYears(5)', 'retentionUntilUtc')
 require("Presupuesto listing is restricted to PDF files in Presupuesto folder",
         "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
         'relativeFolder, "Presupuesto"', 'EndsWith(".pdf"')
@@ -38,7 +38,7 @@ require("Receptionist archive is opt-in and fail-closed",
         'matches.Count == 1')
 require("Receptionist transcript has 90-day expiry metadata",
         "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
-        'created.AddDays(90)', '"retentionUntilUtc"')
+        'created.AddDays(90)', 'retentionUntilUtc')
 require("Receptionist audio is not uploaded by the archiver",
         "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
         'Audio recording is intentionally not handled here.',
