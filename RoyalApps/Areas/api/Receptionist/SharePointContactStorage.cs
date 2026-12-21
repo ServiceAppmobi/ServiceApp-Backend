@@ -102,8 +102,7 @@ namespace RoyalApps.Areas.api.Receptionist
         /// </summary>
         public int RunRetentionSweep()
         {
-            if (!String.Equals(ConfigurationManager.AppSettings["ServiceAppSharePointRetentionDeletionEnabled"],
-                "true", StringComparison.OrdinalIgnoreCase))
+            if (!SettingEnabled("ServiceAppSharePointRetentionDeletionEnabled"))
                 return 0;
 
             var token = AcquireToken();
@@ -247,9 +246,17 @@ namespace RoyalApps.Areas.api.Receptionist
 
         private static string RequiredSetting(string key)
         {
-            var value = ConfigurationManager.AppSettings[key];
-            if (String.IsNullOrWhiteSpace(value)) throw new ConfigurationErrorsException("Missing appSetting: " + key);
+            var value = Environment.GetEnvironmentVariable(key);
+            if (String.IsNullOrWhiteSpace(value)) value = ConfigurationManager.AppSettings[key];
+            if (String.IsNullOrWhiteSpace(value)) throw new ConfigurationErrorsException("Missing protected setting: " + key);
             return value.Trim();
+        }
+
+        private static bool SettingEnabled(string key)
+        {
+            var value = Environment.GetEnvironmentVariable(key);
+            if (String.IsNullOrWhiteSpace(value)) value = ConfigurationManager.AppSettings[key];
+            return String.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
         }
     }
 }
