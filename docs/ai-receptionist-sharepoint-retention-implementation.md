@@ -95,3 +95,61 @@ A first isolated code component has been added on this feature branch:
 - No live Graph write, CRM write, build, automated test, deployment, or production change has been performed. The earlier Graph permission grant response was not independently verified; live access remains unconfirmed.
 
 The component is deliberately fail-closed when configuration is absent and requires the caller to provide a trusted Contact GUID. Do not call it with a phone number, caller-supplied name, or Receptionist tenant ID.
+
+
+## Implementation update (2026-12-21)
+
+The feature branch now contains an initial backend implementation beyond the original design-only plan.
+
+### CRM and Presupuesto
+
+- Added `POST /api/Presupuesto/UploadDocument`, protected by the existing ServiceProvider authorization filter.
+- The endpoint obtains the Contact GUID from the authenticated user's existing CRM profile; it does not accept a Contact ID from the request.
+- It re-verifies the Stripe PaymentIntent against the authenticated provider and server-side Presupuesto metadata before accepting a file.
+- Accepts PDF only, validates the PDF signature, and limits the current simple-upload path to 4 MB.
+- Uploads into that Contact's `Presupuesto` folder. The stored filename is deterministic per PaymentIntent and source filename so a retry overwrites the same SharePoint item rather than creating another copy.
+- Writes a JSON metadata sidecar with creation time, five-year retention deadline, data class, CRM Contact GUID, PaymentIntent ID, and target filename.
+- Creates a Dynamics CRM timeline annotation linked to the Contact. The PDF remains in SharePoint; CRM stores the SharePoint drive/item identifiers and private URL.
+- This is a new additive API route. The mobile apps still need to call it after generating the PDF; the existing Presupuesto payment endpoints and their response contracts were not changed.
+- The current implementation does not create a Dynamics `SharePointDocumentLocation` record. The CRM timeline annotation is the current CRM link until the organization's document-management root/location configuration is verified.
+
+### AI Receptionist
+
+- Added a fail-closed caller-to-Contact resolver. It searches CRM phone candidates and archives only when exactly one Contact matches the complete normalized phone number. Missing, truncated candidate sets, or ambiguous matches are skipped and logged; no Contact is guessed.
+- After the existing SQL call persistence succeeds, an optional archiver can store transcript JSON and call summary text in the Contact's private SharePoint folders and create CRM timeline annotations.
+- Both `ServiceAppSharePointReceptionistEnabled` and `ServiceAppSharePointReceptionistTextArchiveEnabled` must be explicitly set to `true`. They are not enabled by this code change.
+- Audio recording remains entirely disabled/not implemented. No audio stream is copied or uploaded.
+
+### Retention
+
+- Presupuesto metadata is set to five years.
+- AI Receptionist transcript and summary metadata are set to 90 days (subject to legal review).
+- Added a SharePoint retention sweep that traverses the Contacts folder tree and deletes an item only when its sidecar contains a valid expired `retentionUntilUtc`, a matching `targetFileName`, and `legalHold=false`.
+- Missing/invalid sidecars, missing target files, and legal-held files are preserved. Failed deletes leave metadata for a later retry.
+- Deletion is disabled unless `ServiceAppSharePointRetentionDeletionEnabled=true`.
+- The sweep method is implemented but is not yet connected to a production scheduler. Do not enable the deletion flag until the scheduler, legal policy, and isolated deletion tests are approved.
+
+### Required protected host configuration
+
+- `ServiceAppSharePointTenantId`
+- `ServiceAppSharePointClientId` (the approved single-tenant app registration)
+- `ServiceAppSharePointClientSecret` (inject from a protected secret store; never commit)
+- `ServiceAppSharePointSiteId`
+- `ServiceAppSharePointDriveId`
+- `ServiceAppSharePointReceptionistEnabled` (default off)
+- `ServiceAppSharePointReceptionistTextArchiveEnabled` (default off)
+- `ServiceAppSharePointRetentionDeletionEnabled` (default off)
+
+The storage adapter validates the configured drive against the configured site before folder operations. The Graph app requires the approved `Sites.Selected` application permission and a verified write grant on this specific site.
+
+### Still required before production
+
+1. Update both iOS and Android Presupuesto flows to upload each generated PDF using the new endpoint after the payment entitlement is confirmed.
+2. Add chunked upload sessions for PDFs larger than 4 MB.
+3. Verify the app-only token and site-level grant in an isolated test location; the earlier Graph Explorer POST response alone is not sufficient proof.
+4. Test CRM annotations, duplicate phone handling, folder idempotency, PDF retry behavior, and Graph permission failures using synthetic records.
+5. Connect the retention sweep to a controlled scheduler only after legal approval and a successful dry-run/test cycle.
+6. Confirm CRM document-management configuration before adding `SharePointDocumentLocation` entries or expecting the standard CRM Documents grid to show these files.
+7. Run the existing Windows/.NET Framework build workflow and inspect its result. No production deployment is authorized by this change.
+
+No production SharePoint files, CRM records, SQL data, mobile binaries, Stripe behavior, or backend deployment settings have been changed by this branch.
