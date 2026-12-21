@@ -130,7 +130,9 @@ namespace RoyalApps.Areas.api.Receptionist
 
         private static bool Enabled(string key)
         {
-            return String.Equals(ConfigurationManager.AppSettings[key], "true", StringComparison.OrdinalIgnoreCase);
+            var value = Environment.GetEnvironmentVariable(key);
+            if (String.IsNullOrWhiteSpace(value)) value = ConfigurationManager.AppSettings[key];
+            return String.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
         }
 
         private static string JsonEscape(string value)
