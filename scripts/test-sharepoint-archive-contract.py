@@ -50,6 +50,16 @@ require("SharePoint upload rejects unapproved folders",
         "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
         'var allowed = new HashSet<string>', 'Folder is not in the approved Contact folder set.')
 
+
+# A GET/list path must not call folder-creation helpers; it only locates existing folders.
+storage = (ROOT / "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs").read_text(encoding="utf-8")
+method_start = storage.index("public List<StoredFile> ListContactFiles")
+method_end = storage.index("public string EnsureContactFolder", method_start)
+listing_method = storage[method_start:method_end]
+checks.append(("Presupuesto document listing does not create folders",
+               "EnsureContactFolder(" not in listing_method and "EnsureFolder(" not in listing_method
+               and "FindFolder(" in listing_method, "GET must remain read-only"))
+
 failed = 0
 for label, ok, detail in checks:
     print(("PASS" if ok else "FAIL") + " - " + label + ((": " + detail) if detail else ""))
