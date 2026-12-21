@@ -56,14 +56,16 @@ namespace RoyalApps.Areas.api.Receptionist
                 storage.UploadContactFile(contactId.Value, "AI Receptionist/Call Summaries",
                     summaryName, Encoding.UTF8.GetBytes(summaryText), "text/plain");
 
-                var metadata = "{\"dataClass\":\"AIReceptionistText\",\"createdUtc\":\"" + created.ToString("o")
+                var metadataBase = "\"dataClass\":\"AIReceptionistText\",\"createdUtc\":\"" + created.ToString("o")
                     + "\",\"retentionUntilUtc\":\"" + expires.ToString("o")
                     + "\",\"legalHold\":false,\"callId\":\"" + JsonEscape(call.Id)
-                    + "\",\"crmContactId\":\"" + contactId.Value.ToString("D") + "\"}";
+                    + "\",\"crmContactId\":\"" + contactId.Value.ToString("D");
+                var transcriptMetadata = "{" + metadataBase + "\",\"targetFileName\":\"" + transcriptName + "\"}";
+                var summaryMetadata = "{" + metadataBase + "\",\"targetFileName\":\"" + summaryName + "\"}";
                 storage.UploadContactFile(contactId.Value, "AI Receptionist/Transcripts",
-                    transcriptName + ".metadata.json", Encoding.UTF8.GetBytes(metadata), "application/json");
+                    transcriptName + ".metadata.json", Encoding.UTF8.GetBytes(transcriptMetadata), "application/json");
                 storage.UploadContactFile(contactId.Value, "AI Receptionist/Call Summaries",
-                    summaryName + ".metadata.json", Encoding.UTF8.GetBytes(metadata), "application/json");
+                    summaryName + ".metadata.json", Encoding.UTF8.GetBytes(summaryMetadata), "application/json");
             }
             catch (Exception ex)
             {
