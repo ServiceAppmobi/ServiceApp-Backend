@@ -1,4 +1,5 @@
 name: SharePoint archive source contracts
+# Runs offline repository guardrails only; no external services or production data are contacted.
 
 on:
   pull_request:
