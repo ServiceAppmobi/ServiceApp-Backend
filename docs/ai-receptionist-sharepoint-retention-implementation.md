@@ -120,6 +120,8 @@ The feature branch now contains an initial backend implementation beyond the ori
 - Both `ServiceAppSharePointReceptionistEnabled` and `ServiceAppSharePointReceptionistTextArchiveEnabled` must be explicitly set to `true`. They are not enabled by this code change.
 - Audio recording remains entirely disabled/not implemented. No audio stream is copied or uploaded.
 
+- There is not yet a dedicated restricted unmatched-review queue. Calls that do not resolve to exactly one Contact are not uploaded and are only logged for operational follow-up.
+
 ### Retention
 
 - Presupuesto metadata is set to five years.
