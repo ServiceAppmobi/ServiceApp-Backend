@@ -99,7 +99,7 @@ namespace RoyalApps.Areas.api.Receptionist
             var suffix = digits.Substring(digits.Length - 7);
             var query = new QueryExpression("contact");
             query.ColumnSet = new ColumnSet("contactid", "mobilephone", "telephone1");
-            query.TopCount = 100;
+            query.PageInfo = new PagingInfo { Count = 100, PageNumber = 1 };
             query.Criteria = new FilterExpression(LogicalOperator.And);
             var any = new FilterExpression(LogicalOperator.Or);
             any.AddCondition("mobilephone", ConditionOperator.Like, "%" + suffix);
