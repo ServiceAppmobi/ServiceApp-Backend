@@ -58,12 +58,15 @@ namespace RoyalApps.Areas.api.Receptionist
                 CreateCrmTimelineNote(contactId.Value, transcriptFile, "AI Receptionist transcript", expires, call.Id);
                 CreateCrmTimelineNote(contactId.Value, summaryFile, "AI Receptionist call summary", expires, call.Id);
 
-                var metadataBase = "\"dataClass\":\"AIReceptionistText\",\"createdUtc\":\"" + created.ToString("o")
+                var transcriptMetadata = "{\"dataClass\":\"AIReceptionistTranscript\",\"createdUtc\":\"" + created.ToString("o")
                     + "\",\"retentionUntilUtc\":\"" + expires.ToString("o")
                     + "\",\"legalHold\":false,\"callId\":\"" + JsonEscape(call.Id)
-                    + "\",\"crmContactId\":\"" + contactId.Value.ToString("D");
-                var transcriptMetadata = "{" + metadataBase + "\",\"targetFileName\":\"" + transcriptName + "\"}";
-                var summaryMetadata = "{" + metadataBase + "\",\"targetFileName\":\"" + summaryName + "\"}";
+                    + "\",\"crmContactId\":\"" + contactId.Value.ToString("D")
+                    + "\",\"targetFileName\":\"" + transcriptName + "\"}";
+                var summaryMetadata = "{\"dataClass\":\"AIReceptionistSummary\",\"createdUtc\":\"" + created.ToString("o")
+                    + "\",\"legalHold\":false,\"callId\":\"" + JsonEscape(call.Id)
+                    + "\",\"crmContactId\":\"" + contactId.Value.ToString("D")
+                    + "\",\"targetFileName\":\"" + summaryName + "\"}";
                 storage.UploadContactFile(contactId.Value, "AI Receptionist/Transcripts",
                     transcriptName + ".metadata.json", Encoding.UTF8.GetBytes(transcriptMetadata), "application/json");
                 storage.UploadContactFile(contactId.Value, "AI Receptionist/Call Summaries",
