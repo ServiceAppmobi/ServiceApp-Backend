@@ -51,6 +51,14 @@ require("SharePoint upload rejects unapproved folders",
         'var allowed = new HashSet<string>', 'Folder is not in the approved Contact folder set.')
 
 
+
+require("No audio archive folder is provisioned or approved",
+        "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
+        '"AI Receptionist/Transcripts"', '"AI Receptionist/Call Summaries"')
+storage_source = (ROOT / "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs").read_text(encoding="utf-8")
+checks.append(("Audio folder is absent from storage implementation",
+               "Call Recordings" not in storage_source, "audio storage path must remain absent"))
+
 # A GET/list path must not call folder-creation helpers; it only locates existing folders.
 storage = (ROOT / "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs").read_text(encoding="utf-8")
 method_start = storage.index("public List<StoredFile> ListContactFiles")
