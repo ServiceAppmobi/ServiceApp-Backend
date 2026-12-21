@@ -20,6 +20,10 @@ jobs:
       - name: Setup MSBuild
         uses: microsoft/setup-msbuild@v2
 
+      - name: Install .NET Framework 4.6.1 Developer Pack
+        shell: powershell
+        run: choco install netfx-4.6.1-devpack -y --no-progress
+
       - name: Setup NuGet
         uses: NuGet/setup-nuget@v2
 
@@ -37,7 +41,9 @@ jobs:
             'Areas\\api\\Controllers\\ReceptionistController.cs',
             'Areas\\api\\Receptionist\\ReceptionistStore.cs',
             'Areas\\api\\Receptionist\\GeminiTwilioBridge.cs',
-            'Areas\\api\\Receptionist\\GeminiLiveHelper.cs'
+            'Areas\\api\\Receptionist\\GeminiLiveHelper.cs',
+            'Areas\\api\\Receptionist\\SharePointContactStorage.cs',
+            'Areas\\api\\Receptionist\\ReceptionistSharePointArchiver.cs'
           )
           foreach ($path in $required) {
             if ($project -notmatch [regex]::Escape($path)) {
