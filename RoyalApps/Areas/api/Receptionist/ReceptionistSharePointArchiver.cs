@@ -6,6 +6,9 @@ using System.Text;
 using Microsoft.Xrm.Client.Services;
 using Microsoft.Xrm.Sdk;
 using Microsoft.Xrm.Sdk.Query;
+using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Client.Services;
+using RoyalApps.Areas.api.Repositories;
 using Newtonsoft.Json;
 using NLog;
 using RoyalApps.Areas.api.Repositories;
@@ -51,10 +54,12 @@ namespace RoyalApps.Areas.api.Receptionist
 
                 var transcriptName = "transcript-" + suffix + ".json";
                 var summaryName = "summary-" + suffix + ".txt";
-                storage.UploadContactFile(contactId.Value, "AI Receptionist/Transcripts",
+                var transcriptFile = storage.UploadContactFile(contactId.Value, "AI Receptionist/Transcripts",
                     transcriptName, Encoding.UTF8.GetBytes(transcriptJson), "application/json");
-                storage.UploadContactFile(contactId.Value, "AI Receptionist/Call Summaries",
+                var summaryFile = storage.UploadContactFile(contactId.Value, "AI Receptionist/Call Summaries",
                     summaryName, Encoding.UTF8.GetBytes(summaryText), "text/plain");
+                CreateCrmTimelineNote(contactId.Value, transcriptFile, "AI Receptionist transcript", expires, call.Id);
+                CreateCrmTimelineNote(contactId.Value, summaryFile, "AI Receptionist call summary", expires, call.Id);
 
                 var metadataBase = "\"dataClass\":\"AIReceptionistText\",\"createdUtc\":\"" + created.ToString("o")
                     + "\",\"retentionUntilUtc\":\"" + expires.ToString("o")
@@ -72,6 +77,22 @@ namespace RoyalApps.Areas.api.Receptionist
                 // Archiving must never break call completion or the existing SQL persistence path.
                 Log.Error(ex, "Receptionist SharePoint text archive failed for call {0}.", call.Id);
             }
+        }
+
+        private static void CreateCrmTimelineNote(Guid contactId, SharePointContactStorage.StoredFile file,
+            string subject, DateTime retentionUntilUtc, string callId)
+        {
+            var note = new Entity("annotation");
+            note["subject"] = subject;
+            note["notetext"] = "Call ID: " + (callId ?? "")
+                + "\\nSharePoint item ID: " + file.ItemId
+                + "\\nDrive ID: " + file.DriveId
+                + "\\nRetention until UTC: " + retentionUntilUtc.ToString("o")
+                + "\\nPrivate SharePoint URL: " + file.WebUrl;
+            note["objectid"] = new EntityReference("contact", contactId);
+            var crmConnection = new BaseRepository().Connection;
+            using (var crm = new OrganizationService(crmConnection))
+                crm.Create(note);
         }
 
         private static Guid? ResolveUniqueContact(string phone)
