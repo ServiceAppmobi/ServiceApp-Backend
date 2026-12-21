@@ -669,6 +669,7 @@
     <Compile Include="Areas\api\Controllers\ReceptionistController.cs" />
     <Compile Include="Areas\api\Receptionist\ReceptionistModels.cs" />
     <Compile Include="Areas\api\Receptionist\SharePointContactStorage.cs" />
+    <Compile Include="Areas\api\Receptionist\ReceptionistSharePointArchiver.cs" />
     <Compile Include="Areas\api\Receptionist\ReceptionistStore.cs" />
     <Compile Include="Areas\api\Receptionist\GeminiLiveHelper.cs" />
     <Compile Include="Areas\api\Receptionist\GeminiTwilioBridge.cs" />
