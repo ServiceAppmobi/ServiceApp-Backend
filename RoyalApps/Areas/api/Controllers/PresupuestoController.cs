@@ -10,6 +10,7 @@ using RoyalApps.Areas.api.Filters;
 using System.Net;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Xrm.Client.Services;
 using Microsoft.Xrm.Sdk;
 using RoyalApps.Areas.api.Repositories;
@@ -298,7 +299,8 @@ namespace RoyalApps.Areas.API
         public IHttpActionResult UploadDocument(PresupuestoDocumentUploadRequest request)
         {
             if (request == null || string.IsNullOrWhiteSpace(request.PaymentIntentId)
-                || string.IsNullOrWhiteSpace(request.FileName) || string.IsNullOrWhiteSpace(request.ContentBase64))
+                || string.IsNullOrWhiteSpace(request.FileName) || string.IsNullOrWhiteSpace(request.ContentBase64)
+                || request.ContentBase64.Length > 6 * 1024 * 1024)
                 return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid", "paymentIntentId, fileName and contentBase64 are required."));
 
             Aspnetuserdetails userDetail;
@@ -314,7 +316,8 @@ namespace RoyalApps.Areas.API
                     return Content(HttpStatusCode.PaymentRequired, PresupuestoError("payment_required", "A successful Presupuesto payment is required before upload."));
 
                 var fileName = Path.GetFileName(request.FileName.Trim());
-                if (!fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                fileName = Regex.Replace(fileName, @"[^A-Za-z0-9._-]", "_");
+                if (String.IsNullOrWhiteSpace(fileName) || !fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
                     return Content(HttpStatusCode.UnsupportedMediaType, PresupuestoError("invalid_file", "Only PDF documents are accepted."));
                 var bytes = Convert.FromBase64String(request.ContentBase64);
                 if (bytes.Length < 5 || bytes.Length > 4 * 1024 * 1024
