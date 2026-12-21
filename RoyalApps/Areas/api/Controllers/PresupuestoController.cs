@@ -15,6 +15,7 @@ using System.Text.RegularExpressions;
 using Microsoft.Xrm.Client.Services;
 using Microsoft.Xrm.Sdk;
 using RoyalApps.Areas.api.Repositories;
+using RoyalApps.Areas.api.Receptionist;
 using RoyalApps.Areas.api.Models.PaymentModel;
 using RoyalApps.Areas.api.Repositories.PaymentRepository;
 using RoyalApps.Areas.api.Models.AccountModel;
