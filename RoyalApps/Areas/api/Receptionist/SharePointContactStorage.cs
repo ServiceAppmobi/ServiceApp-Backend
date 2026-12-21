@@ -206,13 +206,10 @@ namespace RoyalApps.Areas.api.Receptionist
             string listUrl = parentId == null
                 ? GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/root/children"
                 : GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/items/" + Uri.EscapeDataString(parentId) + "/children";
-            var query = listUrl + "?$select=id,name,folder";
-            var found = JObject.Parse(Send("GET", query, token, null, null));
-            var values = found["value"] as JArray;
-            if (values != null)
-                foreach (var item in values)
-                    if (String.Equals((string)item["name"], name, StringComparison.OrdinalIgnoreCase) && item["folder"] != null)
-                        return (string)item["id"];
+            var values = GetChildren(token, parentId);
+            foreach (var item in values)
+                if (String.Equals((string)item["name"], name, StringComparison.OrdinalIgnoreCase) && item["folder"] != null)
+                    return (string)item["id"];
 
             var body = Encoding.UTF8.GetBytes(new JObject {
                 ["name"] = name,
