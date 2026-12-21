@@ -95,6 +95,89 @@ namespace RoyalApps.Areas.api.Receptionist
             };
         }
 
+        /// <summary>
+        /// Deletes expired files only when explicitly enabled. Each file must have a matching
+        /// metadata sidecar with targetFileName, retentionUntilUtc and legalHold=false.
+        /// Missing/invalid metadata, legal holds and missing target files are preserved.
+        /// </summary>
+        public int RunRetentionSweep()
+        {
+            if (!String.Equals(ConfigurationManager.AppSettings["ServiceAppSharePointRetentionDeletionEnabled"],
+                "true", StringComparison.OrdinalIgnoreCase))
+                return 0;
+
+            var token = AcquireToken();
+            Send("GET", GraphRoot + "/sites/" + Uri.EscapeDataString(_siteId) + "/drives/" + Uri.EscapeDataString(_driveId), token, null, null);
+            var roots = GetChildren(token, null);
+            var contacts = roots.Find(x => String.Equals((string)x["name"], "Contacts", StringComparison.OrdinalIgnoreCase)
+                && x["folder"] != null);
+            return contacts == null ? 0 : SweepFolder(token, (string)contacts["id"], 0);
+        }
+
+        private int SweepFolder(string token, string folderId, int depth)
+        {
+            if (depth > 12) return 0;
+            var children = GetChildren(token, folderId);
+            int deleted = 0;
+            foreach (var child in children)
+            {
+                if (child["folder"] != null)
+                {
+                    deleted += SweepFolder(token, (string)child["id"], depth + 1);
+                    continue;
+                }
+
+                var sidecarName = (string)child["name"];
+                if (String.IsNullOrWhiteSpace(sidecarName) || !sidecarName.EndsWith(".metadata.json", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                try
+                {
+                    var json = Send("GET", GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId)
+                        + "/items/" + Uri.EscapeDataString((string)child["id"]) + "/content", token, null, null);
+                    var metadata = JObject.Parse(json);
+                    var targetName = (string)metadata["targetFileName"];
+                    var expiryText = (string)metadata["retentionUntilUtc"];
+                    DateTime expiry;
+                    if (String.IsNullOrWhiteSpace(targetName) || !DateTime.TryParse(expiryText, null,
+                        System.Globalization.DateTimeStyles.RoundtripKind, out expiry))
+                        continue;
+                    if ((bool?)metadata["legalHold"] == true || expiry.ToUniversalTime() > DateTime.UtcNow)
+                        continue;
+
+                    var target = children.Find(x => String.Equals((string)x["name"], targetName, StringComparison.OrdinalIgnoreCase));
+                    if (target == null) continue; // Preserve sidecar for manual reconciliation.
+                    Send("DELETE", GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId)
+                        + "/items/" + Uri.EscapeDataString((string)target["id"]), token, null, null);
+                    Send("DELETE", GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId)
+                        + "/items/" + Uri.EscapeDataString((string)child["id"]), token, null, null);
+                    deleted++;
+                }
+                catch (Exception ex)
+                {
+                    // Retain the sidecar and retry on the next sweep.
+                    NLog.LogManager.GetCurrentClassLogger().Error(ex, "SharePoint retention deletion failed for metadata item {0}.", sidecarName);
+                }
+            }
+            return deleted;
+        }
+
+        private List<JObject> GetChildren(string token, string parentId)
+        {
+            var url = parentId == null
+                ? GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/root/children?$select=id,name,folder"
+                : GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/items/" + Uri.EscapeDataString(parentId) + "/children?$select=id,name,folder";
+            var result = new List<JObject>();
+            while (!String.IsNullOrWhiteSpace(url))
+            {
+                var page = JObject.Parse(Send("GET", url, token, null, null));
+                var values = page["value"] as JArray;
+                if (values != null) result.AddRange(values.OfType<JObject>());
+                url = (string)page["@odata.nextLink"];
+            }
+            return result;
+        }
+
         private string EnsureFolder(string token, string parentId, string name)
         {
             string listUrl = parentId == null
@@ -146,8 +229,12 @@ namespace RoyalApps.Areas.api.Receptionist
             }
             try {
                 using (var response = (HttpWebResponse)request.GetResponse())
-                using (var reader = new StreamReader(response.GetResponseStream()))
-                    return reader.ReadToEnd();
+                {
+                    var responseStream = response.GetResponseStream();
+                    if (responseStream == null) return String.Empty;
+                    using (var reader = new StreamReader(responseStream))
+                        return reader.ReadToEnd();
+                }
             }
             catch (WebException ex) {
                 var response = ex.Response as HttpWebResponse;
