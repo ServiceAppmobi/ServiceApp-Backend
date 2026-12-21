@@ -405,6 +405,7 @@ namespace RoyalApps.Areas.api.Receptionist
             try
             {
                 ReceptionistStore.Instance.SaveCall(_tenantId, call, durationSec);
+                ReceptionistSharePointArchiver.TryArchive(call);
             }
             catch (Exception ex)
             {
