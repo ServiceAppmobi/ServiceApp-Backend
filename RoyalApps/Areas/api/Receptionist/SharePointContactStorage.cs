@@ -232,8 +232,22 @@ namespace RoyalApps.Areas.api.Receptionist
                 ["folder"] = new JObject(),
                 ["@microsoft.graph.conflictBehavior"] = "fail"
             }.ToString());
-            var created = JObject.Parse(Send("POST", listUrl, token, body, "application/json"));
-            return (string)created["id"];
+            try
+            {
+                var created = JObject.Parse(Send("POST", listUrl, token, body, "application/json"));
+                return (string)created["id"];
+            }
+            catch (InvalidOperationException)
+            {
+                // Concurrent requests may create the same deterministic folder.
+                // Re-read once; only treat the failure as a race if the folder now exists.
+                var refreshed = GetChildren(token, parentId);
+                foreach (var item in refreshed)
+                    if (String.Equals((string)item["name"], name, StringComparison.OrdinalIgnoreCase)
+                        && item["folder"] != null)
+                        return (string)item["id"];
+                throw;
+            }
         }
 
         private string AcquireToken()
