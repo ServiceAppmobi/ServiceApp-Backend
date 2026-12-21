@@ -80,7 +80,6 @@ namespace RoyalApps.Areas.api.Receptionist
             var contact = EnsureFolder(token, root, contactId.ToString("D"));
             EnsureFolder(token, contact, "Presupuesto");
             var receptionist = EnsureFolder(token, contact, "AI Receptionist");
-            EnsureFolder(token, receptionist, "Call Recordings");
             EnsureFolder(token, receptionist, "Transcripts");
             EnsureFolder(token, receptionist, "Call Summaries");
             EnsureFolder(token, contact, "Invoices");
@@ -104,7 +103,7 @@ namespace RoyalApps.Areas.api.Receptionist
             if (!String.IsNullOrWhiteSpace(relativeFolder))
             {
                 var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-                    "Presupuesto", "AI Receptionist/Call Recordings", "AI Receptionist/Transcripts",
+                    "Presupuesto", "AI Receptionist/Transcripts",
                     "AI Receptionist/Call Summaries", "Invoices", "Other Documents"
                 };
                 if (!allowed.Contains(relativeFolder)) throw new ArgumentException("Folder is not in the approved Contact folder set.", "relativeFolder");
