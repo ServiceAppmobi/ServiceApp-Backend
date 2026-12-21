@@ -328,7 +328,7 @@ namespace RoyalApps.Areas.API
                 var retentionUntilUtc = createdUtc.AddYears(5);
                 var metadata = "{\"dataClass\":\"Presupuesto\",\"createdUtc\":\"" + createdUtc.ToString("o")
                     + "\",\"retentionUntilUtc\":\"" + retentionUntilUtc.ToString("o")
-                    + "\",\"legalHold\":false,\"paymentIntentId\":\"" + request.PaymentIntentId.Trim()
+                    + "\",\"legalHold\":false,\"targetFileName\":\"" + storedName + "\",\"paymentIntentId\":\"" + request.PaymentIntentId.Trim()
                     + "\",\"crmContactId\":\"" + providerId.ToString("D") + "\"}";
                 storage.UploadContactFile(providerId, "Presupuesto", storedName + ".metadata.json",
                     Encoding.UTF8.GetBytes(metadata), "application/json");
