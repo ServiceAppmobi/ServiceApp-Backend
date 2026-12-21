@@ -3,6 +3,7 @@ using RoyalApps.Areas.API.Models;
 using RoyalApps.Model;
 using RoyalApps.Areas.API.Repostories;
 using System;
+using System.Linq;
 using System.Web.Http;
 using RoyalApps.Helpers;
 using RoyalApps.Repostories;
