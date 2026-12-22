@@ -206,7 +206,7 @@ namespace RoyalApps.Areas.api.Receptionist
         {
             var url = parentId == null
                 ? GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/root/children?$select=id,name,folder,file,webUrl,size,createdDateTime"
-                : GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/items/" + Uri.EscapeDataString(parentId) + "/children?$select=id,name,folder,webUrl,size,createdDateTime";
+                : GraphRoot + "/drives/" + Uri.EscapeDataString(_driveId) + "/items/" + Uri.EscapeDataString(parentId) + "/children?$select=id,name,folder,file,webUrl,size,createdDateTime";
             var result = new List<JObject>();
             while (!String.IsNullOrWhiteSpace(url))
             {
