@@ -310,7 +310,9 @@ namespace RoyalApps.Areas.api.Receptionist
         {
             var value = Environment.GetEnvironmentVariable(key);
             if (String.IsNullOrWhiteSpace(value)) value = ConfigurationManager.AppSettings[key];
-            if (String.IsNullOrWhiteSpace(value)) throw new ConfigurationErrorsException("Missing protected setting: " + key);
+            if (String.IsNullOrWhiteSpace(value)
+                || value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0)
+                throw new ConfigurationErrorsException("Missing protected setting: " + key);
             return value.Trim();
         }
 
