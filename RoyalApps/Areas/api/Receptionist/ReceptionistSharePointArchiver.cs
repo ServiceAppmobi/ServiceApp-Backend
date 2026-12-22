@@ -114,11 +114,11 @@ namespace RoyalApps.Areas.api.Receptionist
                 var note = new Entity("annotation");
                 note["subject"] = subject;
                 note["notetext"] = "Call ID: " + (callId ?? "")
-                    + "\\nSharePoint item ID: " + file.ItemId
-                    + "\\nDrive ID: " + file.DriveId
+                    + "\nSharePoint item ID: " + file.ItemId
+                    + "\nDrive ID: " + file.DriveId
                     + (retentionUntilUtc.HasValue
-                        ? "\\nRetention until UTC: " + retentionUntilUtc.Value.ToString("o") : "")
-                    + "\\nPrivate SharePoint URL: " + file.WebUrl;
+                        ? "\nRetention until UTC: " + retentionUntilUtc.Value.ToString("o") : "")
+                    + "\nPrivate SharePoint URL: " + file.WebUrl;
                 note["objectid"] = new EntityReference("contact", contactId);
                 crm.Create(note);
             }
