@@ -87,7 +87,7 @@ namespace RoyalApps.Areas.api.Receptionist
                 CreateCrmTimelineNote(contactId.Value, transcriptFile,
                     "AI Receptionist transcript " + stableCallKey, expires, call.Id);
                 CreateCrmTimelineNote(contactId.Value, summaryFile,
-                    "AI Receptionist call summary " + stableCallKey, expires, call.Id);
+                    "AI Receptionist call summary " + stableCallKey, null, call.Id);
             }
             catch (Exception ex)
             {
@@ -97,7 +97,7 @@ namespace RoyalApps.Areas.api.Receptionist
         }
 
         private static void CreateCrmTimelineNote(Guid contactId, SharePointContactStorage.StoredFile file,
-            string subject, DateTime retentionUntilUtc, string callId)
+            string subject, DateTime? retentionUntilUtc, string callId)
         {
             var crmConnection = new BaseRepository().Connection;
             using (var crm = new OrganizationService(crmConnection))
@@ -116,7 +116,8 @@ namespace RoyalApps.Areas.api.Receptionist
                 note["notetext"] = "Call ID: " + (callId ?? "")
                     + "\\nSharePoint item ID: " + file.ItemId
                     + "\\nDrive ID: " + file.DriveId
-                    + "\\nRetention until UTC: " + retentionUntilUtc.ToString("o")
+                    + (retentionUntilUtc.HasValue
+                        ? "\\nRetention until UTC: " + retentionUntilUtc.Value.ToString("o") : "")
                     + "\\nPrivate SharePoint URL: " + file.WebUrl;
                 note["objectid"] = new EntityReference("contact", contactId);
                 crm.Create(note);
