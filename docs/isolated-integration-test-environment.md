@@ -87,3 +87,10 @@ Use protected host secrets/configuration, not committed values:
 ## Explicit non-actions
 
 No production site writes, production CRM records, production SQL changes, live Stripe charges, live Twilio calls/messages, audio recording, production deployment, or mobile release.
+
+## Verification update (2026-12-22)
+
+- Delegated SharePoint discovery successfully resolved the existing ServiceApp site and its Documents library. This confirms only the signed-in connector's read access and the site/drive identifiers; it does not prove backend app-only `Sites.Selected` access.
+- No isolated Dataverse sandbox or dedicated SharePoint test site is currently exposed through the connected provisioning tools. No test site was created and no writes were made to the production ServiceApp site.
+- The backend build and source-contract checks passed on commit `18ba6959f37c52cb9a5a1ad27a4f3c54c9d0bcd7`. A follow-up formatting correction was committed after that run and requires a fresh build before it can be considered validated.
+- Behavioral tests against fake Graph/CRM transports are not yet present. The existing source-contract checks are static checks and must not be represented as runtime or end-to-end integration tests.
