@@ -38,7 +38,7 @@ require("Receptionist archive is opt-in and fail-closed",
         'matches.Count == 1')
 require("Receptionist transcript has 90-day expiry metadata",
         "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
-        'created.AddDays(90)', 'retentionUntilUtc')
+        'transcriptFile.CreatedUtc', 'createdUtc.AddDays(90)', 'retentionUntilUtc')
 require("Receptionist audio is not uploaded by the archiver",
         "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
         'Audio recording is intentionally not handled here.',
@@ -96,6 +96,16 @@ require("Retention deletion validates data class, sidecar target and file facet"
 require("SharePoint child listing requests file facet for safe retention checks",
         "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
         '$select=id,name,folder,file,webUrl,size,createdDateTime');
+
+require("Receptionist archive filenames and CRM notes are idempotent by stable call ID",
+        "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
+        'StableCallKey(call.Id)', 'SHA256.Create()', 'transcript-" + stableCallKey',
+        'AI Receptionist transcript " + stableCallKey',
+        'crm.RetrieveMultiple(existing).Entities.Any()');
+require("Receptionist archive metadata uses safe JSON serialization and preserves transcript creation time",
+        "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
+        'JsonConvert.SerializeObject(new', 'transcriptFile.CreatedUtc',
+        'dataClass = "AIReceptionistTranscript"', 'dataClass = "AIReceptionistSummary"');
 
 failed = 0
 for label, ok, detail in checks:
