@@ -112,6 +112,10 @@ require("Receptionist summary metadata has no automatic expiry",
         'dataClass = "AIReceptionistSummary"', 'AI Receptionist call summary " + stableCallKey, null',
         'retentionUntilUtc.HasValue');
 
+require("Receptionist CRM timeline notes contain real line breaks and preserve optional summary expiry",
+        "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
+        '"\\nSharePoint item ID: "', '"\\nDrive ID: "', 'retentionUntilUtc.HasValue');
+
 failed = 0
 for label, ok, detail in checks:
     print(("PASS" if ok else "FAIL") + " - " + label + ((": " + detail) if detail else ""))
