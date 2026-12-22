@@ -107,6 +107,11 @@ require("Receptionist archive metadata uses safe JSON serialization and preserve
         'JsonConvert.SerializeObject(new', 'transcriptFile.CreatedUtc',
         'dataClass = "AIReceptionistTranscript"', 'dataClass = "AIReceptionistSummary"');
 
+require("Receptionist summary metadata has no automatic expiry",
+        "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
+        'dataClass = "AIReceptionistSummary"', 'AI Receptionist call summary " + stableCallKey, null',
+        'retentionUntilUtc.HasValue');
+
 failed = 0
 for label, ok, detail in checks:
     print(("PASS" if ok else "FAIL") + " - " + label + ((": " + detail) if detail else ""))
