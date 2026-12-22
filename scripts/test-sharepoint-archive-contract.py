@@ -116,6 +116,15 @@ require("Receptionist CRM timeline notes contain real line breaks and preserve o
         "RoyalApps/Areas/api/Receptionist/ReceptionistSharePointArchiver.cs",
         '"\\nSharePoint item ID: "', '"\\nDrive ID: "', 'retentionUntilUtc.HasValue');
 
+require("SharePoint credentials are placeholders and archive/deletion flags default off",
+        "RoyalApps/Web.config",
+        'ServiceAppSharePointTenantId', 'ServiceAppSharePointClientId',
+        'ServiceAppSharePointClientSecret', 'ServiceAppSharePointSiteId',
+        'ServiceAppSharePointDriveId',
+        'ServiceAppSharePointReceptionistEnabled" value="false"',
+        'ServiceAppSharePointReceptionistTextArchiveEnabled" value="false"',
+        'ServiceAppSharePointRetentionDeletionEnabled" value="false"');
+
 failed = 0
 for label, ok, detail in checks:
     print(("PASS" if ok else "FAIL") + " - " + label + ((": " + detail) if detail else ""))
