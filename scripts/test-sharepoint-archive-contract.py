@@ -125,6 +125,11 @@ require("SharePoint credentials are placeholders and archive/deletion flags defa
         'ServiceAppSharePointReceptionistTextArchiveEnabled" value="false"',
         'ServiceAppSharePointRetentionDeletionEnabled" value="false"');
 
+require("SharePoint adapter rejects unconfigured placeholder credentials",
+        "RoyalApps/Areas/api/Receptionist/SharePointContactStorage.cs",
+        'value.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0',
+        'Missing protected setting: ');
+
 failed = 0
 for label, ok, detail in checks:
     print(("PASS" if ok else "FAIL") + " - " + label + ((": " + detail) if detail else ""))
