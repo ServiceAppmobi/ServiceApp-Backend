@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Xrm.Client.Services;
 using Microsoft.Xrm.Sdk;
@@ -39,9 +40,8 @@ namespace RoyalApps.Areas.api.Receptionist
                 }
 
                 var storage = new SharePointContactStorage();
-                var created = DateTime.UtcNow;
-                var expires = created.AddDays(90);
-                var suffix = Guid.NewGuid().ToString("N");
+                // Twilio Call SID is stable across retries. Hash it for a safe deterministic filename.
+                var stableCallKey = StableCallKey(call.Id);
                 var transcriptJson = JsonConvert.SerializeObject(call.Transcript);
                 var summaryText = "Call: " + (call.Id ?? "") + "\nCaller: " + (call.Name ?? "")
                     + "\nPhone: " + call.Phone + "\nService: " + (call.Service ?? "")
@@ -49,28 +49,45 @@ namespace RoyalApps.Areas.api.Receptionist
                     + "\nStatus: " + (call.Status ?? "") + "\nSummary: " + (call.Summary ?? "")
                     + "\nCalendar note: " + (call.CalendarNote ?? "");
 
-                var transcriptName = "transcript-" + suffix + ".json";
-                var summaryName = "summary-" + suffix + ".txt";
+                var transcriptName = "transcript-" + stableCallKey + ".json";
+                var summaryName = "summary-" + stableCallKey + ".txt";
                 var transcriptFile = storage.UploadContactFile(contactId.Value, "AI Receptionist/Transcripts",
                     transcriptName, Encoding.UTF8.GetBytes(transcriptJson), "application/json");
                 var summaryFile = storage.UploadContactFile(contactId.Value, "AI Receptionist/Call Summaries",
                     summaryName, Encoding.UTF8.GetBytes(summaryText), "text/plain");
-                CreateCrmTimelineNote(contactId.Value, transcriptFile, "AI Receptionist transcript", expires, call.Id);
-                CreateCrmTimelineNote(contactId.Value, summaryFile, "AI Receptionist call summary", expires, call.Id);
+                DateTime createdUtc;
+                if (String.IsNullOrWhiteSpace(transcriptFile.CreatedUtc)
+                    || !DateTime.TryParse(transcriptFile.CreatedUtc, null,
+                        System.Globalization.DateTimeStyles.RoundtripKind, out createdUtc))
+                    createdUtc = DateTime.UtcNow;
+                var expires = createdUtc.AddDays(90);
 
-                var transcriptMetadata = "{\"dataClass\":\"AIReceptionistTranscript\",\"createdUtc\":\"" + created.ToString("o")
-                    + "\",\"retentionUntilUtc\":\"" + expires.ToString("o")
-                    + "\",\"legalHold\":false,\"callId\":\"" + JsonEscape(call.Id)
-                    + "\",\"crmContactId\":\"" + contactId.Value.ToString("D")
-                    + "\",\"targetFileName\":\"" + transcriptName + "\"}";
-                var summaryMetadata = "{\"dataClass\":\"AIReceptionistSummary\",\"createdUtc\":\"" + created.ToString("o")
-                    + "\",\"legalHold\":false,\"callId\":\"" + JsonEscape(call.Id)
-                    + "\",\"crmContactId\":\"" + contactId.Value.ToString("D")
-                    + "\",\"targetFileName\":\"" + summaryName + "\"}";
+                var transcriptMetadata = JsonConvert.SerializeObject(new {
+                    dataClass = "AIReceptionistTranscript",
+                    createdUtc = createdUtc.ToString("o"),
+                    retentionUntilUtc = expires.ToString("o"),
+                    legalHold = false,
+                    callId = call.Id ?? "",
+                    crmContactId = contactId.Value.ToString("D"),
+                    targetFileName = transcriptName
+                });
+                var summaryMetadata = JsonConvert.SerializeObject(new {
+                    dataClass = "AIReceptionistSummary",
+                    createdUtc = createdUtc.ToString("o"),
+                    legalHold = false,
+                    callId = call.Id ?? "",
+                    crmContactId = contactId.Value.ToString("D"),
+                    targetFileName = summaryName
+                });
                 storage.UploadContactFile(contactId.Value, "AI Receptionist/Transcripts",
                     transcriptName + ".metadata.json", Encoding.UTF8.GetBytes(transcriptMetadata), "application/json");
                 storage.UploadContactFile(contactId.Value, "AI Receptionist/Call Summaries",
                     summaryName + ".metadata.json", Encoding.UTF8.GetBytes(summaryMetadata), "application/json");
+
+                CreateCrmTimelineNote(contactId.Value, transcriptFile,
+                    "AI Receptionist transcript " + stableCallKey, expires, call.Id);
+                CreateCrmTimelineNote(contactId.Value, summaryFile,
+                    "AI Receptionist call summary " + stableCallKey, expires, call.Id);
             }
             catch (Exception ex)
             {
@@ -82,17 +99,39 @@ namespace RoyalApps.Areas.api.Receptionist
         private static void CreateCrmTimelineNote(Guid contactId, SharePointContactStorage.StoredFile file,
             string subject, DateTime retentionUntilUtc, string callId)
         {
-            var note = new Entity("annotation");
-            note["subject"] = subject;
-            note["notetext"] = "Call ID: " + (callId ?? "")
-                + "\\nSharePoint item ID: " + file.ItemId
-                + "\\nDrive ID: " + file.DriveId
-                + "\\nRetention until UTC: " + retentionUntilUtc.ToString("o")
-                + "\\nPrivate SharePoint URL: " + file.WebUrl;
-            note["objectid"] = new EntityReference("contact", contactId);
             var crmConnection = new BaseRepository().Connection;
             using (var crm = new OrganizationService(crmConnection))
+            {
+                var existing = new QueryExpression("annotation")
+                {
+                    ColumnSet = new ColumnSet(false),
+                    TopCount = 1
+                };
+                existing.Criteria.AddCondition("objectid", ConditionOperator.Equal, contactId);
+                existing.Criteria.AddCondition("subject", ConditionOperator.Equal, subject);
+                if (crm.RetrieveMultiple(existing).Entities.Any()) return;
+
+                var note = new Entity("annotation");
+                note["subject"] = subject;
+                note["notetext"] = "Call ID: " + (callId ?? "")
+                    + "\\nSharePoint item ID: " + file.ItemId
+                    + "\\nDrive ID: " + file.DriveId
+                    + "\\nRetention until UTC: " + retentionUntilUtc.ToString("o")
+                    + "\\nPrivate SharePoint URL: " + file.WebUrl;
+                note["objectid"] = new EntityReference("contact", contactId);
                 crm.Create(note);
+            }
+        }
+
+        private static string StableCallKey(string callId)
+        {
+            if (String.IsNullOrWhiteSpace(callId))
+                throw new InvalidOperationException("A stable call identifier is required for archive idempotency.");
+            using (var sha = SHA256.Create())
+            {
+                var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(callId.Trim()));
+                return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+            }
         }
 
         private static Guid? ResolveUniqueContact(string phone)
