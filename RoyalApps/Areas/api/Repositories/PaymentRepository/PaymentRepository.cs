@@ -369,6 +369,111 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         }
 
         /// <summary>
+        /// Create a PIX-only PaymentIntent for a Brazil service promotion.
+        /// The existing card checkout remains unchanged. Promotion notifications
+        /// are still dispatched only by the signed payment_intent.succeeded webhook.
+        /// </summary>
+        public ResponseModel CreatePromotionPixPaymentIntent(string stripeCustomerId, Guid providerUserId, SendServicePromotionRequest request)
+        {
+            if (request == null)
+                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                    message: "A promotion request is required.");
+            if (string.IsNullOrWhiteSpace(request.TaxId))
+                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                    message: "Brazilian CPF/CNPJ is required for PIX.");
+
+            var taxId = new string(request.TaxId.Where(char.IsDigit).ToArray());
+            if (taxId.Length != 11 && taxId.Length != 14)
+                return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                    message: "A valid Brazilian CPF/CNPJ is required for PIX.");
+
+            var connection = Connection;
+            using (var proxy = new OrganizationService(connection))
+            using (var svcContext = new XrmServiceContext(proxy))
+            {
+                var provider = svcContext.ContactSet.SingleOrDefault(x => x.Id == providerUserId);
+                if (provider == null)
+                    return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E515);
+
+                var countryName = provider.new_Kraj?.Name;
+                if (!string.Equals(countryName, "Brazil", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(countryName, "Brasil", StringComparison.OrdinalIgnoreCase)
+                    && !string.Equals(countryName, "BR", StringComparison.OrdinalIgnoreCase))
+                    return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                        message: "PIX is available only for Brazil.");
+
+                var product = GetPromotionProduct(countryName);
+                if (product == null)
+                    return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                        message: "No Stripe service promotion product is configured for Brazil.");
+
+                var price = GetStripePrice(product.Id);
+                if (price == null || !string.Equals(price.Currency, "brl", StringComparison.OrdinalIgnoreCase))
+                    return ResponseHelper.CreateResponseModel(CommonConsts.ERROR, CommonConsts.E560,
+                        message: "The Brazil service promotion price must be configured in BRL.");
+
+                var validUntil = DateTime.UtcNow.AddDays(PromotionValidityDays);
+                var metadata = new Dictionary<string, string>
+                {
+                    ["purpose"] = PromotionPurpose,
+                    ["provider_id"] = providerUserId.ToString(),
+                    ["service_id"] = request.ServiceId.ToString(),
+                    ["description"] = request.Description.Length > 500 ? request.Description.Substring(0, 500) : request.Description,
+                    ["radius_km"] = request.RadiusKilometers.ToString(CultureInfo.InvariantCulture),
+                    ["valid_until"] = validUntil.ToString("O", CultureInfo.InvariantCulture),
+                    ["method"] = "pix"
+                };
+                if (request.MaxRecipients.HasValue)
+                    metadata["max_recipients"] = request.MaxRecipients.Value.ToString(CultureInfo.InvariantCulture);
+
+                StripeConfiguration.ApiKey = CommonHelper.GetStripeKey();
+                var options = new PaymentIntentCreateOptions
+                {
+                    Customer = stripeCustomerId,
+                    Amount = (long?)price.UnitAmountDecimal,
+                    Currency = "brl",
+                    PaymentMethodTypes = new List<string> { "pix" },
+                    Confirm = true,
+                    Metadata = metadata
+                };
+                options.AddExtraParam("payment_method_data[type]", "pix");
+                options.AddExtraParam("payment_method_data[billing_details][name]",
+                    !string.IsNullOrWhiteSpace(request.PayerName) ? request.PayerName.Trim() : "ServiceApp User");
+                if (!string.IsNullOrWhiteSpace(request.PayerEmail))
+                    options.AddExtraParam("payment_method_data[billing_details][email]", request.PayerEmail.Trim());
+                options.AddExtraParam("payment_method_data[billing_details][tax_id]", taxId);
+
+                var paymentIntent = new PaymentIntentService().Create(options);
+                var nextAction = paymentIntent.RawJObject != null
+                    ? paymentIntent.RawJObject["next_action"] as JObject : null;
+                var pixDisplay = nextAction != null
+                    ? nextAction["pix_display_qr_code"] as JObject : null;
+                var pixCode = pixDisplay != null ? (string)pixDisplay["data"] : null;
+                var qrImageUrl = pixDisplay != null
+                    ? ((string)pixDisplay["image_url_png"] ?? (string)pixDisplay["image_url_svg"]) : null;
+                long? expiresAt = pixDisplay != null && pixDisplay["expires_at"] != null
+                    ? (long?)pixDisplay["expires_at"] : null;
+
+                var recipientsCount = _serviceApiRepository.GetPromotionRecipients(
+                    providerUserId, request.RadiusKilometers, request.MaxRecipients).Count;
+
+                return ResponseHelper.CreateResponseModel(CommonConsts.OK, null, null, new PromotionPaymentIntentData
+                {
+                    PaymentIntent = paymentIntent,
+                    Amount = price.UnitAmountDecimal,
+                    Currency = "BRL",
+                    ProductId = product.Id,
+                    PriceId = price.Id,
+                    RecipientsCount = recipientsCount,
+                    ValidUntil = validUntil,
+                    PixCode = pixCode,
+                    QrImageUrl = qrImageUrl,
+                    PixExpiresAt = expiresAt
+                });
+            }
+        }
+
+        /// <summary>
         /// Verify and process a Stripe webhook event.
         /// When the event confirms a service promotion payment, notifies the nearest potential clients via push.
         /// </summary>
@@ -761,8 +866,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                     ["order_id"] = orderId.ToString(),
                     ["provider_id"] = providerUserId.ToString(),
                     ["country"] = countryName,
-                    ["method"] = "pix",
-                    ["tax_id"] = taxId ?? string.Empty
+                    ["method"] = "pix"
                 }
             };
             options.AddExtraParam("payment_method_data[type]", "pix");
@@ -770,6 +874,8 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                 !string.IsNullOrWhiteSpace(payerName) ? payerName : "ServiceApp User");
             if (!string.IsNullOrWhiteSpace(payerEmail))
                 options.AddExtraParam("payment_method_data[billing_details][email]", payerEmail);
+            if (!string.IsNullOrWhiteSpace(taxId))
+                options.AddExtraParam("payment_method_data[billing_details][tax_id]", new string(taxId.Where(char.IsDigit).ToArray()));
 
             var paymentIntent = new PaymentIntentService().Create(options);
 
