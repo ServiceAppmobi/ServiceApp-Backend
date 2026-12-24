@@ -315,25 +315,10 @@ namespace RoyalApps.Areas.API.Repostories
             {
                 using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
                 {
-                    var community = (from account in svcContext.AccountSet
-                                     join contact in svcContext.ContactSet on account.Id equals contact.ParentCustomerId.Id
-                                     where contact.ContactId == userId
-                                     select new
-                                     {
-                                         account.Id,
-                                         showSurname = account.new_Udostpninazwiska.HasValue ? account.new_Udostpninazwiska.Value : false,
-                                         showEmail = account.new_UdostpniEmail.HasValue ? account.new_UdostpniEmail.Value : false,
-                                         showPhone = account.new_Udostpnitelefon.HasValue ? account.new_Udostpnitelefon.Value : false,
-                                         account.new_Iczlonekzarzadu,
-                                         account.new_IIczonekzarzdu,
-                                         account.new_IIIczonekzarzdu,
-                                         account.new_IVczonekzarzdu,
-                                         account.new_Vczonekzarzdu,
-                                         account.new_VIczonekzarzdu,
-                                         account.new_VIIczonekzarzdu,
-                                         account.new_VIIIczonekzarzdu,
-                                         account.new_IXczonekzarzdu
-                                     }).FirstOrDefault();
+                    var community = GetUserCommunityAccount(userId, svcContext);
+                    bool showSurname = community?.new_Udostpninazwiska == true;
+                    bool showEmail = community?.new_UdostpniEmail == true;
+                    bool showPhone = community?.new_Udostpnitelefon == true;;
 
                     if (community != null)
                     {
