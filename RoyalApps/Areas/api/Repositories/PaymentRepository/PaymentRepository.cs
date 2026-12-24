@@ -1092,7 +1092,7 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
         private const string PresupuestoPurpose = "presupuesto";
 
         // Quote-document prices only. Amounts use Stripe's smallest currency
-        // unit: CLP and COP are zero-decimal; USD, CAD, MXN, BRL, PEN and UYU
+        // unit: CLP is zero-decimal; COP, USD, CAD, MXN, BRL, PEN and UYU
         // use two decimals. CountryCode, Currency, InicioMinor, CompletoMinor.
         // Prices are one-time document packs (1 document / 3 documents).
         private static readonly string[][] PresupuestoCatalogue =
@@ -1102,8 +1102,8 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
             new[] { "MX", "MXN", "6900", "17900" },
             new[] { "BR", "BRL", "1490", "3990" },
             new[] { "CL", "CLP", "2490", "7990" },
-            // COP is zero-decimal in Stripe: 9900 means COP 9,900 (not 990,000).
-            new[] { "CO", "COP", "9900", "29900" },
+            // COP is a two-decimal Stripe currency: 990000 means COP 9,900.
+            new[] { "CO", "COP", "990000", "2990000" },
             new[] { "PE", "PEN", "990", "2990" },
             new[] { "UY", "UYU", "14900", "49900" },
             // Countries without a separately approved local price use USD.
