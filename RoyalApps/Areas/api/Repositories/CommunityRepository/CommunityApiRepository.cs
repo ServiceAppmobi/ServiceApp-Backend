@@ -49,6 +49,23 @@ namespace RoyalApps.Areas.API.Repostories
             {
                 using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
                 {
+                    // A resident is linked to a managed community through a
+                    // CRM apartment (new_lokal), not necessarily through the
+                    // Contact.ParentCustomerId account relationship.
+                    var managedApartment = svcContext.new_lokalSet
+                        .Where(l => l.new_Wsplnota != null
+                            && ((l.new_Najemca1 != null && l.new_Najemca1.Id == userId)
+                                || (l.new_wasciciel != null && l.new_wasciciel.Id == userId)
+                                || (l.new_wlasciciel2 != null && l.new_wlasciciel2.Id == userId)
+                                || (l.new_wasciciel3 != null && l.new_wasciciel3.Id == userId)))
+                        .Select(l => l.Id)
+                        .FirstOrDefault();
+
+                    if (managedApartment != Guid.Empty)
+                        return true;
+
+                    // Keep the historical direct account/contact association
+                    // for existing community-member records.
                     var communityId = (from account in svcContext.AccountSet
                                        join contact in svcContext.ContactSet on account.Id equals contact.ParentCustomerId.Id
                                        where contact.ContactId == userId
