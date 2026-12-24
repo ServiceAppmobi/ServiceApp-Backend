@@ -56,7 +56,7 @@ namespace RoyalApps.Areas.API.Repostories
                     && ((l.new_Najemca1 != null && l.new_Najemca1.Id == userId)
                         || (l.new_wasciciel != null && l.new_wasciciel.Id == userId)
                         || (l.new_wlasciciel2 != null && l.new_wlasciciel2.Id == userId)
-                        || (l.new_wlasciciel3 != null && l.new_wlasciciel3.Id == userId)))
+                        )))
                 .OrderBy(l => l.new_name)
                 .FirstOrDefault();
 
