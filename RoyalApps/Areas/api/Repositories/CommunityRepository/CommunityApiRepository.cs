@@ -37,6 +37,35 @@ namespace RoyalApps.Areas.API.Repostories
             _session = session;
         }
 
+        private static Account GetUserCommunityAccount(Guid userId, XrmServiceContext svcContext)
+        {
+            if (svcContext == null) return null;
+
+            var contact = svcContext.ContactSet.FirstOrDefault(c => c.ContactId == userId);
+            var parent = contact?.ParentCustomerId;
+            if (parent != null && string.Equals(parent.LogicalName, "account", StringComparison.OrdinalIgnoreCase))
+            {
+                var parentCommunity = svcContext.AccountSet.FirstOrDefault(a => a.Id == parent.Id);
+                if (parentCommunity != null) return parentCommunity;
+            }
+
+            // CRM residents may be assigned to an apartment as tenant or owner
+            // without ParentCustomerId. Resolve the apartment's managed community.
+            var apartment = svcContext.new_lokalSet
+                .Where(l => l.new_Wsplnota != null
+                    && ((l.new_Najemca1 != null && l.new_Najemca1.Id == userId)
+                        || (l.new_wasciciel != null && l.new_wasciciel.Id == userId)
+                        || (l.new_wlasciciel2 != null && l.new_wlasciciel2.Id == userId)
+                        || (l.new_wlasciciel3 != null && l.new_wlasciciel3.Id == userId)))
+                .OrderBy(l => l.new_name)
+                .FirstOrDefault();
+
+            var communityId = apartment?.new_Wsplnota?.Id;
+            return communityId.HasValue
+                ? svcContext.AccountSet.FirstOrDefault(a => a.Id == communityId.Value)
+                : null;
+        }
+
         /// <summary>
         /// Check if user is community member
         /// </summary>
@@ -46,33 +75,9 @@ namespace RoyalApps.Areas.API.Repostories
         {
             CrmServiceClient connection = Connection;
             using (OrganizationService proxy = new OrganizationService(connection))
+            using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
             {
-                using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
-                {
-                    // A resident is linked to a managed community through a
-                    // CRM apartment (new_lokal), not necessarily through the
-                    // Contact.ParentCustomerId account relationship.
-                    var managedApartment = svcContext.new_lokalSet
-                        .Where(l => l.new_Wsplnota != null
-                            && ((l.new_Najemca1 != null && l.new_Najemca1.Id == userId)
-                                || (l.new_wasciciel != null && l.new_wasciciel.Id == userId)
-                                || (l.new_wlasciciel2 != null && l.new_wlasciciel2.Id == userId)
-                                || (l.new_wasciciel3 != null && l.new_wasciciel3.Id == userId)))
-                        .Select(l => l.Id)
-                        .FirstOrDefault();
-
-                    if (managedApartment != Guid.Empty)
-                        return true;
-
-                    // Keep the historical direct account/contact association
-                    // for existing community-member records.
-                    var communityId = (from account in svcContext.AccountSet
-                                       join contact in svcContext.ContactSet on account.Id equals contact.ParentCustomerId.Id
-                                       where contact.ContactId == userId
-                                       select account.AccountId).FirstOrDefault();
-
-                    return communityId != null;
-                }
+                return GetUserCommunityAccount(userId, svcContext) != null;
             }
         }
 
@@ -92,12 +97,10 @@ namespace RoyalApps.Areas.API.Repostories
             {
                 using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
                 {
-                    var userCommunityId = (from account in svcContext.AccountSet
-                                           join contact in svcContext.ContactSet on account.Id equals contact.ParentCustomerId.Id
-                                           where contact.ContactId == userId
-                                           select account.AccountId).FirstOrDefault();
+                    var userCommunity = GetUserCommunityAccount(userId, svcContext);
+                    var userCommunityId = userCommunity?.Id;
 
-                    if (userCommunityId == null)
+                    if (!userCommunityId.HasValue)
                     {
                         return new OperationResult<string>(false,
                             new ErrorMessage
@@ -135,7 +138,9 @@ namespace RoyalApps.Areas.API.Repostories
             using (OrganizationService proxy = new OrganizationService(Connection))
             {
                 XrmServiceContext svcContext = new XrmServiceContext(proxy);
-                Guid userCommunityId = svcContext.ContactSet.Where(x => x.ContactId == userId).Select(x => x.ParentCustomerId.Id).FirstOrDefault();
+                var userCommunity = GetUserCommunityAccount(userId, svcContext);
+                if (userCommunity == null) return new List<CommunityAnnouncement>();
+                Guid userCommunityId = userCommunity.Id;
 
                 var announcement = new List<CommunityAnnouncement>();
                 var announcementsCrm = svcContext.new_ogoszeniaSet.Where(x => x.new_Klient.Id == userCommunityId)
@@ -218,53 +223,34 @@ namespace RoyalApps.Areas.API.Repostories
             {
                 using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
                 {
-                    var crmCommunity = (from account in svcContext.AccountSet
-                                        join contact in svcContext.ContactSet on account.Id equals contact.ParentCustomerId.Id
-                                        where contact.ContactId == userId
-                                        select
-                                        new
-                                        {
-                                            AccountId = account.Id,
-                                            Name = account.Name,
-                                            Address = account.Address1_Line1,
-                                            Nr = account.new_Numerbudynku != null ? account.new_Numerbudynku.Name : null,
-                                            City = account.Address1_City,
-                                            PostalCode = account.new_Kodpocztowy != null ? account.new_Kodpocztowy.Name : null,
-                                            PostalCodeId = account.new_Kodpocztowy.Id,
-                                            Region = account.Address1_StateOrProvince,
-                                            Country = account.Address1_Country,
-                                            CountryId = account.Address1_AddressId,
-                                            Phone = account.new_Telefonkomrkowy,
-                                            Email = account.EMailAddress1,
-                                            Contact = account.PrimaryContactId != null ? account.PrimaryContactId.Name : null,
-                                            Skype = account.new_NumerSkype}).FirstOrDefault();
+                    var crmCommunity = GetUserCommunityAccount(userId, svcContext);
 
                     if (crmCommunity != null)
                     {
                         var accountant = svcContext.new_ksiegowySet
-                            .Where(x => x.new_Wspolnota1.Id == crmCommunity.AccountId
-                            || x.new_Wspolnota2.Id == crmCommunity.AccountId
-                            || x.new_Wspolnota3.Id == crmCommunity.AccountId
-                            || x.new_Wspolnota4.Id == crmCommunity.AccountId
-                            || x.new_Wspolnota5.Id == crmCommunity.AccountId).
+                            .Where(x => x.new_Wspolnota1.Id == crmCommunity.Id
+                            || x.new_Wspolnota2.Id == crmCommunity.Id
+                            || x.new_Wspolnota3.Id == crmCommunity.Id
+                            || x.new_Wspolnota4.Id == crmCommunity.Id
+                            || x.new_Wspolnota5.Id == crmCommunity.Id).
                             Select(x => new { x.new_Imie, x.new_name, x.new_telefonkomorkowy}).
                             FirstOrDefault();
 
                         community = new CommunityModel
                         {
                             name = crmCommunity.Name,
-                            address = crmCommunity.Address,
-                            nr = crmCommunity.Address,
-                            city = crmCommunity.City,
-                            postalCode = crmCommunity.PostalCode,
-                            postalCodeId = crmCommunity.PostalCodeId.ToString(),
-                            region = crmCommunity.Region,
-                            country = crmCommunity.Country,
-                            countryid = crmCommunity.CountryId.ToString(),
-                            phone = crmCommunity.Phone,
-                            email = crmCommunity.Email,
-                            contact = crmCommunity.Contact,
-                            skype = crmCommunity.Skype,
+                            address = crmCommunity.Address1_Line1,
+                            nr = crmCommunity.Address1_Line1,
+                            city = crmCommunity.Address1_City,
+                            postalCode = crmCommunity.new_Kodpocztowy?.Name,
+                            postalCodeId = crmCommunity.new_Kodpocztowy?.Id.ToString(),
+                            region = crmCommunity.Address1_StateOrProvince,
+                            country = crmCommunity.Address1_Country,
+                            countryid = crmCommunity.Address1_CountryId.ToString(),
+                            phone = crmCommunity.new_Telefonkomrkowy,
+                            email = crmCommunity.EMailAddress1,
+                            contact = crmCommunity.PrimaryContactId?.Name,
+                            skype = crmCommunity.new_NumerSkype,
                             accountant = accountant == null? null : $"{accountant?.new_Imie} {accountant?.new_name}",
                             phoneNr = accountant?.new_telefonkomorkowy
                         };
@@ -289,15 +275,10 @@ namespace RoyalApps.Areas.API.Repostories
             {
                 using (XrmServiceContext svcContext = new XrmServiceContext(proxy))
                 {
-                   var community = (from account in svcContext.AccountSet
-                                        join contact in svcContext.ContactSet on account.Id equals contact.ParentCustomerId.Id
-                                        where contact.ContactId == userId
-                                        select new {
-                                            account.Id,
-                                            showSurname = account.new_Udostpninazwiska.HasValue? account.new_Udostpninazwiska.Value : false,
-                                            showEmail = account.new_UdostpniEmail.HasValue? account.new_UdostpniEmail.Value : false,
-                                            showPhone = account.new_Udostpnitelefon.HasValue? account.new_Udostpnitelefon.Value : false
-                                        }).FirstOrDefault();
+                   var community = GetUserCommunityAccount(userId, svcContext);
+                   bool showSurname = community?.new_Udostpninazwiska == true;
+                   bool showEmail = community?.new_UdostpniEmail == true;
+                   bool showPhone = community?.new_Udostpnitelefon == true;
 
                     if (community != null)
                     {
@@ -309,9 +290,9 @@ namespace RoyalApps.Areas.API.Repostories
 
                         memberList = crmMembers.Select(x => new BoardMember()
                         {
-                            FullName = $"{x.FirstName}{(community.showSurname && x.LastName != null ? " " + x.LastName : string.Empty)}",
-                            Phone = community.showPhone ? x.MobilePhone : null,
-                            Email = community.showEmail ? x.EMailAddress1 : null
+                            FullName = $"{x.FirstName}{(showSurname && x.LastName != null ? " " + x.LastName : string.Empty)}",
+                            Phone = showPhone ? x.MobilePhone : null,
+                            Email = showEmail ? x.EMailAddress1 : null
                         }).ToList();
                     }
                 }
@@ -377,9 +358,9 @@ namespace RoyalApps.Areas.API.Repostories
 
                         memberList = membersOfABoard.Select(x => new BoardMember()
                         {
-                            FullName = $"{x.FirstName}{(community.showSurname && x.LastName != null ? " " + x.LastName : string.Empty)}",
-                            Phone = community.showPhone ? x.MobilePhone : null,
-                            Email = community.showEmail ? x.EMailAddress1 : null
+                            FullName = $"{x.FirstName}{(showSurname && x.LastName != null ? " " + x.LastName : string.Empty)}",
+                            Phone = showPhone ? x.MobilePhone : null,
+                            Email = showEmail ? x.EMailAddress1 : null
                         }).ToList();
                     }
                 }
