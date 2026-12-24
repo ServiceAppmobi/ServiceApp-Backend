@@ -53,10 +53,9 @@ namespace RoyalApps.Areas.API.Repostories
             // without ParentCustomerId. Resolve the apartment's managed community.
             var apartment = svcContext.new_lokalSet
                 .Where(l => l.new_Wsplnota != null
-                    && ((l.new_Najemca1 != null && l.new_Najemca1.Id == userId)
-                        || (l.new_wasciciel != null && l.new_wasciciel.Id == userId)
-                        || (l.new_wlasciciel2 != null && l.new_wlasciciel2.Id == userId)
-                        )))
+                    && (l.new_Najemca1 != null && l.new_Najemca1.Id == userId
+                        || l.new_wasciciel != null && l.new_wasciciel.Id == userId
+                        || l.new_wlasciciel2 != null && l.new_wlasciciel2.Id == userId))
                 .OrderBy(l => l.new_name)
                 .FirstOrDefault();
 
