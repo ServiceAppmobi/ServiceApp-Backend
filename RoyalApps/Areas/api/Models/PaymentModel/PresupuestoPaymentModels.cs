@@ -4,6 +4,15 @@ using Stripe;
 namespace RoyalApps.Areas.api.Models.PaymentModel
 {
     /// <summary>
+    /// POST /api/Presupuesto/Prices body. CountryCode is preferred when supplied.
+    /// </summary>
+    public class PresupuestoPricesRequest
+    {
+        public string Country { get; set; }
+        public string CountryCode { get; set; }
+    }
+
+    /// <summary>
     /// POST /api/Presupuesto/CreatePaymentIntent body.
     /// Plan is "INICIO" (1 document) or "COMPLETO" (3 documents);
     /// "START"/"COMPLETE" are accepted aliases. Country is an optional

@@ -39,6 +39,47 @@ namespace RoyalApps.Areas.API
         }
 
         /// <summary>
+        /// Return the server-authoritative one-time prices for the selected country.
+        /// This endpoint is used by both mobile apps to display the same prices
+        /// that CreatePaymentIntent will charge. It does not create a Stripe object
+        /// or PaymentIntent.
+        /// </summary>
+        [HttpPost]
+        [Multilanguage]
+        [ApiAuthorize(AccountType.ServiceProvider)]
+        [Route("api/Presupuesto/Prices")]
+        public IHttpActionResult Prices(PresupuestoPricesRequest request)
+        {
+            if (request == null)
+                return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid", "Request body is required."));
+
+            var country = FirstNonEmpty(request.CountryCode, request.Country);
+            var inicio = paymentRepository.GetPresupuestoPrice("INICIO", 1, country);
+            var completo = paymentRepository.GetPresupuestoPrice("COMPLETO", 3, country);
+            if (inicio == null || completo == null)
+                return Content(HttpStatusCode.BadGateway, PresupuestoError("error", "Could not resolve quote prices."));
+
+            return Ok(new
+            {
+                countryCode = inicio.CountryCode,
+                inicio = new
+                {
+                    amountMinor = inicio.AmountMinor,
+                    currency = inicio.Currency,
+                    productId = inicio.ProductId,
+                    priceId = inicio.PriceId
+                },
+                completo = new
+                {
+                    amountMinor = completo.AmountMinor,
+                    currency = completo.Currency,
+                    productId = completo.ProductId,
+                    priceId = completo.PriceId
+                }
+            });
+        }
+
+        /// <summary>
         /// Create a Stripe card PaymentIntent for a Presupuesto plan.
         /// Body: { plan: "INICIO"|"COMPLETO", documentCount?, country?,
         /// companyEmail, clientEmail, documentNumber?, trade? }.

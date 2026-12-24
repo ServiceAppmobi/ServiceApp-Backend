@@ -1091,23 +1091,23 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
 
         private const string PresupuestoPurpose = "presupuesto";
 
-        // Server price catalogue for Presupuesto + Garantía + Manual de
-        // Uso, mirroring docs.serviceapp.mobi (Social-Groups-Bot
-        // generate_docs_seo.py COUNTRIES) and the apps (INICIO 1
-        // documento 2.99 USD, COMPLETO 3 documentos 9.99 USD).
-        // Amounts are Stripe minor units: CLP is zero-decimal, the
-        // rest are hundredths (COP 7.900 pesos = 790000 centavos).
-        // CountryCode, Currency, InicioMinor, CompletoMinor.
+        // Quote-document prices only. Amounts use Stripe's smallest currency
+        // unit: CLP is zero-decimal; COP, USD, CAD, MXN, BRL, PEN and UYU
+        // use two decimals. CountryCode, Currency, InicioMinor, CompletoMinor.
+        // Prices are one-time document packs (1 document / 3 documents).
         private static readonly string[][] PresupuestoCatalogue =
         {
-            new[] { "BR", "BRL", "1490", "4990" },
-            new[] { "CL", "CLP", "1990", "7990" },
-            new[] { "CO", "COP", "790000", "2990000" },
-            new[] { "PE", "PEN", "790", "2990" },
-            new[] { "UY", "UYU", "9900", "39900" },
-            // AR, BO, EC, GY, PY, SR, VE and every other/unknown
-            // country pay the USD price shown in the apps.
-            new[] { "", "USD", "299", "999" }
+            new[] { "US", "USD", "399", "999" },
+            new[] { "CA", "CAD", "549", "1349" },
+            new[] { "MX", "MXN", "6900", "17900" },
+            new[] { "BR", "BRL", "1490", "3990" },
+            new[] { "CL", "CLP", "2490", "7990" },
+            // COP is a two-decimal Stripe currency: 990000 means COP 9,900.
+            new[] { "CO", "COP", "990000", "2990000" },
+            new[] { "PE", "PEN", "990", "2990" },
+            new[] { "UY", "UYU", "14900", "49900" },
+            // Countries without a separately approved local price use USD.
+            new[] { "", "USD", "399", "999" }
         };
 
         /// <summary>
@@ -1543,17 +1543,44 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
             var value = (country ?? string.Empty).Trim().ToUpperInvariant();
             switch (value)
             {
+                // North America
+                case "US": case "USA": case "UNITED STATES": case "UNITED STATES OF AMERICA": return "US";
+                case "CA": case "CANADA": return "CA";
+                case "MX": case "MEXICO": case "MÉXICO": return "MX";
+                // Central America
+                case "BZ": case "BELIZE": return "BZ";
+                case "CR": case "COSTA RICA": return "CR";
+                case "SV": case "EL SALVADOR": return "SV";
+                case "GT": case "GUATEMALA": return "GT";
+                case "HN": case "HONDURAS": return "HN";
+                case "NI": case "NICARAGUA": return "NI";
+                case "PA": case "PANAMA": case "PANAMÁ": return "PA";
+                // Caribbean
+                case "AG": case "ANTIGUA AND BARBUDA": return "AG";
+                case "BS": case "BAHAMAS": return "BS";
+                case "BB": case "BARBADOS": return "BB";
+                case "CU": case "CUBA": return "CU";
+                case "DM": case "DOMINICA": return "DM";
+                case "DO": case "DOMINICAN REPUBLIC": return "DO";
+                case "GD": case "GRENADA": return "GD";
+                case "HT": case "HAITI": return "HT";
+                case "JM": case "JAMAICA": return "JM";
+                case "KN": case "SAINT KITTS AND NEVIS": case "ST KITTS AND NEVIS": return "KN";
+                case "LC": case "SAINT LUCIA": case "ST LUCIA": return "LC";
+                case "VC": case "SAINT VINCENT AND THE GRENADINES": case "ST VINCENT AND THE GRENADINES": return "VC";
+                case "TT": case "TRINIDAD AND TOBAGO": return "TT";
+                // South America
+                case "AR": case "ARGENTINA": return "AR";
+                case "BO": case "BOLIVIA": return "BO";
                 case "BR": case "BRAZIL": case "BRASIL": return "BR";
                 case "CL": case "CHILE": return "CL";
                 case "CO": case "COLOMBIA": return "CO";
-                case "PE": case "PERU": case "PERÚ": return "PE";
-                case "UY": case "URUGUAY": return "UY";
-                case "AR": case "ARGENTINA": return "AR";
-                case "BO": case "BOLIVIA": return "BO";
                 case "EC": case "ECUADOR": return "EC";
                 case "GY": case "GUYANA": return "GY";
                 case "PY": case "PARAGUAY": return "PY";
+                case "PE": case "PERU": case "PERÚ": return "PE";
                 case "SR": case "SURINAME": return "SR";
+                case "UY": case "URUGUAY": return "UY";
                 case "VE": case "VENEZUELA": return "VE";
                 default: return string.Empty;
             }
