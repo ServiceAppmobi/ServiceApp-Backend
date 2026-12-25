@@ -97,18 +97,8 @@ namespace RoyalApps.Areas.api.Helpers
 
 
         public static string GetStripeWebhookSecret()
-        {
-            var secret = ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
-            if (string.IsNullOrWhiteSpace(secret) || secret.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0 || secret.Trim().StartsWith("__", StringComparison.Ordinal))
-                secret = Environment.GetEnvironmentVariable("Stripe_Webhook_Secret");
-            if (string.IsNullOrWhiteSpace(secret) || secret.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0 || secret.Trim().StartsWith("__", StringComparison.Ordinal))
-                secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SECRET");
-            if (string.IsNullOrWhiteSpace(secret) || secret.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0 || secret.Trim().StartsWith("__", StringComparison.Ordinal))
-                secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SIGNING_SECRET");
-            // Existing production alias used by the live promotion webhook.
-            if (string.IsNullOrWhiteSpace(secret) || secret.IndexOf("REPLACE_ON_SERVER", StringComparison.OrdinalIgnoreCase) >= 0 || secret.Trim().StartsWith("__", StringComparison.Ordinal))
-                secret = Environment.GetEnvironmentVariable("PromotionWebhookSigningSecretLive");
-            return string.IsNullOrWhiteSpace(secret) ? null : secret.Trim();
+        {            
+            return ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
         }
 
     }  
