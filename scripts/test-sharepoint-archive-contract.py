@@ -25,6 +25,14 @@ require("Presupuesto upload verifies paid PaymentIntent",
 require("Presupuesto upload validates PDF signature and size",
         "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
         'bytes.Length > 4 * 1024 * 1024', 'Encoding.ASCII.GetString(bytes, 0, 5) != "%PDF-"')
+
+require("Presupuesto upload enforces the paid document-count entitlement and allows same-file retry",
+        "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
+        'verified.Price.DocumentCount',
+        'ListContactFiles(providerId, "Presupuesto")',
+        'paymentFiles.Any',
+        'HttpStatusCode.Conflict',
+        'document_limit_reached')
 require("Presupuesto retention metadata is five years",
         "RoyalApps/Areas/api/Controllers/PresupuestoController.cs",
         'createdUtc.AddYears(5)', 'retentionUntilUtc')
