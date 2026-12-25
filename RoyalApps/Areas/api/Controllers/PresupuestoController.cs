@@ -368,6 +368,20 @@ namespace RoyalApps.Areas.API
                 var storage = new SharePointContactStorage();
                 var paymentIntentId = request.PaymentIntentId.Trim();
                 var storedName = paymentIntentId + "_" + fileName;
+
+                // Enforce the document quantity that was actually purchased.
+                // A retry of the same deterministic filename remains idempotent,
+                // but a different PDF cannot consume another slot after the
+                // PaymentIntent's paid document entitlement is exhausted.
+                var paymentFiles = storage.ListContactFiles(providerId, "Presupuesto")
+                    .Where(x => x.Name.StartsWith(paymentIntentId + "_", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                var sameFileExists = paymentFiles.Any(x =>
+                    String.Equals(x.Name, storedName, StringComparison.OrdinalIgnoreCase));
+                if (!sameFileExists && paymentFiles.Count >= verified.Price.DocumentCount)
+                    return Content(HttpStatusCode.Conflict, PresupuestoError("document_limit_reached",
+                        "The paid Presupuesto package has no remaining document slots."));
+
                 var stored = storage.UploadContactFile(providerId, "Presupuesto", storedName, bytes, "application/pdf");
                 DateTime createdUtc;
                 if (String.IsNullOrWhiteSpace(stored.CreatedUtc)
