@@ -3,11 +3,21 @@ using RoyalApps.Areas.API.Models;
 using RoyalApps.Model;
 using RoyalApps.Areas.API.Repostories;
 using System;
+using System.Linq;
 using System.Web.Http;
 using RoyalApps.Helpers;
 using RoyalApps.Repostories;
 using RoyalApps.Areas.api.Filters;
 using System.Net;
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Xrm.Client.Services;
+using Microsoft.Xrm.Sdk;
+using Microsoft.Xrm.Sdk.Query;
+using Newtonsoft.Json;
+using RoyalApps.Areas.api.Repositories;
+using RoyalApps.Areas.api.Receptionist;
 using RoyalApps.Areas.api.Models.PaymentModel;
 using RoyalApps.Areas.api.Repositories.PaymentRepository;
 using RoyalApps.Areas.api.Models.AccountModel;
@@ -279,6 +289,164 @@ namespace RoyalApps.Areas.API
             catch (Exception ex)
             {
                 return Content(HttpStatusCode.BadGateway, PresupuestoError("error", PresupuestoExceptionMessage(ex)));
+            }
+        }
+
+        /// <summary>
+        /// Lists only PDF documents stored in this authenticated Contact's Presupuesto folder.
+        /// Other Contact folders and AI Receptionist files are never included.
+        /// </summary>
+        [HttpGet]
+        [Multilanguage]
+        [ApiAuthorize(AccountType.ServiceProvider)]
+        [Route("api/Presupuesto/Documents")]
+        public IHttpActionResult GetDocuments()
+        {
+            Aspnetuserdetails userDetail;
+            Guid providerId;
+            if (!TryGetProvider(out userDetail, out providerId))
+                return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid", "Provider account not found."));
+            try
+            {
+                var files = new SharePointContactStorage().ListContactFiles(providerId, "Presupuesto");
+                return Ok(new {
+                    status = "ok",
+                    documents = files.Select(x => new {
+                        fileName = x.Name,
+                        driveId = x.DriveId,
+                        itemId = x.ItemId,
+                        webUrl = x.WebUrl,
+                        size = x.Size,
+                        createdUtc = x.CreatedUtc
+                    }).ToList()
+                });
+            }
+            catch (Exception ex)
+            {
+                NLog.LogManager.GetCurrentClassLogger().Error(ex, "Presupuesto SharePoint document listing failed.");
+                return Content(HttpStatusCode.BadGateway, PresupuestoError("storage_error", "Presupuesto documents could not be loaded."));
+            }
+        }
+
+        /// <summary>
+        /// Upload a client-generated Presupuesto PDF after verifying the paid entitlement.
+        /// The Contact GUID comes only from the authenticated CRM user, never from the request.
+        /// </summary>
+        [HttpPost]
+        [Multilanguage]
+        [ApiAuthorize(AccountType.ServiceProvider)]
+        [Route("api/Presupuesto/UploadDocument")]
+        public IHttpActionResult UploadDocument(PresupuestoDocumentUploadRequest request)
+        {
+            if (request == null || string.IsNullOrWhiteSpace(request.PaymentIntentId)
+                || string.IsNullOrWhiteSpace(request.FileName) || string.IsNullOrWhiteSpace(request.ContentBase64)
+                || request.ContentBase64.Length > 6 * 1024 * 1024)
+                return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid", "paymentIntentId, fileName and contentBase64 are required."));
+
+            Aspnetuserdetails userDetail;
+            Guid providerId;
+            if (!TryGetProvider(out userDetail, out providerId))
+                return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid", "Provider account not found."));
+
+            try
+            {
+                var verified = paymentRepository.VerifyPresupuestoPayment(
+                    request.PaymentIntentId.Trim(), userDetail.StripeCustomerId, providerId);
+                if (verified == null || verified.Outcome != "paid" || verified.Price == null)
+                    return Content(HttpStatusCode.PaymentRequired, PresupuestoError("payment_required", "A successful Presupuesto payment is required before upload."));
+
+                var fileName = Path.GetFileName(request.FileName.Trim());
+                fileName = Regex.Replace(fileName, @"[^A-Za-z0-9._-]", "_");
+                if (String.IsNullOrWhiteSpace(fileName) || fileName.Length > 120
+                    || !fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                    return Content(HttpStatusCode.UnsupportedMediaType, PresupuestoError("invalid_file", "Only PDF documents with a supported file name are accepted."));
+                var bytes = Convert.FromBase64String(request.ContentBase64);
+                if (bytes.Length < 5 || bytes.Length > 4 * 1024 * 1024
+                    || Encoding.ASCII.GetString(bytes, 0, 5) != "%PDF-")
+                    return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid_file", "The upload must be a valid PDF no larger than 4 MB."));
+
+                var storage = new SharePointContactStorage();
+                var paymentIntentId = request.PaymentIntentId.Trim();
+                var storedName = paymentIntentId + "_" + fileName;
+
+                // Enforce the document quantity that was actually purchased.
+                // A retry of the same deterministic filename remains idempotent,
+                // but a different PDF cannot consume another slot after the
+                // PaymentIntent's paid document entitlement is exhausted.
+                var paymentFiles = storage.ListContactFiles(providerId, "Presupuesto")
+                    .Where(x => x.Name.StartsWith(paymentIntentId + "_", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                var sameFileExists = paymentFiles.Any(x =>
+                    String.Equals(x.Name, storedName, StringComparison.OrdinalIgnoreCase));
+                if (!sameFileExists && paymentFiles.Count >= verified.Price.DocumentCount)
+                    return Content(HttpStatusCode.Conflict, PresupuestoError("document_limit_reached",
+                        "The paid Presupuesto package has no remaining document slots."));
+
+                var stored = storage.UploadContactFile(providerId, "Presupuesto", storedName, bytes, "application/pdf");
+                DateTime createdUtc;
+                if (String.IsNullOrWhiteSpace(stored.CreatedUtc)
+                    || !DateTime.TryParse(stored.CreatedUtc, null,
+                        System.Globalization.DateTimeStyles.RoundtripKind, out createdUtc))
+                    createdUtc = DateTime.UtcNow;
+                var retentionUntilUtc = createdUtc.AddYears(5);
+                var metadata = JsonConvert.SerializeObject(new
+                {
+                    dataClass = "Presupuesto",
+                    createdUtc = createdUtc.ToString("o"),
+                    retentionUntilUtc = retentionUntilUtc.ToString("o"),
+                    legalHold = false,
+                    targetFileName = storedName,
+                    paymentIntentId = paymentIntentId,
+                    crmContactId = providerId.ToString("D")
+                });
+                storage.UploadContactFile(providerId, "Presupuesto", storedName + ".metadata.json",
+                    Encoding.UTF8.GetBytes(metadata), "application/json");
+
+                // Use a deterministic subject so a mobile retry after a timeout does not
+                // create another CRM timeline note for the same paid PaymentIntent.
+                var noteSubject = "Presupuesto " + paymentIntentId;
+                var crmConnection = new BaseRepository().Connection;
+                using (var crm = new OrganizationService(crmConnection))
+                {
+                    var existingNoteQuery = new QueryExpression("annotation")
+                    {
+                        ColumnSet = new ColumnSet(false),
+                        TopCount = 1
+                    };
+                    existingNoteQuery.Criteria.AddCondition("objectid", ConditionOperator.Equal, providerId);
+                    existingNoteQuery.Criteria.AddCondition("subject", ConditionOperator.Equal, noteSubject);
+                    if (!crm.RetrieveMultiple(existingNoteQuery).Entities.Any())
+                    {
+                        var note = new Entity("annotation");
+                        note["subject"] = noteSubject;
+                        note["notetext"] = "Document: " + stored.Name + "\nSharePoint item ID: " + stored.ItemId
+                            + "\nDrive ID: " + stored.DriveId + "\nCreated UTC: " + createdUtc.ToString("o")
+                            + "\nRetention until UTC: " + retentionUntilUtc.ToString("o")
+                            + "\nPaymentIntent: " + paymentIntentId
+                            + "\nPrivate SharePoint URL: " + stored.WebUrl;
+                        note["objectid"] = new EntityReference("contact", providerId);
+                        crm.Create(note);
+                    }
+                }
+
+                return Ok(new {
+                    status = "stored",
+                    contactId = providerId,
+                    fileName = stored.Name,
+                    driveId = stored.DriveId,
+                    itemId = stored.ItemId,
+                    createdUtc = createdUtc,
+                    retentionUntilUtc = retentionUntilUtc
+                });
+            }
+            catch (FormatException)
+            {
+                return Content(HttpStatusCode.BadRequest, PresupuestoError("invalid_file", "contentBase64 is not valid Base64."));
+            }
+            catch (Exception ex)
+            {
+                NLog.LogManager.GetCurrentClassLogger().Error(ex, "Presupuesto SharePoint upload failed.");
+                return Content(HttpStatusCode.BadGateway, PresupuestoError("storage_error", "The document could not be stored. Please retry."));
             }
         }
 
