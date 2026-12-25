@@ -1654,17 +1654,22 @@ namespace RoyalApps.Areas.api.Controllers
         // =========================================================================
 
         // Twilio request signature (X-Twilio-Signature): HMAC-SHA1 with the
-        // account auth token over URL + sorted POST params. Enforced when
-        // TwilioAuthToken is configured on the server (not a placeholder);
-        // skipped only when unconfigured, so local/dev without Twilio still
-        // works. Candidate URLs cover TLS termination at the load balancer
-        // (Twilio signs the public https URL it was configured with).
+        // account auth token over URL + sorted POST params. Fail closed when
+        // the token is missing: an unauthenticated public webhook must never
+        // be allowed to initiate calls or open a Gemini media stream. Local
+        // development must use a configured Twilio test token or a mocked
+        // webhook rather than bypassing signature verification.
+        // Candidate URLs cover TLS termination at the load balancer.
         private bool IsTwilioSignatureValid()
         {
             var authToken = Environment.GetEnvironmentVariable("Integrations__Twilio__AuthToken");
             if (IsPlaceholder(authToken)) authToken = Environment.GetEnvironmentVariable("TWILIO_AUTH_TOKEN");
             if (IsPlaceholder(authToken)) authToken = ConfigurationManager.AppSettings["TwilioAuthToken"];
-            if (IsPlaceholder(authToken)) return true;
+            if (IsPlaceholder(authToken))
+            {
+                Log.Error("Twilio webhook rejected: no Twilio Auth Token is configured.");
+                return false;
+            }
 
             string signature = null;
             IEnumerable<string> sigVals;
