@@ -1474,16 +1474,7 @@ namespace RoyalApps.Areas.api.Controllers
         public IHttpActionResult StripeWebhook()
         {
             var secret = ConfigurationManager.AppSettings["Stripe_Webhook_Secret"];
-            if (IsPlaceholder(secret))
-                secret = Environment.GetEnvironmentVariable("Stripe_Webhook_Secret");
-            if (IsPlaceholder(secret))
-                secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SECRET");
-            if (IsPlaceholder(secret))
-                secret = Environment.GetEnvironmentVariable("STRIPE_WEBHOOK_SIGNING_SECRET");
-            // Existing production alias used by the live promotion webhook.
-            if (IsPlaceholder(secret))
-                secret = Environment.GetEnvironmentVariable("PromotionWebhookSigningSecretLive");
-            if (IsPlaceholder(secret))
+            if (string.IsNullOrWhiteSpace(secret) || secret.StartsWith("__"))
                 return Content(HttpStatusCode.ServiceUnavailable, new { error = "webhook_secret_not_configured" });
             var json = Request.Content.ReadAsStringAsync().Result;
             IEnumerable<string> sigVals;
