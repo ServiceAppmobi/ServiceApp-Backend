@@ -660,10 +660,13 @@ namespace RoyalApps.Areas.api.Repositories.PaymentRepository
                 }
                 catch (StripeException ex)
                 {
-                    if (ex.StripeError == null
-                        || !string.Equals(ex.StripeError.Code, "resource_missing", StringComparison.OrdinalIgnoreCase))
+                    var isMissingCustomer = ex.HttpStatusCode == System.Net.HttpStatusCode.NotFound
+                        || (ex.StripeError != null
+                            && string.Equals(ex.StripeError.Code, "resource_missing", StringComparison.OrdinalIgnoreCase));
+                    if (!isMissingCustomer)
                         throw;
-                    // Stored customer no longer exists in Stripe: create a new one below.
+                    // Stored customer no longer exists in Stripe (404 or resource_missing):
+                    // create a replacement and persist its new id before starting payment.
                 }
             }
 
